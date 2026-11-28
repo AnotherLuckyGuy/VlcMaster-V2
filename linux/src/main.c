@@ -728,11 +728,12 @@ static gboolean minute_tick(gpointer p)
 /* ======================================================================= */
 /* Interface : plein écran, visibilité, commandes                          */
 /* ======================================================================= */
+static GtkWidget *bar_sw;          /* zone défilante de la barre de commandes */
 static void apply_visibility(void)
 {
     gboolean fs = gtk_window_is_fullscreen(app.win);
     gtk_widget_set_visible(ui.side, cfg.panel && !fs && !ui.ui_hidden);
-    gtk_widget_set_visible(ui.bar, (!fs && !ui.ui_hidden) || ui.peek);
+    gtk_widget_set_visible(bar_sw, (!fs && !ui.ui_hidden) || ui.peek);
 }
 
 static void toggle_fullscreen(void)
@@ -1153,7 +1154,15 @@ static void build_ui(void)
     bar_button(T(S_btn_full), 10, "F11");
     bar_button(T(S_btn_settings), 11, "S");
     bar_button("?", 12, T(S_keys_title));
-    gtk_box_append(GTK_BOX(root), ui.bar);
+    /* La barre est dans une zone défilante horizontale : sa largeur (une douzaine de boutons, plus de
+       1 000 px) n'impose plus de largeur minimale à la fenêtre.  Fenêtre étroite : la barre se fait
+       défiler à la molette ou au pavé tactile. */
+    bar_sw = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(bar_sw), GTK_POLICY_EXTERNAL, GTK_POLICY_NEVER);
+    gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(bar_sw), TRUE);
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(bar_sw), TRUE);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(bar_sw), ui.bar);
+    gtk_box_append(GTK_BOX(root), bar_sw);
 
     GtkEventController *k = gtk_event_controller_key_new();
     gtk_event_controller_set_propagation_phase(k, GTK_PHASE_CAPTURE);

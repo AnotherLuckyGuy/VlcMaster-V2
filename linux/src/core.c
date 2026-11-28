@@ -273,13 +273,25 @@ int guide_load(const char *base, FetchFn fetch, void *ud, long long now, Guide *
         e = NULL;
         txt = fetch(url, 15000, &e, ud);
         JVal *arr = txt ? json_parse(txt) : NULL;
-        free(txt);
         if (!arr || arr->t != J_ARR) {
-            if (out->n == 0 && !first_err) first_err = e ? e : xstrdup("JSON");
-            else free(e);
+            if (out->n == 0 && !first_err) {
+                if (e) first_err = e;
+                else {          /* réponse qui n'est pas un guide : son début, lisible à l'écran */
+                    char b[160]; size_t k = 0;
+                    const char *q = txt ? txt : "";
+                    while (*q == ' ' || *q == '\n' || *q == '\r' || *q == '\t') q++;
+                    k = (size_t)snprintf(b, sizeof b, "réponse inattendue (%zu octets) : ", txt ? strlen(txt) : (size_t)0);
+                    for (; *q && k < sizeof b - 4; q++) b[k++] = (*q == '\n' || *q == '\r' || *q == '\t') ? ' ' : *q;
+                    if (*q) { b[k++] = '.'; b[k++] = '.'; b[k++] = '.'; }
+                    b[k] = 0;
+                    first_err = xstrdup(b);
+                }
+            } else free(e);
+            free(txt);
             json_free(arr);
             break;
         }
+        free(txt);
         free(e);
         long long before = end, m = guide_merge(out, arr);
         json_free(arr);
