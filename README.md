@@ -27,6 +27,9 @@ la page du projet propose un bouton de téléchargement par système.
   (« France (25) »…) ; le zapping et les numéros restent dans ce groupe, et le choix est mémorisé. Les liens YouTube,
   Dailymotion et Twitch (des pages web, que VLC ne sait souvent pas lire) sont masqués ; clic droit sur la liste pour les
   afficher. Avec la lineup d'un HDHomeRun, rien ne change.
+- **5 playlists mémorisées** (Windows) : le tuner, une ou plusieurs listes IPTV… Chacune a un nom, son guide TV et sa dernière
+  chaîne. On passe de l'une à l'autre par le **menu au-dessus de la liste** des chaînes (affiché dès qu'il y en a deux), par
+  **Ctrl+1 … Ctrl+5**, ou dans ⚙ Paramètres › Source (menu *Playlist* et champ *Nom*).
 - **Zapping instantané** : ← → , molette, saisie du numéro au clavier ; les appuis rapides sont regroupés.
 - **HDHomeRun** (Paramètres › Source) : modèle, nombre de tuners, version du firmware et **mise à jour du firmware disponible**
   (signalée aussi au démarrage) ; bouton **Rechercher les chaînes** (scan du tuner avec progression, liste rechargée à la fin) et
@@ -67,6 +70,11 @@ la page du projet propose un bouton de téléchargement par système.
   - chaînes : renommer (F2), masquer (case à cocher), réordonner (▲ ▼ ou Alt+↑/↓), nom d'origine ;
   - moteur : dossier de VLC (détection automatique sinon).
 - **Plein écran** (F, double-clic, Échap pour sortir) ; la barre de commandes réapparaît en approchant la souris du bas de l'écran.
+- **Guide TV XMLTV au choix** (Windows, ⚙ Paramètres › Source, un par playlist) : adresse http(s) ou fichier `.xml`, `.xml.gz` ou
+  `.zip` (par exemple `https://xmltvfr.fr/xmltv/xmltv_tnt.zip` pour la TNT française). Il remplace le guide SiliconDust, et sert
+  aussi aux playlists IPTV ; une playlist qui annonce son guide (`#EXTM3U url-tvg="…"`) l'utilise toute seule. Les chaînes sont
+  reliées par `tvg-id`, sinon par leur nom (sans accents, « HD » ignoré, noms tronqués par le tuner compris) ; le nombre de chaînes
+  reliées s'affiche à côté de la case *Guide TV*. Programmes de 6 h avant à 4 jours après maintenant, guide retéléchargé toutes les 6 h.
 - **Guide TV** (automatique avec un HDHomeRun, environ 24 h de programmes) :
   - fenêtre **Guide TV** en grille horaire, avec la ligne « maintenant », l'avancement de chaque émission, et les détails (épisode, durée, résumé) ; double-clic ou Entrée pour regarder ;
   - programme en cours (avec barre d'avancement) sous chaque chaîne de la liste et dans la barre d'état ;
@@ -109,6 +117,7 @@ la page du projet propose un bouton de téléchargement par système.
 | ↑ / ↓, molette sur l'image | Volume |
 | Espace | Pause / lecture (avec la pause en différé : l'émission reprend là où elle s'était arrêtée) |
 | D | Retour au direct (pause en différé) |
+| Ctrl+1 … Ctrl+5 | Playlist mémorisée 1 à 5 |
 | S | Stop |
 | M | Muet |
 | F, F11, double-clic | Plein écran |

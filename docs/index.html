@@ -134,6 +134,12 @@
   <li><strong>IPTV playlists</strong> (http or https): when a playlist sorts its channels into groups (<code>group-title</code>, such as
     countries), a menu above the channel list shows one group at a time, and links to YouTube, Dailymotion or Twitch pages, which VLC
     usually cannot play, are hidden.</li>
+  <li><strong>Five saved playlists</strong> (Windows): your tuner, one or more IPTV lists… each with a name, its own TV guide and its last
+    channel. Switch with the menu above the channel list, with <kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>5</kbd>, or in
+    <strong>⚙ Settings › Source</strong>.</li>
+  <li><strong>Any XMLTV guide</strong> (Windows): give each playlist its own guide, as an address or a <code>.xml</code>,
+    <code>.xml.gz</code> or <code>.zip</code> file, instead of the HDHomeRun guide. It also works with IPTV playlists, and a playlist
+    that announces its guide (<code>url-tvg</code>) uses it on its own.</li>
   <li><strong>TV guide</strong> (automatic with an HDHomeRun, about a day ahead): a time grid window, the programme now on air under
     each channel with a progress bar, and the current and next programme in the on-screen display.</li>
   <li><strong>Recording</strong>: <span class="rec">●</span> Record saves the channel until the end of the programme (from the guide, plus
@@ -290,6 +296,17 @@
   watched yet — at most 1 to 4 GB for 30 minutes depending on the channel — deleted as you watch and when you quit. It uses the same single
   tuner as normal viewing. VLC engine only.</p>
 
+<h3>Several playlists and XMLTV guides (Windows)</h3>
+<p>In <strong>⚙ Settings › Source</strong>, the <strong>Playlist</strong> menu holds up to five playlists. Pick an empty one, type its
+  address (or use <strong>…</strong> for a file), give it a <strong>Name</strong> and click <strong>Reload</strong>. As soon as two
+  playlists are saved, a menu above the channel list switches between them; <kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>5</kbd>
+  do the same. Each playlist remembers its last channel.</p>
+<p>Below the address, <strong>XMLTV TV guide for this playlist</strong> takes the address or file of a guide in XMLTV format —
+  plain <code>.xml</code>, <code>.xml.gz</code> or <code>.zip</code>, for example <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code> for
+  French digital TV. Channels are matched by their <code>tvg-id</code>, otherwise by name (accents, spaces and “HD” are ignored); the
+  number of matched channels is shown next to the <strong>TV guide</strong> box. Leave it empty to use the HDHomeRun guide. The guide
+  keeps from 6 hours before to 4 days after now and is downloaded again every 6 hours.</p>
+
 <h3>Tuner and updates</h3>
 <p><strong>⚙ Settings › Source</strong> shows your HDHomeRun (model, tuners, firmware) and tells you when SiliconDust offers a firmware
   update; <strong>Tuner page…</strong> opens the tuner's own web page, where you install it. <strong>Scan for channels</strong> asks the tuner
@@ -327,6 +344,7 @@
   <tr><td><kbd>↑</kbd> <kbd>↓</kbd>, mouse wheel</td><td>Volume</td></tr>
   <tr><td><kbd>Space</kbd></td><td>Pause / play (with time-shift pause, resumes where you paused)</td></tr>
   <tr><td><kbd>D</kbd></td><td>Back to live (time-shift pause)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>Saved playlist 1 to 5</td></tr>
   <tr><td><kbd>S</kbd> · <kbd>M</kbd></td><td>Stop · Mute</td></tr>
   <tr><td><kbd>R</kbd> · <kbd>E</kbd></td><td>Record / stop recording · Recordings window</td></tr>
   <tr><td><kbd>G</kbd></td><td>TV guide</td></tr>
@@ -368,7 +386,8 @@
 <ul>
   <li>your tuner on your local network, to read the channel list and the TV streams;</li>
   <li>for the TV guide only, SiliconDust's guide service (<code>api.hdhomerun.com</code>), with your tuner's identifier, as the official HDHomeRun
-    app does. You can turn the guide off in <strong>⚙ Settings › Source</strong>.</li>
+    app does. You can turn the guide off in <strong>⚙ Settings › Source</strong>;</li>
+  <li>the XMLTV guide address you enter yourself, if any.</li>
 </ul>
 <ul>
   <li>to check for new versions, GitHub's public release API (<code>api.github.com</code>) at startup and every 12 hours, without any
@@ -399,6 +418,8 @@
 </ul>
 <p>Sur chaque système, indiquez l'adresse <code>http://&lt;IP du tuner&gt;/lineup.m3u</code> dans ⚙ Paramètres au premier lancement.
   Option <em>pause en différé</em> (⚙ Paramètres › Lecture) : la pause garde le direct en mémoire, jusqu'à 30 min ; un compteur indique le retard, D = retour au direct.
+  Sous Windows, ⚙ Paramètres › Source mémorise <em>5 playlists</em> (menu au-dessus de la liste, Ctrl+1 … Ctrl+5), chacune avec son
+  <em>guide XMLTV</em> au choix (adresse ou fichier .xml, .xml.gz, .zip, par exemple <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code>).
   Raccourcis (Windows) : ← → zapper, R enregistrer, E enregistrements, G guide, F plein écran, B bordure fine, T taille, X image dans l'image (clic sur une image pour l'entendre), V langue audio (VO…), U sous-titres, P paramètres.</p>
 <p><strong>Remerciements</strong> à <strong>SiliconDust</strong>, le fabricant des tuners <a href="https://www.silicondust.com/">HDHomeRun</a>,
   ouverts à tous les programmes du réseau (flux, liste des chaînes, guide TV), et à <strong>VideoLAN</strong> et aux bénévoles de

@@ -1,9 +1,14 @@
 /*
  * guide_data.h — Guide TV : données (inclus dans vlcmaster.c)
  *
- * Source : le service guide de SiliconDust (api.hdhomerun.com), interrogé
- * avec le DeviceAuth publié par le tuner (http://<tuner>/discover.json).
- * Chaque requête renvoie ~10 h de programmes ; on enchaîne jusqu'à 24 h.
+ * Sources :
+ *  - un guide XMLTV choisi pour la playlist active (⚙ Paramètres › Source) ou annoncé par la
+ *    playlist (url-tvg) : voir xmltv.h ;
+ *  - sinon le service guide de SiliconDust (api.hdhomerun.com), interrogé avec le DeviceAuth publié
+ *    par le tuner (http://<tuner>/discover.json).  Chaque requête renvoie ~10 h de programmes ; on
+ *    enchaîne jusqu'à 24 h.
+ * GuideMap relie chaque chaîne de la playlist à une chaîne du guide (Channel.gi) : par numéro avec
+ * SiliconDust, par tvg-id puis par nom avec XMLTV.
  */
 
 /* ------------------------------------------------------------------ */
@@ -150,9 +155,13 @@ static double JGetN(const JV *o, const char *k) { const JV *v = JGet(o, k); retu
 /* Programmes                                                          */
 /* ------------------------------------------------------------------ */
 typedef struct { long long st, en; wchar_t *title, *ep, *syn; } Prog;
-typedef struct { wchar_t num[16]; wchar_t name[64]; Prog *p; int n, cap; } GuideCh;
-typedef struct { GuideCh *ch; int n, cap; long long maxEnd; wchar_t err[256]; } GuideResult;
-typedef struct { wchar_t base[256]; LONG gen; } GuideArg;
+typedef struct {
+    wchar_t num[16]; wchar_t name[64];
+    char id[64]; wchar_t key[4][48];          /* XMLTV : identifiant et noms normalisés (NormKey) */
+    Prog *p; int n, cap;
+} GuideCh;
+typedef struct { GuideCh *ch; int n, cap; long long maxEnd; wchar_t err[256]; int xml; } GuideResult;
+typedef struct { wchar_t base[256]; wchar_t xml[1024]; LONG gen; } GuideArg;
 
 static GuideCh  *g_gd;
 static int       g_ngd;
@@ -160,6 +169,10 @@ static long long g_gdEnd;
 static wchar_t   g_gdInfo[200] = L"";   /* rempli au démarrage (traduit) */
 static LONG      g_gdGen;
 static HWND      g_gw, g_grid;           /* fenêtre Guide TV (guide_ui.h) */
+static int       g_gdXml;                /* guide affiché : 0 = SiliconDust, 1 = XMLTV */
+static wchar_t   g_gdKey[1100];          /* source demandée (« X:adresse » ou « H:tuner ») */
+static ULONGLONG g_gdAt;                 /* dernier chargement réussi (GetTickCount64) */
+static wchar_t   g_plTvg[1024];          /* guide annoncé par la playlist (#EXTM3U url-tvg) */
 
 /* Heure actuelle en secondes depuis 1970 (UTC). */
 static long long NowEpoch(void)
@@ -313,28 +326,109 @@ static int PlaylistHost(wchar_t *out, int cap)
 static void GuideRefreshUI(void);
 static void GuideFonts(void);
 
-/* Lance (ou relance) le chargement du guide si l'option est active. */
-static void GuideLoad(void)
+#include "xmltv.h"
+
+/* Guide XMLTV de la playlist active : celui choisi dans les paramètres, sinon celui qu'elle annonce. */
+static const wchar_t *GuideXmlSrc(void)
 {
-    if (!C.guide) return;
-    GuideArg *a = (GuideArg *)calloc(1, sizeof *a);
-    if (!a) return;
-    if (!PlaylistHost(a->base, 256)) {
-        free(a);
-        swprintf(g_gdInfo, 200, TR(L"Guide TV : la playlist n'est pas celle d'un HDHomeRun"));
-        GuideRefreshUI();
-        return;
-    }
-    a->gen = InterlockedIncrement(&g_gdGen);
-    if (!g_ngd) { swprintf(g_gdInfo, 200, TR(L"Guide TV : chargement…")); GuideRefreshUI(); }
-    HANDLE t = CreateThread(NULL, 0, GuideThread, a, 0, NULL);
-    if (t) CloseHandle(t); else free(a);
+    const wchar_t *x = C.plEpg[C.plCur];
+    while (*x == L' ') x++;
+    return *x ? x : g_plTvg;
+}
+
+/* Clé de la source du guide (change quand on passe à une autre playlist / un autre guide). */
+static void GuideKey(wchar_t *k, int cap)
+{
+    wchar_t b[256];
+    if (GuideXmlSrc()[0]) swprintf(k, (size_t)cap, L"X:%ls", GuideXmlSrc());
+    else if (PlaylistHost(b, 256)) swprintf(k, (size_t)cap, L"H:%ls", b);
+    else k[0] = 0;
 }
 
 /* Vide le guide. */
 static void GuideClear(void)
 {
     FreeGuide(g_gd, g_ngd); g_gd = NULL; g_ngd = 0; g_gdEnd = 0;
+    for (int i = 0; i < g_nch; i++) g_ch[i].gi = -1;
+}
+
+/* Lance (ou relance) le chargement du guide si l'option est active. */
+static void GuideLoad(void)
+{
+    if (!C.guide) return;
+    wchar_t key[1100]; GuideKey(key, 1100);
+    if (wcscmp(key, g_gdKey)) { GuideClear(); wcscpy(g_gdKey, key); }    /* autre source : l'ancien guide ne vaut plus */
+    GuideArg *a = (GuideArg *)calloc(1, sizeof *a);
+    if (!a) return;
+    if (!key[0]) {
+        free(a);
+        swprintf(g_gdInfo, 200, TR(L"Guide TV : indiquez un guide XMLTV pour cette playlist (⚙ Paramètres › Source)"));
+        GuideRefreshUI();
+        return;
+    }
+    a->gen = InterlockedIncrement(&g_gdGen);
+    if (!g_ngd) { swprintf(g_gdInfo, 200, TR(L"Guide TV : chargement…")); GuideRefreshUI(); }
+    HANDLE t;
+    if (key[0] == L'X') { wcscpy(a->xml, GuideXmlSrc()); t = CreateThread(NULL, 0, XmlGuideThread, a, 0, NULL); }
+    else { PlaylistHost(a->base, 256); t = CreateThread(NULL, 0, GuideThread, a, 0, NULL); }
+    if (t) CloseHandle(t); else free(a);
+}
+
+/* Rafraîchissement périodique (toutes les 30 min) : un guide XMLTV n'est retéléchargé que toutes les 6 h. */
+static void GuideTimer(void)
+{
+    if (g_gdXml && g_ngd && GetTickCount64() - g_gdAt < 6ull * 3600 * 1000) return;
+    GuideLoad();
+}
+
+/* Relie chaque chaîne de la playlist à sa chaîne du guide (Channel.gi). */
+static void GuideMap(void)
+{
+    int linked = 0;
+    for (int i = 0; i < g_nch; i++) {
+        Channel *c = &g_ch[i];
+        c->gi = -1;
+        if (!g_ngd) continue;
+        if (!g_gdXml) {                         /* SiliconDust : channel-number du m3u = GuideNumber */
+            wchar_t key[16];
+            if (c->num[0]) wcscpy(key, c->num);
+            else {
+                int k = 0;
+                while (k < 15 && c->name[k] >= L'0' && c->name[k] <= L'9') { key[k] = c->name[k]; k++; }
+                key[k] = 0;
+            }
+            if (key[0]) for (int k = 0; k < g_ngd; k++) if (!wcscmp(g_gd[k].num, key)) { c->gi = k; break; }
+        } else {                                /* XMLTV : tvg-id, sinon nom de la chaîne */
+            if (c->tvgId[0]) for (int k = 0; k < g_ngd; k++) if (!_stricmp(g_gd[k].id, c->tvgId)) { c->gi = k; break; }
+            if (c->gi < 0) {
+                wchar_t nk[3][48]; int nn = 0;
+                const wchar_t *o = c->orig;
+                size_t nl = wcslen(c->num);         /* « 1 TF1 » (lineup HDHomeRun) → « TF1 » */
+                if (nl && !wcsncmp(o, c->num, nl) && o[nl] == L' ') o += nl + 1;
+                if (c->tvgName[0]) NormKey(c->tvgName, nk[nn++], 48);
+                NormKey(o, nk[nn++], 48);
+                if (wcscmp(c->name, c->orig)) NormKey(c->name, nk[nn++], 48);
+                for (int k = 0; k < g_ngd && c->gi < 0; k++)
+                    for (int j = 0; j < 4 && g_gd[k].key[j][0] && c->gi < 0; j++)
+                        for (int m = 0; m < nn; m++) if (nk[m][0] && !wcscmp(nk[m], g_gd[k].key[j])) { c->gi = k; break; }
+                /* Nom tronqué par le tuner (« TF1 Séries Fil ») : début d'un nom du guide (6 caractères au moins). */
+                for (int k = 0; k < g_ngd && c->gi < 0; k++)
+                    for (int j = 0; j < 4 && g_gd[k].key[j][0] && c->gi < 0; j++)
+                        for (int m = 0; m < nn; m++) {
+                            size_t l = wcslen(nk[m]);
+                            if (l >= 6 && !wcsncmp(nk[m], g_gd[k].key[j], l)) { c->gi = k; break; }
+                        }
+            }
+        }
+        if (c->gi >= 0) linked++;
+    }
+    if (g_gdXml && g_ngd) {
+        wchar_t hm[8]; FmtHM(g_gdEnd, hm);
+        SYSTEMTIME d; EpochToLocal(g_gdEnd, &d);
+        static const wchar_t *jours[7] = { L"dimanche", L"lundi", L"mardi", L"mercredi", L"jeudi", L"vendredi", L"samedi" };
+        swprintf(g_gdInfo, 200, TR(L"Guide XMLTV : %d chaînes de la liste reliées, jusqu'à %ls %u à %ls"),
+                 linked, TR(jours[d.wDayOfWeek % 7]), d.wDay, hm);
+    }
 }
 
 /* Guide reçu : remplace l'ancien et rafraîchit liste, HUD et fenêtre Guide. */
@@ -343,7 +437,7 @@ static void OnGuide(WPARAM gen, GuideResult *r)
     if ((LONG)gen == g_gdGen && C.guide) {
         if (r->n) {
             GuideClear();
-            g_gd = r->ch; g_ngd = r->n; g_gdEnd = r->maxEnd;
+            g_gd = r->ch; g_ngd = r->n; g_gdEnd = r->maxEnd; g_gdXml = r->xml; g_gdAt = GetTickCount64();
             r->ch = NULL;
             wchar_t hm[8]; FmtHM(g_gdEnd, hm);
             SYSTEMTIME d; EpochToLocal(g_gdEnd, &d);
@@ -352,27 +446,19 @@ static void OnGuide(WPARAM gen, GuideResult *r)
         } else {
             swprintf(g_gdInfo, 200, TR(L"Guide TV indisponible : %ls"), r->err);
         }
+        GuideMap();                         /* XMLTV : remplace le message par le nombre de chaînes reliées */
         GuideRefreshUI();
     }
     FreeGuide(r->ch, r->n);
     free(r);
 }
 
-/* Correspondance chaîne ↔ guide par numéro (channel-number du m3u = GuideNumber). */
+/* Chaîne du guide reliée à la chaîne ci de la playlist (GuideMap), ou NULL. */
 static const GuideCh *GuideForCh(int ci)
 {
     if (ci < 0 || ci >= g_nch || !g_ngd) return NULL;
-    const Channel *c = &g_ch[ci];
-    wchar_t key[16];
-    if (c->num[0]) wcscpy(key, c->num);
-    else {
-        int i = 0;
-        while (i < 15 && c->name[i] >= L'0' && c->name[i] <= L'9') { key[i] = c->name[i]; i++; }
-        key[i] = 0;
-    }
-    if (!key[0]) return NULL;
-    for (int i = 0; i < g_ngd; i++) if (!wcscmp(g_gd[i].num, key)) return &g_gd[i];
-    return NULL;
+    int k = g_ch[ci].gi;
+    return k >= 0 && k < g_ngd ? &g_gd[k] : NULL;
 }
 
 /* Programme en cours à l'instant t (et le suivant). */

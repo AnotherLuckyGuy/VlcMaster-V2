@@ -23,6 +23,7 @@
  *   pip.h         image dans l'image (second lecteur libVLC).
  *   tracks.h      langues audio et sous-titres.
  *   discover.h    bouton « Détecter » : HDHomeRun du réseau local (UDP 65001).
+ *   xmltv.h       guide XMLTV au choix (.xml, .gz, .zip), relié aux chaînes par nom.
  *   tuner.h       infos du HDHomeRun, firmware, scan des chaînes.
  *   update.h      vérification des nouvelles versions + bandeau.
  *
@@ -33,6 +34,7 @@
  *                    événements → WM_APP_VLCEVENT / WM_APP_PIPEVENT
  *   PlaylistThread   playlist M3U                → WM_APP_PLAYLIST
  *   GuideThread      guide TV                    → WM_APP_GUIDE
+ *   XmlGuideThread   guide XMLTV                 → WM_APP_GUIDE
  *   RecThread        un par enregistrement       → WM_APP_REC (fin)
  *   TunerInfoThread / ScanThread  tuner          → WM_APP_TUNER / WM_APP_SCAN
  *   UpdThread        nouvelle version            → WM_APP_UPD
@@ -75,7 +77,7 @@
 
 #define APP_NAME L"HomeRun Player"
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.10"
+#define APP_VER  L"3.11"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 
@@ -90,6 +92,7 @@ enum {
     IDC_MUTE, IDC_STATUS, IDC_CHANS, IDC_FULL, IDC_SETTINGS, IDC_SIZEBTN, IDC_TOPBTN, IDC_GUIDEBTN, IDC_RECBTN, IDC_RECLIST, IDC_PIPBTN, IDC_LANGBTN,
     IDC_VLCDL, IDC_VLCRETRY,                     /* boutons de la zone vidéo quand VLC est introuvable */
     IDC_GROUP,                                   /* filtre par groupe (group-title) au-dessus de la liste */
+    IDC_PLAYLIST,                                /* choix de la playlist mémorisée, au-dessus de la liste */
 
     IDS_URL = 200, IDS_URLBROWSE, IDS_RELOAD, IDS_CACHE, IDS_CACHESPIN, IDS_HW,
     IDS_DEINT, IDS_ASPECT, IDS_DELAY, IDS_DELAYSPIN, IDS_TOPMOST, IDS_RESUME,
@@ -98,6 +101,7 @@ enum {
     IDS_THIN, IDS_THINBAR, IDS_SIZES, IDS_HUD, IDS_HUDSPIN, IDS_GUIDE,
     IDS_RECDIR, IDS_RECBROWSE, IDS_RECMARGIN, IDS_RECMARGINSPIN,
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
+    IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
@@ -155,10 +159,17 @@ typedef struct {
     int hidden, order, src;
     wchar_t group[64];      /* group-title de la playlist (pays, thème…), vide si aucun */
     int web;                /* lien de page web (YouTube, Dailymotion, Twitch) : souvent illisible */
+    char    tvgId[64];      /* tvg-id de la playlist (identifiant XMLTV)       */
+    wchar_t tvgName[64];    /* tvg-name de la playlist                         */
+    int gi;                 /* index de la chaîne du guide (GuideMap), -1 si aucune */
 } Channel;
 
+#define NPL 5               /* playlists mémorisées (Paramètres › Source, menu au-dessus de la liste) */
+
 static struct {
-    wchar_t playlist[2048];
+    wchar_t playlist[2048];                  /* playlist active (= plUrl[plCur]) */
+    wchar_t plName[NPL][48], plUrl[NPL][2048], plEpg[NPL][1024];   /* nom, adresse, guide XMLTV */
+    unsigned long long plLast[NPL]; int plCur;                    /* dernière chaîne de chacune */
     wchar_t vlcdir[MAX_PATH];
     int caching, hw, deint, aspect, delay, volume, muted;
     int timeshift;                           /* pause en différé (timeshift.h) */
@@ -228,6 +239,7 @@ static int HudCh(void)       { return PipHasSound() ? g_pipCh : g_cur; }     /* 
 static struct {
     HWND hdr[5], line[5];
     HWND lblUrl, url, urlBr, reload, detect;
+    HWND lblPl, plSel, lblPlName, plName, lblEpg, epg, epgBr;      /* playlists mémorisées, guide XMLTV */
     HWND lblCache, cache, cacheSp, lblHw, hw, lblDeint, deint, lblAsp, aspect, lblDelay, delay, delaySp;
     HWND topmost, resume, autoplay, showlist;
     HWND thin, thinbar, lblSizes, sizes, lblHud, hud, hudSp;
@@ -428,12 +440,39 @@ static void LoadConfig(void)
     C.lastkey = wcstoull(b, NULL, 16);
     IniRect(L"Principale", &C.mainrc);
     IniRect(L"Parametres2", &C.setrc);
+
+    /* Playlists mémorisées ; un ancien INI (une seule playlist) devient la playlist 1. */
+    wchar_t act[8]; GetPrivateProfileStringW(L"Playlists", L"Active", L"", act, 8, g_ini);
+    for (int i = 0; i < NPL; i++) {
+        wchar_t k[16], v[32];
+        swprintf(k, 16, L"Nom%d", i + 1);   GetPrivateProfileStringW(L"Playlists", k, L"", C.plName[i], 48, g_ini);
+        swprintf(k, 16, L"Url%d", i + 1);   GetPrivateProfileStringW(L"Playlists", k, L"", C.plUrl[i], 2048, g_ini);
+        swprintf(k, 16, L"Guide%d", i + 1); GetPrivateProfileStringW(L"Playlists", k, L"", C.plEpg[i], 1024, g_ini);
+        swprintf(k, 16, L"Derniere%d", i + 1); GetPrivateProfileStringW(L"Playlists", k, L"0", v, 32, g_ini);
+        C.plLast[i] = wcstoull(v, NULL, 16);
+    }
+    if (!act[0]) { C.plCur = 0; wcscpy(C.plUrl[0], C.playlist); C.plLast[0] = C.lastkey; }
+    else {
+        C.plCur = Clamp(_wtoi(act), 0, NPL - 1);
+        wcscpy(C.playlist, C.plUrl[C.plCur]);
+        C.lastkey = C.plLast[C.plCur];
+    }
 }
 
 /* Enregistre tous les réglages (structure C) dans l'INI. */
 static void SaveConfig(void)
 {
     WritePrivateProfileStringW(L"General", L"Playlist", C.playlist, g_ini);
+    wcscpy(C.plUrl[C.plCur], C.playlist); C.plLast[C.plCur] = C.lastkey;
+    IniPutInt(L"Playlists", L"Active", C.plCur);
+    for (int i = 0; i < NPL; i++) {
+        wchar_t k[16], v[32];
+        swprintf(k, 16, L"Nom%d", i + 1);   WritePrivateProfileStringW(L"Playlists", k, C.plName[i], g_ini);
+        swprintf(k, 16, L"Url%d", i + 1);   WritePrivateProfileStringW(L"Playlists", k, C.plUrl[i], g_ini);
+        swprintf(k, 16, L"Guide%d", i + 1); WritePrivateProfileStringW(L"Playlists", k, C.plEpg[i], g_ini);
+        swprintf(k, 16, L"Derniere%d", i + 1); swprintf(v, 32, L"%016llx", C.plLast[i]);
+        WritePrivateProfileStringW(L"Playlists", k, v, g_ini);
+    }
     WritePrivateProfileStringW(L"General", L"VlcDir", C.vlcdir, g_ini);
     WritePrivateProfileStringW(L"General", L"CheminMPC", C.mpcPath, g_ini);
     IniPutInt(L"Lecture", L"Moteur", C.engine);
@@ -502,7 +541,7 @@ static void SaveChannels(void)
 /* ------------------------------------------------------------------ */
 /* Playlist M3U                                                        */
 /* ------------------------------------------------------------------ */
-typedef struct { Channel *ch; int n; wchar_t err[256]; } PlResult;
+typedef struct { Channel *ch; int n; wchar_t err[256]; char tvg[1024]; } PlResult;   /* tvg : url-tvg du #EXTM3U */
 typedef struct { wchar_t *src; LONG gen; } PlArg;
 
 /* La source ressemble-t-elle à une playlist M3U (extension) plutôt qu'à un flux direct ? */
@@ -516,7 +555,7 @@ static int IsM3U(const wchar_t *s)
 
 /* Télécharge une URL (sans cache) en mémoire ; renvoie un tampon terminé par 0 à libérer, ou NULL et le
    message d'erreur. */
-static char *ReadHttp(const wchar_t *url, size_t *len, wchar_t *err)
+static char *ReadHttpEx(const wchar_t *url, size_t *len, wchar_t *err, size_t maxBytes)
 {
     char *buf = NULL; size_t n = 0, cap = 0;
     HINTERNET hi = InternetOpenW(L"HomeRunPlayer/" APP_VER, INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
@@ -537,7 +576,7 @@ static char *ReadHttp(const wchar_t *url, size_t *len, wchar_t *err)
     }
     for (;;) {
         if (cap - n < 16384) {
-            if (cap >= (8u << 20)) break;
+            if (cap >= maxBytes) break;
             cap = cap ? cap * 2 : 65536;
             char *nb = (char *)realloc(buf, cap + 1);
             if (!nb) break;
@@ -553,19 +592,22 @@ static char *ReadHttp(const wchar_t *url, size_t *len, wchar_t *err)
     return buf;
 }
 
-/* Lit un fichier local en mémoire (playlist sur disque). */
-static char *ReadLocal(const wchar_t *path, size_t *len, wchar_t *err)
+static char *ReadHttp(const wchar_t *url, size_t *len, wchar_t *err) { return ReadHttpEx(url, len, err, 8u << 20); }
+
+/* Lit un fichier local en mémoire (playlist ou guide sur disque), au plus maxBytes octets. */
+static char *ReadLocalEx(const wchar_t *path, size_t *len, wchar_t *err, size_t maxBytes)
 {
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) { swprintf(err, 256, TR(L"Fichier introuvable : %ls"), path); return NULL; }
     LARGE_INTEGER sz; GetFileSizeEx(f, &sz);
-    DWORD n = (DWORD)(sz.QuadPart > (8 << 20) ? (8 << 20) : sz.QuadPart), rd = 0;
+    DWORD n = (DWORD)(sz.QuadPart > (LONGLONG)maxBytes ? (LONGLONG)maxBytes : sz.QuadPart), rd = 0;
     char *buf = (char *)malloc((size_t)n + 1);
     if (buf && ReadFile(f, buf, n, &rd, NULL)) buf[rd] = 0; else if (buf) buf[0] = 0;
     CloseHandle(f);
     *len = rd;
     return buf;
 }
+static char *ReadLocal(const wchar_t *path, size_t *len, wchar_t *err) { return ReadLocalEx(path, len, err, 8u << 20); }
 
 /* Ajoute une chaîne au résultat de l'analyse de la playlist (tableau agrandi au besoin). */
 /* Lien vers une page de site vidéo (pas un flux) : libVLC ne sait généralement pas le lire. */
@@ -579,7 +621,8 @@ static int IsWebLink(const char *url)
     return 0;
 }
 
-static void AddCh(PlResult *r, int *cap, const char *name, const char *num, const char *url, const char *group)
+static void AddCh(PlResult *r, int *cap, const char *name, const char *num, const char *url, const char *group,
+                  const char *tvgId, const char *tvgName)
 {
     if (r->n >= *cap) {
         int nc = *cap ? *cap * 2 : 64;
@@ -595,6 +638,9 @@ static void AddCh(PlResult *r, int *cap, const char *name, const char *num, cons
     Utf8ToW(num ? num : "", c->num, 16);
     Utf8ToW(group ? group : "", c->group, 64);
     c->web = IsWebLink(url);
+    strncpy(c->tvgId, tvgId ? tvgId : "", sizeof c->tvgId - 1);
+    Utf8ToW(tvgName ? tvgName : "", c->tvgName, 64);
+    c->gi = -1;
     c->key = Fnv(c->url);
     c->src = r->n;
     c->order = -1;
@@ -617,7 +663,7 @@ static void AttrVal(const char *line, const char *attr, char *out, int cap)
 static void ParseM3U(char *buf, PlResult *r)
 {
     int cap = 0;
-    char name[512] = "", num[16] = "", grp[128] = "";
+    char name[512] = "", num[16] = "", grp[128] = "", tid[64] = "", tnm[128] = "";
     char *p = buf;
     if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;
     while (*p) {
@@ -625,7 +671,13 @@ static void ParseM3U(char *buf, PlResult *r)
         char save = *e; *e = 0;
         char *l = p; while (*l == ' ' || *l == '\t') l++;
         size_t ln = strlen(l); while (ln && (l[ln-1] == ' ' || l[ln-1] == '\t')) l[--ln] = 0;
-        if (!_strnicmp(l, "#EXTINF", 7)) {
+        if (!_strnicmp(l, "#EXTM3U", 7) && !r->tvg[0]) {     /* guide XMLTV annoncé par la playlist */
+            AttrVal(l, "url-tvg=\"", r->tvg, sizeof r->tvg);
+            if (!r->tvg[0]) AttrVal(l, "x-tvg-url=\"", r->tvg, sizeof r->tvg);
+            char *cm = strchr(r->tvg, ','); if (cm) *cm = 0;     /* plusieurs guides : le premier */
+        } else if (!_strnicmp(l, "#EXTINF", 7)) {
+            AttrVal(l, "tvg-id=\"", tid, sizeof tid);
+            AttrVal(l, "tvg-name=\"", tnm, sizeof tnm);
             AttrVal(l, "channel-number=\"", num, sizeof num);
             if (!num[0]) AttrVal(l, "tvg-chno=\"", num, sizeof num);
             AttrVal(l, "group-title=\"", grp, sizeof grp);
@@ -633,8 +685,8 @@ static void ParseM3U(char *buf, PlResult *r)
             for (; *c; c++) { if (*c == '"') q = !q; else if (*c == ',' && !q) break; }
             if (*c == ',') { c++; while (*c == ' ') c++; strncpy(name, c, sizeof name - 1); name[sizeof name - 1] = 0; }
         } else if (*l && *l != '#') {
-            AddCh(r, &cap, name, num, l, grp);
-            name[0] = 0; num[0] = 0; grp[0] = 0;
+            AddCh(r, &cap, name, num, l, grp, tid, tnm);
+            name[0] = 0; num[0] = 0; grp[0] = 0; tid[0] = 0; tnm[0] = 0;
         }
         *e = save;
         p = e; while (*p == '\n' || *p == '\r') p++;
@@ -661,7 +713,7 @@ static DWORD WINAPI PlaylistThread(LPVOID pv)
         const wchar_t *base = wcsrchr(a->src, L'/'); const wchar_t *b2 = wcsrchr(a->src, L'\\');
         if (b2 > base) base = b2;
         char nm[256]; WToUtf8(base && base[1] ? base + 1 : a->src, nm, sizeof nm);
-        int cap = 0; AddCh(r, &cap, nm, "", u, "");
+        int cap = 0; AddCh(r, &cap, nm, "", u, "", "", "");
     }
     PostMessageW(g_main, WM_APP_PLAYLIST, (WPARAM)a->gen, (LPARAM)r);
     free(a->src); free(a);
@@ -1266,6 +1318,7 @@ static void LoadPlaylist(void)
         ChannelsChanged(0);
         SetHostMsg(TR(L"Aucune playlist.\nIndiquez l'adresse de votre lineup.m3u dans ⚙ Paramètres."));
         if (g_set) FillLV();
+        g_plTvg[0] = 0;
         return;
     }
     PlArg *a = (PlArg *)malloc(sizeof *a);
@@ -1274,6 +1327,68 @@ static void LoadPlaylist(void)
     SetState(TR(L"Chargement de la playlist…"));
     HANDLE t = CreateThread(NULL, 0, PlaylistThread, a, 0, NULL);
     if (t) CloseHandle(t); else { free(a->src); free(a); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Playlists mémorisées (NPL) : menu au-dessus de la liste, Ctrl+1…5,  */
+/* et Paramètres › Source.  Chacune garde son guide XMLTV et sa        */
+/* dernière chaîne.                                                    */
+/* ------------------------------------------------------------------ */
+static HWND g_plCombo;
+static void SettingsSync(void);
+
+static const wchar_t *PlUrl(int i) { return i == C.plCur ? C.playlist : C.plUrl[i]; }
+
+/* Nombre de playlists renseignées. */
+static int PlCount(void)
+{
+    int n = 0;
+    for (int i = 0; i < NPL; i++) if (PlUrl(i)[0]) n++;
+    return n;
+}
+
+/* Libellé d'une playlist : « 2 · nom », à défaut l'hôte de son adresse ou le nom du fichier. */
+static void PlLabel(int i, wchar_t *o, int cap)
+{
+    const wchar_t *u = PlUrl(i), *s;
+    if (C.plName[i][0]) swprintf(o, (size_t)cap, L"%d · %ls", i + 1, C.plName[i]);
+    else if (!u[0]) swprintf(o, (size_t)cap, L"%d · %ls", i + 1, TR(L"(vide)"));
+    else if ((s = wcsstr(u, L"://"))) { s += 3; swprintf(o, (size_t)cap, L"%d · %.*ls", i + 1, (int)wcscspn(s, L"/:?#"), s); }
+    else { const wchar_t *b = wcsrchr(u, L'\\'); swprintf(o, (size_t)cap, L"%d · %ls", i + 1, b ? b + 1 : u); }
+}
+
+/* Remplit le menu des playlists de la fenêtre principale (montré s'il y en a au moins deux). */
+static void PlFillCombo(void)
+{
+    if (!g_plCombo) return;
+    SendMessageW(g_plCombo, CB_RESETCONTENT, 0, 0);
+    for (int i = 0; i < NPL; i++) {
+        if (!PlUrl(i)[0] && i != C.plCur) continue;
+        wchar_t t[128]; PlLabel(i, t, 128);
+        int k = (int)SendMessageW(g_plCombo, CB_ADDSTRING, 0, (LPARAM)t);
+        SendMessageW(g_plCombo, CB_SETITEMDATA, (WPARAM)k, i);
+        if (i == C.plCur) SendMessageW(g_plCombo, CB_SETCURSEL, (WPARAM)k, 0);
+    }
+}
+
+/* Passe à la playlist i : sa liste de chaînes, son guide et sa dernière chaîne. */
+static void PlSwitch(int i)
+{
+    if (i < 0 || i >= NPL || i == C.plCur) return;
+    wcscpy(C.plUrl[C.plCur], C.playlist); C.plLast[C.plCur] = C.lastkey;
+    C.plCur = i;
+    wcscpy(C.playlist, C.plUrl[i]); C.lastkey = C.plLast[i];
+    g_plTvg[0] = 0;
+    if (g_pipOn) PipOff();                  /* les chaînes de l'autre playlist ne sont plus dans la liste */
+    StopPlayback();
+    g_cur = -1;
+    LoadPlaylist();
+    GuideLoad();
+    SaveConfig();
+    PlFillCombo();
+    LayoutMain();
+    if (g_set) SettingsSync();
+    wchar_t t[128]; PlLabel(i, t, 128); Flash(t);
 }
 
 /* Playlist reçue : noms / masquage / ordre de l'INI appliqués, chaîne reprise, PIP et infos du tuner mis à
@@ -1306,6 +1421,11 @@ static void OnPlaylist(WPARAM gen, PlResult *r)
     FillMainList();
     if (g_set) FillLV();
 
+    /* Guide : la playlist peut annoncer son propre guide XMLTV (url-tvg). */
+    Utf8ToW(r->tvg, g_plTvg, 1024);
+    { wchar_t k[1100]; GuideKey(k, 1100);
+      if (C.guide && wcscmp(k, g_gdKey)) GuideLoad(); else { GuideMap(); GuideRefreshUI(); } }
+
     if (r->err[0]) {
         SetState(r->err);
         wchar_t m[400]; swprintf(m, 400, TR(L"%ls\n\nVérifiez l'adresse de la playlist dans ⚙ Paramètres."), r->err);
@@ -1318,7 +1438,7 @@ static void OnPlaylist(WPARAM gen, PlResult *r)
         wchar_t t[64]; swprintf(t, 64, TR(L"%d chaînes"), g_nch); SetState(t);
         if (pick >= 0 && C.autoplay) PlayChannel(pick);
         else {
-            g_cur = pick; FillMainList();
+            g_cur = pick; g_userStopped = 1; FillMainList();
             SetHostMsg(TR(L"Choisissez une chaîne dans la liste\n(ou ← → pour zapper)."));
         }
         if (g_vlcState == 1) PipResume();
@@ -1592,9 +1712,13 @@ static void LayoutMain(void)
     HDWP d = BeginDeferWindowPos(24);
     if (g_banner) d = DeferWindowPos(d, g_banner, NULL, b, b, W, banH, SWP_NOZORDER | SWP_NOACTIVATE | (banH ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     d = DeferWindowPos(d, g_host, NULL, b, b + banH, W - listW, H - barH - banH, SWP_NOZORDER | SWP_NOACTIVATE);
+    int plH = (listW && PlCount() >= 2) ? S(32) : 0;   /* menu des playlists au-dessus de la liste */
+    if (g_plCombo) d = DeferWindowPos(d, g_plCombo, NULL, b + W - listW + S(4), b + banH + S(3), listW - S(8), S(300),
+                                      SWP_NOZORDER | SWP_NOACTIVATE | (plH ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     int grpH = (listW && g_ngrp) ? S(32) : 0;           /* menu des groupes au-dessus de la liste */
-    if (g_grpCombo) d = DeferWindowPos(d, g_grpCombo, NULL, b + W - listW + S(4), b + banH + S(3), listW - S(8), S(400),
+    if (g_grpCombo) d = DeferWindowPos(d, g_grpCombo, NULL, b + W - listW + S(4), b + banH + plH + S(3), listW - S(8), S(400),
                                        SWP_NOZORDER | SWP_NOACTIVATE | (grpH ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+    grpH += plH;
     d = DeferWindowPos(d, g_list, NULL, b + W - listW, b + banH + grpH, listW, H - barH - banH - grpH,
                        SWP_NOZORDER | SWP_NOACTIVATE | (listW ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
 
@@ -2119,6 +2243,10 @@ static void CommitDigits(void)
 /* Raccourcis clavier de la fenêtre principale ; renvoie 1 si la touche est traitée. */
 static int HandleKey(WPARAM vk)
 {
+    if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0 && vk >= '1' && vk < '1' + NPL) {   /* Ctrl+1…5 : playlist */
+        if (PlUrl((int)(vk - '1'))[0]) PlSwitch((int)(vk - '1'));
+        return 1;
+    }
     if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return 0;
     if ((vk >= '0' && vk <= '9') || (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9)) {
         size_t n = wcslen(g_digits);
@@ -2176,6 +2304,9 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         SetWindowTheme(g_list, L"Explorer", NULL);
         g_grpCombo = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL, 0, IDC_GROUP);
         ShowWindow(g_grpCombo, SW_HIDE);
+        g_plCombo = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL, 0, IDC_PLAYLIST);
+        ShowWindow(g_plCombo, SW_HIDE);
+        PlFillCombo();
         SetWindowSubclass(g_list, ListSubProc, 1, 0);
         g_tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
                                 0, 0, 0, 0, h, NULL, g_hi, NULL);
@@ -2350,6 +2481,12 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
                 if (VisPos(g_cur) >= 0) SendMessageW(g_list, LB_SETTOPINDEX, (WPARAM)VisPos(g_cur), 0);
             } else if (HIWORD(w) == CBN_CLOSEUP) SetFocus(g_main);   /* les touches reviennent au lecteur */
             break;
+        case IDC_PLAYLIST:                      /* autre playlist mémorisée */
+            if (HIWORD(w) == CBN_SELCHANGE) {
+                int s = (int)SendMessageW(g_plCombo, CB_GETCURSEL, 0, 0);
+                if (s >= 0) PlSwitch((int)SendMessageW(g_plCombo, CB_GETITEMDATA, (WPARAM)s, 0));
+            } else if (HIWORD(w) == CBN_CLOSEUP) SetFocus(g_main);
+            break;
         }
         return 0; }
 
@@ -2397,7 +2534,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; RequestPlayCur(); break;
         case TMR_FLASH: KillTimer(h, TMR_FLASH); UpdateStatus(); break;
         case TMR_HUD: HideHud(); break;
-        case TMR_GUIDE: GuideLoad(); break;
+        case TMR_GUIDE: GuideTimer(); break;
         case TMR_REC: RecTick(); break;
         case TMR_MPC: MpcTick(); break;
         case TMR_SCHED: SchedTick(); break;
@@ -2432,7 +2569,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             HostButtonsLayout();                       /* VLC trouvé : plus de boutons */
             ApplyAudio(); ApplyVideoOpts();
             if (g_quitting) break;
-            if (g_cur >= 0) PlayChannel(g_cur);
+            if (g_cur >= 0 && !g_userStopped) PlayChannel(g_cur);     /* pas si lecture automatique désactivée */
             else if (!g_nch) SetHostMsg(g_hostMsg);
             PipResume();
         } else {
@@ -2532,13 +2669,23 @@ static int LayoutSettings(int W, int H, BOOL apply)
 
     PAGE(0);                                          /* Source et enregistrements */
     HDR(0);
+    { int cw1 = SS(230), lw2 = SS(60);
+      P(U.lblPl, x, y + (rh - lh) / 2, labw - SS(70), lh);
+      P(U.plSel, x + labw - SS(70) + g, y, cw1, rh + SS(200));
+      int nx = x + labw - SS(70) + g + cw1 + SS(14);
+      P(U.lblPlName, nx, y + (rh - lh) / 2, lw2, lh);
+      P(U.plName, nx + lw2 + g, y, x + lw - (nx + lw2 + g), rh); }
+    y += rh + SS(10);
     P(U.lblUrl, x, y, lw, lh); y += lh + SS(4);
     { int bw = SS(34), rw = SS(110);
       P(U.url, x, y, lw - bw - rw - 2 * sp, rh);
       P(U.urlBr, x + lw - bw - rw - sp, y, bw, rh);
       P(U.reload, x + lw - rw, y, rw, rh); }
     y += rh + SS(6);
-    P(U.detect, x, y, SS(230), rh); y += rh + SS(8);      /* recherche des HDHomeRun du réseau */
+    P(U.detect, x, y, SS(230), rh); y += rh + SS(10);     /* recherche des HDHomeRun du réseau */
+    P(U.lblEpg, x, y, lw, lh); y += lh + SS(4);           /* guide XMLTV de cette playlist */
+    P(U.epg, x, y, lw - SS(34) - sp, rh);
+    P(U.epgBr, x + lw - SS(34), y, SS(34), rh); y += rh + SS(6);
     P(U.guideChk, x, y, SS(190), rh);
     P(U.guideInfo, x + SS(196), y + (rh - lh) / 2, lw - SS(196), lh);
     y += rh + SS(14);
@@ -2675,6 +2822,13 @@ static void SettingsSync(void)
     g_setInit = 1;
     wchar_t cur[2048]; GetWindowTextW(U.url, cur, 2048);
     if (wcscmp(cur, C.playlist)) SetWindowTextW(U.url, C.playlist);
+    SendMessageW(U.plSel, CB_RESETCONTENT, 0, 0);
+    for (int i = 0; i < NPL; i++) { wchar_t t[128]; PlLabel(i, t, 128); SendMessageW(U.plSel, CB_ADDSTRING, 0, (LPARAM)t); }
+    SendMessageW(U.plSel, CB_SETCURSEL, (WPARAM)C.plCur, 0);
+    GetWindowTextW(U.plName, cur, 48);
+    if (wcscmp(cur, C.plName[C.plCur])) SetWindowTextW(U.plName, C.plName[C.plCur]);
+    GetWindowTextW(U.epg, cur, 1024);
+    if (wcscmp(cur, C.plEpg[C.plCur])) SetWindowTextW(U.epg, C.plEpg[C.plCur]);
     SendMessageW(U.cacheSp, UDM_SETPOS32, 0, C.caching);
     SendMessageW(U.delaySp, UDM_SETPOS32, 0, C.delay);
     SendMessageW(U.hw, CB_SETCURSEL, (WPARAM)C.hw, 0);
@@ -2761,6 +2915,15 @@ static void CreateSettingsControls(HWND h)
     U.urlBr  = Mk(h, WC_BUTTONW, L"…", BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_URLBROWSE);
     U.reload = Mk(h, WC_BUTTONW, TR(L"Recharger"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_RELOAD);
     U.detect = Mk(h, WC_BUTTONW, TR(L"Détecter le HDHomeRun"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_DETECT);
+    U.lblPl     = Mk(h, WC_STATICW, TR(L"Playlist :"), SS_LEFT | SS_NOPREFIX, 0, -1);
+    U.plSel     = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_PLSEL);
+    U.lblPlName = Mk(h, WC_STATICW, TR(L"Nom :"), SS_LEFT | SS_NOPREFIX, 0, -1);
+    U.plName    = Mk(h, WC_EDITW, L"", ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_PLNAME);
+    SendMessageW(U.plName, EM_SETLIMITTEXT, 40, 0);
+    U.lblEpg = Mk(h, WC_STATICW, TR(L"Guide TV XMLTV de cette playlist (adresse ou fichier .xml, .xml.gz, .zip ; vide = guide du HDHomeRun) :"),
+                  SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
+    U.epg    = Mk(h, WC_EDITW, L"", ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_EPG);
+    U.epgBr  = Mk(h, WC_BUTTONW, L"…", BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_EPGBROWSE);
 
     U.lblCache = Mk(h, WC_STATICW, TR(L"Cache réseau (ms)"), SS_LEFT, 0, -1);
     U.cache    = Mk(h, WC_EDITW, L"", ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_CACHE);
@@ -2795,7 +2958,7 @@ static void CreateSettingsControls(HWND h)
     U.sizes    = Mk(h, WC_EDITW, L"", ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_SIZES);
     U.lblHud   = Mk(h, WC_STATICW, TR(L"Incrustation HUD (secondes, 0 = aucune) :"), SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
     U.hud      = Mk(h, WC_EDITW, L"", ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_HUD);
-    U.guideChk = Mk(h, WC_BUTTONW, TR(L"Guide TV (HDHomeRun)"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_GUIDE);
+    U.guideChk = Mk(h, WC_BUTTONW, TR(L"Guide TV"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_GUIDE);
     U.guideInfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
     U.lblRec   = Mk(h, WC_STATICW, TR(L"Dossier des enregistrements (vide = Vidéos\\" APP_NAME L") :"), SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
     U.recdir   = Mk(h, WC_EDITW, L"", ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_RECDIR);
@@ -2933,6 +3096,8 @@ static void SettingsCommand(HWND h, int id, int code)
     switch (id) {
     case IDOK:
         if (GetFocus() == U.url) SettingsCommand(h, IDS_RELOAD, BN_CLICKED);
+        else if (GetFocus() == U.epg) SettingsCommand(h, IDS_EPG, EN_KILLFOCUS);
+        else if (GetFocus() == U.plName) SettingsCommand(h, IDS_PLNAME, EN_KILLFOCUS);
         else if (GetFocus() == U.vlcdir) SettingsCommand(h, IDS_VLCDIR, EN_KILLFOCUS);
         else if (GetFocus() == U.recdir) SettingsCommand(h, IDS_RECDIR, EN_KILLFOCUS);
         else if (GetFocus() == U.mpcPath) SettingsCommand(h, IDS_MPCPATH, EN_KILLFOCUS);
@@ -2941,12 +3106,35 @@ static void SettingsCommand(HWND h, int id, int code)
 
     case IDS_RELOAD:
         GetWindowTextW(U.url, C.playlist, 2048);
+        GetWindowTextW(U.epg, C.plEpg[C.plCur], 1024); TrimW(C.plEpg[C.plCur]);
         g_cur = -1;
         LoadPlaylist();
         GuideLoad();
         SaveConfig();
+        PlFillCombo(); LayoutMain(); SettingsSync();
         break;
     case IDS_DETECT: DiscStart(); break;
+    case IDS_PLSEL:
+        if (code == CBN_SELCHANGE) PlSwitch((int)SendMessageW(U.plSel, CB_GETCURSEL, 0, 0));
+        break;
+    case IDS_PLNAME:
+        if (code == EN_CHANGE && !g_setInit) GetWindowTextW(U.plName, C.plName[C.plCur], 48);
+        else if (code == EN_KILLFOCUS) { TrimW(C.plName[C.plCur]); SaveConfig(); PlFillCombo(); SettingsSync(); }
+        break;
+    case IDS_EPG:
+        if (code == EN_KILLFOCUS) {
+            wchar_t b[1024]; GetWindowTextW(U.epg, b, 1024); TrimW(b);
+            if (wcscmp(b, C.plEpg[C.plCur])) { wcscpy(C.plEpg[C.plCur], b); SaveConfig(); GuideLoad(); }
+        }
+        break;
+    case IDS_EPGBROWSE: {
+        wchar_t f[MAX_PATH] = L"";
+        if (PickFile(h, L"Guides XMLTV (*.xml;*.gz;*.zip)\0*.xml;*.gz;*.zip\0Tous les fichiers\0*.*\0",
+                     TR(L"Choisir un guide TV XMLTV"), f, MAX_PATH)) {
+            SetWindowTextW(U.epg, f);
+            SettingsCommand(h, IDS_EPG, EN_KILLFOCUS);
+        }
+        break; }
     case IDS_URLBROWSE: {
         wchar_t f[MAX_PATH] = L"";
         if (PickFile(h, L"Playlists (*.m3u;*.m3u8)\0*.m3u;*.m3u8\0Vidéos\0*.ts;*.mkv;*.mp4;*.avi;*.mpg\0Tous les fichiers\0*.*\0",
