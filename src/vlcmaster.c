@@ -77,7 +77,7 @@
 
 #define APP_NAME L"HomeRun Player"
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.11"
+#define APP_VER  L"3.11.1"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 
@@ -160,6 +160,7 @@ typedef struct {
     wchar_t group[64];      /* group-title de la playlist (pays, thème…), vide si aucun */
     int web;                /* lien de page web (YouTube, Dailymotion, Twitch) : souvent illisible */
     char    tvgId[64];      /* tvg-id de la playlist (identifiant XMLTV)       */
+    wchar_t ctry[16];       /* tvg-country (« FR », « FR;BE »…)                 */
     wchar_t tvgName[64];    /* tvg-name de la playlist                         */
     int gi;                 /* index de la chaîne du guide (GuideMap), -1 si aucune */
 } Channel;
@@ -170,6 +171,7 @@ static struct {
     wchar_t playlist[2048];                  /* playlist active (= plUrl[plCur]) */
     wchar_t plName[NPL][48], plUrl[NPL][2048], plEpg[NPL][1024];   /* nom, adresse, guide XMLTV */
     unsigned long long plLast[NPL]; int plCur;                    /* dernière chaîne de chacune */
+    wchar_t plGroup[NPL][64];                                     /* groupe affiché de chacune */
     wchar_t vlcdir[MAX_PATH];
     int caching, hw, deint, aspect, delay, volume, muted;
     int timeshift;                           /* pause en différé (timeshift.h) */
@@ -208,7 +210,8 @@ static int     g_vlcState;          /* 0 = chargement, 1 = prêt, -1 = échec */
 static int     g_workerAlive, g_quitting, g_restart;
 static wchar_t g_vlcInfo[512];
 static wchar_t g_vlcDirReq[MAX_PATH];
-static int     g_playing, g_paused, g_userStopped, g_retries;
+static int     g_playing, g_paused, g_userStopped, g_retries, g_everPlayed;
+static int     g_mediaUp, g_failStop;           /* failStop : arrêt demandé après un échec (efface l'image figée) */                      /* le média demandé a commencé à s'ouvrir (arrêt inattendu = panne) */   /* everPlayed : image reçue depuis le zapping */
 static wchar_t g_state[96], g_size[48], g_hostMsg[512], g_flash[96];
 static DWORD   g_flashUntil;
 static int     g_full, g_fsBar; static DWORD g_fsLastNear; static WINDOWPLACEMENT g_wpPrev;
@@ -450,12 +453,14 @@ static void LoadConfig(void)
         swprintf(k, 16, L"Guide%d", i + 1); GetPrivateProfileStringW(L"Playlists", k, L"", C.plEpg[i], 1024, g_ini);
         swprintf(k, 16, L"Derniere%d", i + 1); GetPrivateProfileStringW(L"Playlists", k, L"0", v, 32, g_ini);
         C.plLast[i] = wcstoull(v, NULL, 16);
+        swprintf(k, 16, L"Groupe%d", i + 1); GetPrivateProfileStringW(L"Playlists", k, L"", C.plGroup[i], 64, g_ini);
     }
-    if (!act[0]) { C.plCur = 0; wcscpy(C.plUrl[0], C.playlist); C.plLast[0] = C.lastkey; }
+    if (!act[0]) { C.plCur = 0; wcscpy(C.plUrl[0], C.playlist); C.plLast[0] = C.lastkey; wcscpy(C.plGroup[0], C.group); }
     else {
         C.plCur = Clamp(_wtoi(act), 0, NPL - 1);
         wcscpy(C.playlist, C.plUrl[C.plCur]);
         C.lastkey = C.plLast[C.plCur];
+        wcscpy(C.group, C.plGroup[C.plCur]);
     }
 }
 
@@ -463,7 +468,7 @@ static void LoadConfig(void)
 static void SaveConfig(void)
 {
     WritePrivateProfileStringW(L"General", L"Playlist", C.playlist, g_ini);
-    wcscpy(C.plUrl[C.plCur], C.playlist); C.plLast[C.plCur] = C.lastkey;
+    wcscpy(C.plUrl[C.plCur], C.playlist); C.plLast[C.plCur] = C.lastkey; wcscpy(C.plGroup[C.plCur], C.group);
     IniPutInt(L"Playlists", L"Active", C.plCur);
     for (int i = 0; i < NPL; i++) {
         wchar_t k[16], v[32];
@@ -472,6 +477,7 @@ static void SaveConfig(void)
         swprintf(k, 16, L"Guide%d", i + 1); WritePrivateProfileStringW(L"Playlists", k, C.plEpg[i], g_ini);
         swprintf(k, 16, L"Derniere%d", i + 1); swprintf(v, 32, L"%016llx", C.plLast[i]);
         WritePrivateProfileStringW(L"Playlists", k, v, g_ini);
+        swprintf(k, 16, L"Groupe%d", i + 1); WritePrivateProfileStringW(L"Playlists", k, C.plGroup[i], g_ini);
     }
     WritePrivateProfileStringW(L"General", L"VlcDir", C.vlcdir, g_ini);
     WritePrivateProfileStringW(L"General", L"CheminMPC", C.mpcPath, g_ini);
@@ -622,7 +628,7 @@ static int IsWebLink(const char *url)
 }
 
 static void AddCh(PlResult *r, int *cap, const char *name, const char *num, const char *url, const char *group,
-                  const char *tvgId, const char *tvgName)
+                  const char *tvgId, const char *tvgName, const char *ctry)
 {
     if (r->n >= *cap) {
         int nc = *cap ? *cap * 2 : 64;
@@ -640,6 +646,7 @@ static void AddCh(PlResult *r, int *cap, const char *name, const char *num, cons
     c->web = IsWebLink(url);
     strncpy(c->tvgId, tvgId ? tvgId : "", sizeof c->tvgId - 1);
     Utf8ToW(tvgName ? tvgName : "", c->tvgName, 64);
+    Utf8ToW(ctry ? ctry : "", c->ctry, 16);
     c->gi = -1;
     c->key = Fnv(c->url);
     c->src = r->n;
@@ -659,11 +666,41 @@ static void AttrVal(const char *line, const char *attr, char *out, int cap)
     out[i] = 0;
 }
 
+/* Pays de l'utilisateur (réglages régionaux de Windows), code ISO à deux lettres (« FR »). */
+static void UserCountry(wchar_t *cc, int cap)
+{
+    if (!GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SISO3166CTRYNAME, cc, cap)) cc[0] = 0;
+}
+
+/* Guide annoncé par la playlist (url-tvg / x-tvg-url) : une adresse, ou une liste séparée par des virgules
+   (Free-TV en annonce une par pays).  Dans une liste, on prend celle du pays de l'utilisateur
+   (« …_FR1.xml.gz »), sinon aucune : un guide d'un autre pays ne servirait à rien. */
+static void PickTvg(const char *lst, char *out, size_t cap)
+{
+    out[0] = 0;
+    if (!strchr(lst, ',')) { snprintf(out, cap, "%s", lst); return; }
+    wchar_t wc[8]; UserCountry(wc, 8);
+    char cc[8]; WToUtf8(wc, cc, sizeof cc);
+    if (!cc[0]) return;
+    const char *p = lst;
+    while (*p) {
+        while (*p == ' ' || *p == ',') p++;
+        const char *e = p; while (*e && *e != ',') e++;
+        const char *q = e; while (q > p && q[-1] == ' ') q--;
+        for (const char *t = p; t + 3 <= q; t++)
+            if ((*t == '_' || *t == '-' || *t == '/') && !_strnicmp(t + 1, cc, 2) && !isalpha((unsigned char)t[3])) {
+                snprintf(out, cap, "%.*s", (int)(q - p), p);
+                return;
+            }
+        p = e;
+    }
+}
+
 /* Analyse une playlist M3U : nom, numéro et URL de chaque chaîne. */
 static void ParseM3U(char *buf, PlResult *r)
 {
     int cap = 0;
-    char name[512] = "", num[16] = "", grp[128] = "", tid[64] = "", tnm[128] = "";
+    char name[512] = "", num[16] = "", grp[128] = "", tid[64] = "", tnm[128] = "", cty[32] = "";
     char *p = buf;
     if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;
     while (*p) {
@@ -672,12 +709,17 @@ static void ParseM3U(char *buf, PlResult *r)
         char *l = p; while (*l == ' ' || *l == '\t') l++;
         size_t ln = strlen(l); while (ln && (l[ln-1] == ' ' || l[ln-1] == '\t')) l[--ln] = 0;
         if (!_strnicmp(l, "#EXTM3U", 7) && !r->tvg[0]) {     /* guide XMLTV annoncé par la playlist */
-            AttrVal(l, "url-tvg=\"", r->tvg, sizeof r->tvg);
-            if (!r->tvg[0]) AttrVal(l, "x-tvg-url=\"", r->tvg, sizeof r->tvg);
-            char *cm = strchr(r->tvg, ','); if (cm) *cm = 0;     /* plusieurs guides : le premier */
+            char *lst = (char *)malloc(32768);
+            if (lst) {
+                AttrVal(l, "url-tvg=\"", lst, 32768);
+                if (!lst[0]) AttrVal(l, "x-tvg-url=\"", lst, 32768);
+                PickTvg(lst, r->tvg, sizeof r->tvg);
+                free(lst);
+            }
         } else if (!_strnicmp(l, "#EXTINF", 7)) {
             AttrVal(l, "tvg-id=\"", tid, sizeof tid);
             AttrVal(l, "tvg-name=\"", tnm, sizeof tnm);
+            AttrVal(l, "tvg-country=\"", cty, sizeof cty);
             AttrVal(l, "channel-number=\"", num, sizeof num);
             if (!num[0]) AttrVal(l, "tvg-chno=\"", num, sizeof num);
             AttrVal(l, "group-title=\"", grp, sizeof grp);
@@ -685,8 +727,8 @@ static void ParseM3U(char *buf, PlResult *r)
             for (; *c; c++) { if (*c == '"') q = !q; else if (*c == ',' && !q) break; }
             if (*c == ',') { c++; while (*c == ' ') c++; strncpy(name, c, sizeof name - 1); name[sizeof name - 1] = 0; }
         } else if (*l && *l != '#') {
-            AddCh(r, &cap, name, num, l, grp, tid, tnm);
-            name[0] = 0; num[0] = 0; grp[0] = 0; tid[0] = 0; tnm[0] = 0;
+            AddCh(r, &cap, name, num, l, grp, tid, tnm, cty);
+            name[0] = 0; num[0] = 0; grp[0] = 0; tid[0] = 0; tnm[0] = 0; cty[0] = 0;
         }
         *e = save;
         p = e; while (*p == '\n' || *p == '\r') p++;
@@ -713,7 +755,7 @@ static DWORD WINAPI PlaylistThread(LPVOID pv)
         const wchar_t *base = wcsrchr(a->src, L'/'); const wchar_t *b2 = wcsrchr(a->src, L'\\');
         if (b2 > base) base = b2;
         char nm[256]; WToUtf8(base && base[1] ? base + 1 : a->src, nm, sizeof nm);
-        int cap = 0; AddCh(r, &cap, nm, "", u, "", "", "");
+        int cap = 0; AddCh(r, &cap, nm, "", u, "", "", "", "");
     }
     PostMessageW(g_main, WM_APP_PLAYLIST, (WPARAM)a->gen, (LPARAM)r);
     free(a->src); free(a);
@@ -998,6 +1040,7 @@ static BOOL CALLBACK DisableProc(HWND h, LPARAM l);
 /* Demande la lecture de la chaîne courante (ou de l'enregistrement en lecture) au moteur actif. */
 static void RequestPlayCur(void)
 {
+    g_mediaUp = 0;                       /* l'arrêt de l'ancien média qui va suivre est voulu */
     if (!g_fileMode && (g_cur < 0 || g_cur >= g_nch)) return;
     if (g_vlcState != 1) { SetState(g_vlcState == 0 ? TR(L"En attente du lecteur…") : TR(L"Lecteur indisponible")); return; }
     if (g_engine) {
@@ -1077,7 +1120,7 @@ static void TogglePause(void)
 /* Arrête la lecture de l'image principale (à la demande de l'utilisateur). */
 static void StopPlayback(void)
 {
-    g_userStopped = 1;
+    g_userStopped = 1; g_mediaUp = 0;
     KillTimer(g_main, TMR_RETRY);
     TsReset();
     if (g_vlcState != 1) return;
@@ -1091,7 +1134,7 @@ static void StopPlayback(void)
 static void PlayChannel(int i)
 {
     if (i < 0 || i >= g_nch) return;
-    g_cur = i; g_retries = 0; g_userStopped = 0; g_fileMode = 0;
+    g_cur = i; g_retries = 0; g_userStopped = 0; g_fileMode = 0; g_everPlayed = 0; g_mediaUp = 0; g_failStop = 0;
     KillTimer(g_main, TMR_RETRY);
     C.lastkey = g_ch[i].key;
     for (int v = 0; v < g_nvis; v++)
@@ -1151,15 +1194,32 @@ static void BuildGroups(void)
     if (!named || g_ngrp < 2) g_ngrp = 0;             /* pas de groupes : pas de filtre */
     int found = 0;
     for (int j = 0; j < g_ngrp; j++) if (!wcscmp(g_grp[j], C.group)) found = 1;
-    if (!found) C.group[0] = 0;
+    if (!g_ngrp || found || !wcscmp(C.group, L"*")) return;
+    /* Premier chargement (ou groupe disparu) : le groupe des chaînes du pays de l'utilisateur (tvg-country),
+       plutôt que « Toutes les chaînes » qui commence souvent par un autre pays. */
+    C.group[0] = 0;
+    wchar_t cc[8]; UserCountry(cc, 8);
+    if (!cc[0]) return;
+    for (int i = 0; i < g_nch; i++) {
+        const wchar_t *t = g_ch[i].ctry;
+        if (!ChListed(&g_ch[i]) || !g_ch[i].group[0]) continue;
+        for (; *t; t++)
+            if ((t == g_ch[i].ctry || t[-1] == L';' || t[-1] == L',' || t[-1] == L' ') && !_wcsnicmp(t, cc, 2) && !iswalpha(t[2])) {
+                wcscpy(C.group, g_ch[i].group);
+                return;
+            }
+    }
 }
+
+/* Le filtre de groupe s'applique-t-il ? */
+static int GroupFilterOn(void) { return g_ngrp && C.group[0] && wcscmp(C.group, L"*"); }
 
 static void RebuildVisible(void)
 {
     free(g_vis); g_vis = (int *)malloc(sizeof(int) * (size_t)(g_nch + 1)); g_nvis = 0;
     if (!g_vis) return;
     for (int i = 0; i < g_nch; i++)
-        if (ChListed(&g_ch[i]) && (!C.group[0] || !wcscmp(ChGroup(&g_ch[i]), C.group))) g_vis[g_nvis++] = i;
+        if (ChListed(&g_ch[i]) && (!GroupFilterOn() || !wcscmp(ChGroup(&g_ch[i]), C.group))) g_vis[g_nvis++] = i;
 }
 
 /* Remplit le menu des groupes (« Toutes les chaînes (2190) », « France (33) »…) et le montre ou le cache. */
@@ -1375,9 +1435,9 @@ static void PlFillCombo(void)
 static void PlSwitch(int i)
 {
     if (i < 0 || i >= NPL || i == C.plCur) return;
-    wcscpy(C.plUrl[C.plCur], C.playlist); C.plLast[C.plCur] = C.lastkey;
+    wcscpy(C.plUrl[C.plCur], C.playlist); C.plLast[C.plCur] = C.lastkey; wcscpy(C.plGroup[C.plCur], C.group);
     C.plCur = i;
-    wcscpy(C.playlist, C.plUrl[i]); C.lastkey = C.plLast[i];
+    wcscpy(C.playlist, C.plUrl[i]); C.lastkey = C.plLast[i]; wcscpy(C.group, C.plGroup[i]);
     g_plTvg[0] = 0;
     if (g_pipOn) PipOff();                  /* les chaînes de l'autre playlist ne sont plus dans la liste */
     StopPlayback();
@@ -1847,18 +1907,26 @@ static void ApplyMainFonts(void)
 
 static BOOL CALLBACK DisableProc(HWND h, LPARAM l) { (void)l; EnableWindow(h, FALSE); return TRUE; }
 
+/* Chaîne d'une playlist IPTV (pas un tuner HDHomeRun) qui n'a encore donné aucune image : flux sans doute
+   mort ou géo-bloqué (libVLC a déjà attendu ~25 s) : pas de nouvelle tentative, message tout de suite. */
+static int DeadIptv(void)
+{
+    return !g_everPlayed && g_cur >= 0 && g_cur < g_nch && !strstr(g_ch[g_cur].url, ":5004/auto/");
+}
+
 /* Événement du lecteur (libVLC ou MPC) pour l'image principale : état, nouvelle tentative en cas de
    coupure, langue mémorisée. */
 static void OnVlcEvent(int type, int val)
 {
     switch (type) {
-    case EV_Opening:   g_playing = 0; g_paused = 0; SetState(TR(L"Ouverture…")); break;
+    case EV_Opening:   g_playing = 0; g_paused = 0; g_mediaUp = 1; SetState(TR(L"Ouverture…")); break;
     case EV_Buffering:
+        g_mediaUp = 1;
         if (!g_playing) { wchar_t t[48]; swprintf(t, 48, TR(L"Mise en mémoire %d %%"), val); SetState(t); }
         if (!g_playing && g_pipOn) ApplyAudio();   /* PIP ouvert : une seule image a le son, dès le départ */
         break;
     case EV_Playing:
-        g_playing = 1; g_paused = 0; g_retries = 0;
+        g_playing = 1; g_paused = 0; g_retries = 0; g_everPlayed = 1;
         ApplyAudio(); ApplyVideoOpts();
         EnumChildWindows(g_host, DisableProc, 0);
         SetState(TR(L"En lecture"));
@@ -1875,6 +1943,14 @@ static void OnVlcEvent(int type, int val)
         break; }
     case EV_Paused:  g_paused = 1; SetState(TR(L"En pause")); if (g_rw) RecRowsUpdate(); break;
     case EV_Stopped:
+        if (g_failStop) { g_failStop = 0; g_playing = 0; g_paused = 0; g_size[0] = 0; UpdateStatus(); break; }
+        /* Arrêt que personne n'a demandé (flux IPTV injoignable : libVLC abandonne au bout de ~25 s sans
+           signaler d'erreur) : traité comme une erreur, donc nouvelle tentative puis message. */
+        if (g_mediaUp && !g_userStopped && !g_fileMode && !g_engine && g_cur >= 0) {
+            g_mediaUp = 0; g_size[0] = 0;
+            OnVlcEvent(EV_Error, 0);
+            break;
+        }
         g_playing = 0; g_paused = 0; g_size[0] = 0;
         SetState(TR(L"Arrêté"));
         if (g_userStopped) SetHostMsg(TR(L"Lecture arrêtée.\nEspace ou double-clic sur une chaîne pour reprendre."));
@@ -1885,13 +1961,20 @@ static void OnVlcEvent(int type, int val)
         if (g_fileMode && type == EV_EndReached) {
             SetState(TR(L"Fin de l'enregistrement"));
             SetHostMsg(TR(L"Fin de l'enregistrement.\nEspace pour le revoir, ou choisissez une chaîne."));
-        } else if (!g_userStopped && !g_fileMode && g_cur >= 0 && g_retries < 5) {
+        } else if (!g_userStopped && !g_fileMode && g_cur >= 0 && g_retries < (DeadIptv() ? 0 : 5)) {
             wchar_t t[96]; swprintf(t, 96, TR(L"%ls — nouvelle tentative…"), type == EV_Error ? TR(L"Erreur de lecture") : TR(L"Flux interrompu"));
             SetState(t); SetHostMsg(t);
             SetTimer(g_main, TMR_RETRY, 1500u * (unsigned)(g_retries + 1), NULL);
         } else {
             SetState(type == EV_Error ? TR(L"Erreur de lecture") : TR(L"Fin du flux"));
-            SetHostMsg(TR(L"Impossible de lire cette chaîne.\nVérifiez le tuner / la playlist, ou augmentez le cache dans ⚙ Paramètres."));
+            if (!g_engine && g_vlcState == 1 && !g_fileMode) {     /* lecteur arrêté : plus d'image figée sous le message */
+                g_failStop = 1; g_mediaUp = 0;
+                EnterCriticalSection(&g_cs); g_req.has = 1; g_req.stop = 1; LeaveCriticalSection(&g_cs);
+                SetEvent(g_wake);
+            }
+            if (DeadIptv())
+                SetHostMsg(TR(L"Cette chaîne ne répond pas : son flux est peut-être arrêté ou réservé à un autre pays.\nChoisissez une autre chaîne."));
+            else SetHostMsg(TR(L"Impossible de lire cette chaîne.\nVérifiez le tuner / la playlist, ou augmentez le cache dans ⚙ Paramètres."));
         }
         break;
     }
@@ -2476,7 +2559,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case IDC_GROUP:                         /* groupe choisi : la liste n'affiche que ses chaînes */
             if (HIWORD(w) == CBN_SELCHANGE) {
                 int s = (int)SendMessageW(g_grpCombo, CB_GETCURSEL, 0, 0);
-                if (s <= 0 || s > g_ngrp) C.group[0] = 0; else wcscpy(C.group, g_grp[s - 1]);
+                if (s <= 0 || s > g_ngrp) wcscpy(C.group, L"*"); else wcscpy(C.group, g_grp[s - 1]);
                 RebuildVisible(); FillMainList(); UpdateStatus();
                 if (VisPos(g_cur) >= 0) SendMessageW(g_list, LB_SETTOPINDEX, (WPARAM)VisPos(g_cur), 0);
             } else if (HIWORD(w) == CBN_CLOSEUP) SetFocus(g_main);   /* les touches reviennent au lecteur */
@@ -2531,7 +2614,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         switch (w) {
         case TMR_FS: FsTick(); break;
         case TMR_DIGITS: CommitDigits(); break;
-        case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; RequestPlayCur(); break;
+        case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; g_mediaUp = 0; RequestPlayCur(); break;
         case TMR_FLASH: KillTimer(h, TMR_FLASH); UpdateStatus(); break;
         case TMR_HUD: HideHud(); break;
         case TMR_GUIDE: GuideTimer(); break;

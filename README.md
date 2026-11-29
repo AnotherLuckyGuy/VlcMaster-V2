@@ -24,7 +24,9 @@ la page du projet propose un bouton de téléchargement par système.
 - **Liste des chaînes automatique** : lue depuis `lineup.m3u` (noms et numéros du tuner), affichable / masquable.
 - **Playlists IPTV (http ou https)** : avec une playlist qui classe ses chaînes par groupe (`group-title`, par exemple
   la liste Free-TV : 2190 chaînes rangées par pays), un **menu au-dessus de la liste** choisit le groupe affiché
-  (« France (25) »…) ; le zapping et les numéros restent dans ce groupe, et le choix est mémorisé. Les liens YouTube,
+  (« France (25) »…) ; le zapping et les numéros restent dans ce groupe, et le choix est mémorisé. Au premier chargement,
+  le groupe du pays réglé dans Windows est choisi d'office (`tvg-country`), ainsi que le guide de ce pays si la playlist en annonce
+  plusieurs. Une chaîne IPTV qui ne répond pas (flux arrêté ou réservé à un autre pays) est signalée par un message clair. Les liens YouTube,
   Dailymotion et Twitch (des pages web, que VLC ne sait souvent pas lire) sont masqués ; clic droit sur la liste pour les
   afficher. Avec la lineup d'un HDHomeRun, rien ne change.
 - **5 playlists mémorisées** (Windows) : le tuner, une ou plusieurs listes IPTV… Chacune a un nom, son guide TV et sa dernière
