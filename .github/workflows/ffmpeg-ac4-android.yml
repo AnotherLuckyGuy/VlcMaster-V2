@@ -20,7 +20,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
     steps:
@@ -63,6 +63,7 @@ jobs:
           "$R" -l "$f" | grep -q '/system/bin/linker'        # chargeur d'Android
           "$R" -d "$f" | grep NEEDED | tee needed.txt
           ! grep -vE '\[(libc|libm|libdl|liblog|libz)\.so\]' needed.txt   # rien hors du système
+          ! "$R" -d "$f" | grep -q TEXTREL                     # relocations de texte refusées par Android
           grep -aq 'ac4' "$f"
 
       - uses: actions/upload-artifact@v4

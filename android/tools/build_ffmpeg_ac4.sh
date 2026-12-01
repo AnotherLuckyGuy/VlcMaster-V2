@@ -12,7 +12,7 @@
 # Mêmes options que .github/workflows/ffmpeg-ac4.yml (version Windows).  Licence : AGPL v3+.
 set -euo pipefail
 
-ABI=$1; SRC=$(cd "$2" && pwd); OUT=$3
+ABI=$1; SRC=$(cd "$2" && pwd); mkdir -p "$3"; OUT=$(cd "$3" && pwd)
 NDK=${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}
 [ -d "$NDK" ] || { echo "NDK introuvable (ANDROID_NDK_HOME)"; exit 1; }
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
@@ -21,9 +21,9 @@ API=21
 case "$ABI" in
   arm64-v8a)   T=aarch64-linux-android;    ARCH="--arch=aarch64 --cpu=armv8-a" ;;
   armeabi-v7a) T=armv7a-linux-androideabi; ARCH="--arch=arm --cpu=armv7-a --enable-neon" ;;
-  x86_64)      T=x86_64-linux-android;     ARCH="--arch=x86_64 --disable-x86asm" ;;
-  # x86 32 bits : pas d'assembleur (relocations de texte refusées par Android)
-  x86)         T=i686-linux-android;       ARCH="--arch=x86 --cpu=i686 --disable-asm" ;;
+  x86_64)      T=x86_64-linux-android;     ARCH="--arch=x86_64" ;;   # assembleur nasm (librempeg ne se lie pas sans)
+  # x86 32 bits : nasm aussi ; le workflow vérifie l'absence de relocations de texte (refusées par Android)
+  x86)         T=i686-linux-android;       ARCH="--arch=x86 --cpu=i686 --disable-inline-asm" ;;
   *) echo "ABI inconnue : $ABI"; exit 1 ;;
 esac
 CC=$TC/bin/${T}${API}-clang
@@ -49,7 +49,6 @@ grep -q '^#define CONFIG_AC4_DECODER 1' config_components.h 2>/dev/null || grep 
 make -j"$(nproc)" ffmpeg
 "$TC/bin/llvm-strip" ffmpeg
 
-mkdir -p "$OUT"
 cp ffmpeg "$OUT/libffmpeg_ac4.so"
 echo "$OPTS" | sed "s#$NDK#\$NDK#g" | tr -s ' ' > "$OUT/configure-options.txt"
 ls -l "$OUT"
