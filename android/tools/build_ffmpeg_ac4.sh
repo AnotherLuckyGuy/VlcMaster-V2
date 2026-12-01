@@ -2,7 +2,7 @@
 # Compile le programme ffmpeg de librempeg (décodeur AC-4) pour Android, une ABI.
 #
 #   build_ffmpeg_ac4.sh <abi> <dossier source librempeg> <dossier de sortie>
-#   abi : arm64-v8a | armeabi-v7a | x86_64 | x86
+#   abi : arm64-v8a | armeabi-v7a | x86_64   (x86 32 bits : assembleur non PIE, ne se lie pas)
 #   NDK : $ANDROID_NDK_HOME (ou $ANDROID_NDK_LATEST_HOME sur les machines GitHub)
 #
 # Sortie : <sortie>/libffmpeg_ac4.so — l'exécutable ffmpeg, renommé en « lib….so » pour être
@@ -22,8 +22,6 @@ case "$ABI" in
   arm64-v8a)   T=aarch64-linux-android;    ARCH="--arch=aarch64 --cpu=armv8-a" ;;
   armeabi-v7a) T=armv7a-linux-androideabi; ARCH="--arch=arm --cpu=armv7-a --enable-neon" ;;
   x86_64)      T=x86_64-linux-android;     ARCH="--arch=x86_64" ;;   # assembleur nasm (librempeg ne se lie pas sans)
-  # x86 32 bits : nasm aussi ; le workflow vérifie l'absence de relocations de texte (refusées par Android)
-  x86)         T=i686-linux-android;       ARCH="--arch=x86 --cpu=i686 --disable-inline-asm" ;;
   *) echo "ABI inconnue : $ABI"; exit 1 ;;
 esac
 CC=$TC/bin/${T}${API}-clang
