@@ -36,7 +36,7 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
-            nasm make pkg-config zip wine64 ffmpeg
+            nasm make pkg-config zip wine wine64 ffmpeg
 
       - name: Source librempeg (commit fixé)
         run: |
@@ -70,7 +70,8 @@ jobs:
       - name: Vérifications (Wine)
         run: |
           export WINEDEBUG=-all
-          W=$(command -v wine64 || command -v wine)
+          W=$(command -v wine || command -v wine64 || ls /usr/lib/wine/wine64 2>/dev/null)
+          echo "Wine : $W"; test -n "$W"; $W --version || true
           $W lrm/ffmpeg.exe -hide_banner -decoders > dec.txt 2>&1 || true
           cat dec.txt
           grep -iq " ac4 " dec.txt
