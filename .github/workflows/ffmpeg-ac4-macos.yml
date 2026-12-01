@@ -145,8 +145,12 @@ jobs:
         if: failure()
         run: |
           for f in configure-*.log make-*.log http.log; do [ -f "$f" ] && { echo "== $f"; tail -40 "$f"; }; done
-          M=$(cat make-*.log configure-*.log 2>/dev/null | grep -E "error|ERROR" | sort -u | head -60 | python3 -c 'import sys; print(sys.stdin.read().replace("%","%25").replace("\n","%0A"))')
-          echo "::error title=ffmpeg macOS::$M"
+          A() { python3 -c 'import sys; print(sys.stdin.read()[-20000:].replace("%","%25").replace("\r","").replace("\n","%0A"))'; }
+          for f in make-*.log; do
+            [ -f "$f" ] || continue
+            echo "::error title=$f (édition de liens)::$(grep -B3 -A25 -E 'Undefined symbols|ld: |error:' "$f" | head -120 | A)"
+            echo "::warning title=$f (fin)::$(tail -40 "$f" | A)"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
