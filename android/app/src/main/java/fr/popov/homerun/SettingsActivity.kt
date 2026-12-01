@@ -43,6 +43,16 @@ class SettingsActivity : AppCompatActivity() {
                     true
                 }
             }
+            // Son AC-4 : ffmpeg inclus dans l'APK (absent d'une compilation locale)
+            val hasFfmpeg = Ac4.binary(ctx) != null
+            findPreference<Preference>("ac4")?.apply {
+                isEnabled = hasFfmpeg
+                if (!hasFfmpeg) summary = getString(R.string.set_ac4_nobin)
+            }
+            findPreference<Preference>("ac4_license")?.apply {
+                isVisible = Ac4.notice(ctx, "SOURCE.txt") != null
+                setOnPreferenceClickListener { showNotice("SOURCE.txt", true); true }
+            }
             findPreference<Preference>("tuner")?.setOnPreferenceClickListener {
                 startActivity(Intent(ctx, TunerActivity::class.java)); true
             }
@@ -54,6 +64,22 @@ class SettingsActivity : AppCompatActivity() {
                 summary = getString(R.string.version_current, BuildConfig.VERSION_NAME)
                 setOnPreferenceClickListener { checkNow(this); true }
             }
+        }
+
+        /** Texte de assets/ffmpeg-ac4/ (SOURCE.txt, puis LICENSE.txt). */
+        private fun showNotice(name: String, withLicense: Boolean) {
+            val ctx = requireContext()
+            val tv = android.widget.TextView(ctx).apply {
+                text = Ac4.notice(ctx, name) ?: ""
+                setTextIsSelectable(true)
+                val pad = (16 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad, pad, pad)
+            }
+            val b = androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.set_ac4_license)
+                .setView(android.widget.ScrollView(ctx).apply { addView(tv) })
+                .setPositiveButton(android.R.string.ok, null)
+            if (withLicense) b.setNeutralButton(R.string.ac4_show_license) { _, _ -> showNotice("LICENSE.txt", false) }
+            b.show()
         }
 
         private fun checkNow(p: Preference) {

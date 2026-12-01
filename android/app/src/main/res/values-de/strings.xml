@@ -140,6 +140,15 @@
     <string name="set_tuner_help">Modell, Firmware, Sendersuchlauf</string>
     <string name="set_updchk">Neue Versionen melden</string>
     <string name="set_updnow">Jetzt prüfen</string>
+    <string name="set_ac4">Ton der ATSC-3.0-Sender (AC-4, USA): Umwandlung mit ffmpeg</string>
+    <string name="set_ac4_help">VLC kann Dolby-AC-4-Ton nicht dekodieren (stumme Sender). Das in der App enthaltene ffmpeg wandelt ihn bei diesen Sendern in AC-3 um.</string>
+    <string name="set_ac4_nobin">ffmpeg ist in diesem Build der App nicht enthalten (lokaler Build): verwenden Sie das APK aus den GitHub-Releases.</string>
+    <string name="set_ac4_license">ffmpeg: Lizenz und Quellcode</string>
+    <string name="set_ac4_license_help">librempeg, AGPL-v3-Lizenz</string>
+    <string name="ac4_show_license">Lizenz</string>
+    <string name="ac4_converting">AC-4-Ton: Umwandlung mit ffmpeg…</string>
+    <string name="ac4_unreadable">AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: siehe ⚙ Einstellungen</string>
+    <string name="ac4_unreadable_nobin">AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: installieren Sie das APK aus den GitHub-Releases (mit ffmpeg)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>

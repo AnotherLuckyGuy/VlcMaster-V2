@@ -44,6 +44,18 @@
             app:defaultValue=""
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="ac4"
+            app:title="@string/set_ac4"
+            app:summary="@string/set_ac4_help"
+            app:defaultValue="false"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="ac4_license"
+            app:title="@string/set_ac4_license"
+            app:summary="@string/set_ac4_license_help"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/set_cat_guide" app:iconSpaceReserved="false">

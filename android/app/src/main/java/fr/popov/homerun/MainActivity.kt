@@ -189,7 +189,9 @@ class MainActivity : AppCompatActivity() {
             // Libère les tuners quand l'appli n'est plus visible.
             playing = false
             h.removeCallbacks(retryRun)
+            h.removeCallbacks(ac4Run)
             mp?.stop()
+            Ac4.stop()
             stopPip()
             if (viewsAttached) { mp?.detachViews(); viewsAttached = false }
             stoppedByLifecycle = true
@@ -199,6 +201,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
         releasePlayers()
+        Ac4.stop()
         super.onDestroy()
     }
 
@@ -273,9 +276,13 @@ class MainActivity : AppCompatActivity() {
         cur = idx
         if (!fromRetry) retries = 0
         h.removeCallbacks(retryRun)
+        h.removeCallbacks(ac4Run)
         val ch = channels[idx]
         prefs.lastChannel = ch.url
-        val m = newMedia(ch.url)
+        // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
+        val relay = Ac4.playUrl(this, ch.url)
+        ac4Relay = relay != null
+        val m = newMedia(relay ?: ch.url)
         p.media = m
         m.release()
         val a = prefs.aspect
@@ -300,6 +307,8 @@ class MainActivity : AppCompatActivity() {
                 h.removeCallbacks(resetRetries)
                 h.postDelayed(resetRetries, 15_000)
                 scheduleTracks()
+                h.removeCallbacks(ac4Run)
+                if (!ac4Relay) h.postDelayed(ac4Run, 4000)
             }
             MediaPlayer.Event.Vout -> if (ev.voutCount > 0) hideStatus()
             MediaPlayer.Event.ESAdded -> scheduleTracks()
@@ -308,6 +317,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val resetRetries = Runnable { retries = 0 }
+
+    /** Image principale lue par le relais ffmpeg (son AC-4). */
+    private var ac4Relay = false
+    private val ac4Run = Runnable { ac4Check() }
+
+    /** Quelques secondes après le début de la lecture : image sans aucun son lisible par VLC → AC-4 ? */
+    private fun ac4Check() {
+        val p = mp ?: return
+        if (!playing || ac4Relay || cur !in channels.indices || !p.isPlaying) return
+        val m = p.media ?: return
+        val ac4 = try { Ac4.looksLikeAc4(m) } finally { m.release() }
+        if (!ac4) return
+        val ch = channels[cur]
+        Ac4.remember(this, ch.url)
+        if (Ac4.enabled(this) && Ac4.binary(this) != null) {
+            flash(getString(R.string.ac4_converting))
+            play(cur, true)
+        } else flash(getString(if (Ac4.binary(this) == null) R.string.ac4_unreadable_nobin else R.string.ac4_unreadable), 8000)
+    }
     private val retryRun = Runnable { if (playing && cur >= 0) play(cur, true) }
 
     /** Le flux a coupé : nouvelle tentative (délai croissant). */
@@ -710,12 +738,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val hideFlashRun = Runnable { flashView.visibility = View.GONE }
-    private fun flash(msg: String) {
+    private fun flash(msg: String, ms: Long = 3500) {
         if (inSystemPip) return
         flashView.text = msg
         flashView.visibility = View.VISIBLE
         h.removeCallbacks(hideFlashRun)
-        h.postDelayed(hideFlashRun, 3500)
+        h.postDelayed(hideFlashRun, ms)
     }
 
     private fun showStatus(msg: String) { status.text = msg; status.visibility = View.VISIBLE }
