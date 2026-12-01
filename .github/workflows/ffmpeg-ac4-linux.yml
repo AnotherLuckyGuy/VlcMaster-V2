@@ -1,0 +1,132 @@
+# Compile ffmpeg (Linux x86_64, statique, musl) avec le décodeur AC-4 de librempeg, pour le son des chaînes
+# ATSC 3.0 dans HomeRun Player pour Linux (⚙ Paramètres › Moteur : l'appli télécharge cette archive et fait
+# convertir le son AC-4 en AC-3, que VLC sait lire).  Pendant Linux de ffmpeg-ac4.yml (Windows).
+#
+# Binaire entièrement statique (compilé dans un conteneur Alpine) : aucune bibliothèque requise, quelle que
+# soit la distribution.  publish = true (lancement manuel) : l'archive est jointe à la pré-release ffmpeg-ac4-1
+# (créée si elle n'existe pas encore ; jamais « latest », donc ignorée par la vérification des mises à jour).
+#
+# Licence : le programme ffmpeg de librempeg est sous AGPL v3+.  L'archive contient la licence et SOURCE.txt
+# (dépôt, commit, options de compilation) ; HomeRun Player lance ffmpeg comme programme séparé.
+name: ffmpeg AC-4 Linux
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ffmpeg-ac4-linux.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Joindre l'archive à la pré-release ffmpeg-ac4-1"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  LRM_REPO: https://github.com/librempeg/librempeg
+  LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
+  ASSET_TAG: ffmpeg-ac4-1
+  ALPINE: alpine:3.20
+  PKG: ffmpeg-ac4-linux-x86_64
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Outils de vérification
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg file
+
+      - name: Source librempeg (commit fixé)
+        run: |
+          git init -q lrm
+          git -C lrm remote add origin "$LRM_REPO"
+          git -C lrm fetch -q --depth 1 origin "$LRM_SHA"
+          git -C lrm checkout -q FETCH_HEAD
+          test -f lrm/libavcodec/ac4dec.c
+
+      - name: Configuration et compilation (Alpine, statique)
+        run: |
+          OPTS="--enable-gpl --enable-version3 --enable-agpl --enable-pthreads --enable-static --disable-shared \
+            --disable-debug --disable-doc --disable-autodetect --disable-everything \
+            --enable-ffmpeg --disable-ffplay --disable-ffprobe \
+            --enable-network --enable-protocol=http,tcp,file,pipe \
+            --enable-demuxer=mpegts --enable-muxer=mpegts \
+            --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
+            --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format \
+            --extra-ldflags=-static --pkg-config-flags=--static"
+          echo "$OPTS" | tr -s ' ' > configure-options.txt
+          docker run --rm -v "$PWD:/w" -w /w/lrm -e OPTS="$OPTS" "$ALPINE" sh -euc '
+            apk add -q --no-cache build-base nasm pkgconf linux-headers
+            ./configure $OPTS > ../configure.log
+            grep -A2 "^Programs:" ../configure.log | grep -q ffmpeg || { cat ../configure.log; echo "ffmpeg non activé"; exit 1; }
+            make -j"$(nproc)" ffmpeg >/dev/null
+            strip ffmpeg
+            chown "$(stat -c %u:%g /w)" ffmpeg'
+          cat configure.log | sed -n '/^Programs:/,+2p'
+          ls -l lrm/ffmpeg
+
+      - name: Vérifications
+        run: |
+          F=lrm/ffmpeg
+          file $F | tee file.txt
+          grep -q "statically linked\|static-pie linked" file.txt
+          $F -hide_banner -version | head -1
+          $F -hide_banner -decoders > dec.txt 2>&1 || true
+          cat dec.txt
+          grep -iq " ac4 " dec.txt
+          # même chaîne de traitement que l'appli : flux lu en HTTP, image copiée, son converti en AC-3, sortie sur pipe
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i sine=f=440 \
+            -t 4 -c:v libx264 -c:a aac -f mpegts in.ts
+          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+          SRV=$!
+          sleep 1
+          $F -hide_banner -nostdin -loglevel warning -fflags +genpts+discardcorrupt -probesize 5000000 \
+            -analyzeduration 3000000 -i http://127.0.0.1:8765/in.ts -map 0:v:0? -map 0:a? -c:v copy -c:a ac3 -b:a 384k \
+            -f mpegts pipe:1 > out.ts
+          kill $SRV
+          ffprobe -hide_banner -loglevel error -show_entries stream=codec_name -of csv=p=0 out.ts | tee probe.txt
+          grep -q h264 probe.txt && grep -q ac3 probe.txt
+
+      - name: Paquet
+        run: |
+          mkdir -p pkg
+          cp lrm/ffmpeg pkg/
+          cp lrm/COPYING.AGPLv3 pkg/LICENSE.txt
+          {
+            echo "ffmpeg (Linux x86_64, statique) pour HomeRun Player (son AC-4 des chaînes ATSC 3.0)"
+            echo "Source : $LRM_REPO"
+            echo "Commit : $LRM_SHA"
+            echo "Licence : AGPL v3 ou ultérieure (LICENSE.txt)"
+            echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} ($ALPINE, musl)"
+            echo "Options : $(cat configure-options.txt)"
+          } > pkg/SOURCE.txt
+          chmod 755 pkg/ffmpeg; chmod 644 pkg/LICENSE.txt pkg/SOURCE.txt
+          # archive reproductible : ordre, dates et propriétaires fixes
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=ustar -C pkg \
+            -cf - ffmpeg LICENSE.txt SOURCE.txt | gzip -9n > "$PKG.tar.gz"
+          ls -l "$PKG.tar.gz"
+          sha256sum "$PKG.tar.gz" pkg/ffmpeg | tee sha256.txt
+          echo "### $PKG.tar.gz" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; cat sha256.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-ac4-linux-x86_64
+          path: |
+            ffmpeg-ac4-linux-x86_64.tar.gz
+            sha256.txt
+
+      - name: Pré-release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$ASSET_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$ASSET_TAG" \
+            --repo "$GITHUB_REPOSITORY" --prerelease --title "ffmpeg AC-4 pour HomeRun Player" \
+            --notes "ffmpeg compilé depuis librempeg ($LRM_SHA) avec le décodeur AC-4, téléchargé par HomeRun Player (option « Son ATSC 3.0 »). Licence AGPL v3+ ; source et options dans SOURCE.txt."
+          gh release upload "$ASSET_TAG" "$PKG.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
