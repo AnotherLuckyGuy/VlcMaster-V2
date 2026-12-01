@@ -1,0 +1,95 @@
+# Compile ffmpeg (librempeg, décodeur AC-4) pour Android : un exécutable par ABI, inclus dans l'APK
+# de HomeRun Player (jniLibs/<abi>/libffmpeg_ac4.so) pour le son des chaînes ATSC 3.0.
+#
+# Appelé par android.yml (workflow_call), ou lancé à la main.  Le résultat est mis en cache
+# (clé : commit librempeg + script de compilation + NDK) : il n'est recompilé que si l'un change.
+#
+# Licence : le programme ffmpeg de librempeg est sous AGPL v3+.  L'artefact « ffmpeg-ac4-android-notice »
+# contient la licence et SOURCE.txt (dépôt, commit, options), copiés dans l'APK (assets/ffmpeg-ac4/).
+name: ffmpeg AC-4 Android
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+env:
+  LRM_REPO: https://github.com/librempeg/librempeg
+  LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: NDK
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          echo "NDK_VER=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_ENV"
+          echo "NDK : $ANDROID_NDK_LATEST_HOME"
+
+      - name: Cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: ffmpeg-ac4-android-${{ matrix.abi }}-${{ env.LRM_SHA }}-${{ env.NDK_VER }}-${{ hashFiles('android/tools/build_ffmpeg_ac4.sh') }}
+
+      - name: Source librempeg (commit fixé)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends nasm make pkg-config > /dev/null
+          git init -q lrm
+          git -C lrm remote add origin "$LRM_REPO"
+          git -C lrm fetch -q --depth 1 origin "$LRM_SHA"
+          git -C lrm checkout -q FETCH_HEAD
+          test -f lrm/libavcodec/ac4dec.c
+
+      - name: Compilation
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash android/tools/build_ffmpeg_ac4.sh "${{ matrix.abi }}" lrm "out"
+
+      - name: Vérifications
+        run: |
+          set -e
+          R="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          f=out/libffmpeg_ac4.so
+          ls -l "$f"; file "$f"
+          "$R" -h "$f" | grep -q 'DYN'                       # exécutable PIE
+          "$R" -l "$f" | grep -q '/system/bin/linker'        # chargeur d'Android
+          "$R" -d "$f" | grep NEEDED | tee needed.txt
+          ! grep -vE '\[(libc|libm|libdl|liblog|libz)\.so\]' needed.txt   # rien hors du système
+          grep -aq 'ac4' "$f"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-ac4-android-${{ matrix.abi }}
+          path: out/libffmpeg_ac4.so
+          if-no-files-found: error
+
+      - name: Licence et source
+        if: matrix.abi == 'arm64-v8a'
+        run: |
+          mkdir -p notice
+          curl -fsSL "https://raw.githubusercontent.com/librempeg/librempeg/$LRM_SHA/COPYING.AGPLv3" -o notice/LICENSE.txt
+          {
+            echo "ffmpeg (libffmpeg_ac4.so) pour HomeRun Player : son AC-4 des chaînes ATSC 3.0"
+            echo "Source : $LRM_REPO"
+            echo "Commit : $LRM_SHA"
+            echo "Licence : AGPL v3 ou ultérieure (LICENSE.txt)"
+            echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Script : android/tools/build_ffmpeg_ac4.sh (NDK $NDK_VER, API 21)"
+            echo "Options ($(echo ${{ matrix.abi }})) : $(cat out/configure-options.txt)"
+          } > notice/SOURCE.txt
+          cat notice/SOURCE.txt
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.abi == 'arm64-v8a'
+        with:
+          name: ffmpeg-ac4-android-notice
+          path: notice/
+          if-no-files-found: error

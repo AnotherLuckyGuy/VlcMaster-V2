@@ -7,3 +7,7 @@ local.properties
 captures/
 *.keystore
 !debug.keystore
+
+# ffmpeg AC-4 (compilé par .github/workflows/ffmpeg-ac4-android.yml)
+app/src/main/jniLibs/*/libffmpeg_ac4.so
+app/src/main/assets/ffmpeg-ac4/
