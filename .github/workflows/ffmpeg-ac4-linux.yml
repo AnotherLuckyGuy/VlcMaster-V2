@@ -14,6 +14,8 @@ on:
   push:
     paths:
       - ".github/workflows/ffmpeg-ac4-linux.yml"
+      - "linux/src/ac4.c"
+      - "linux/tests/smoke.sh"
   workflow_dispatch:
     inputs:
       publish:
@@ -130,3 +132,51 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --prerelease --title "ffmpeg AC-4 pour HomeRun Player" \
             --notes "ffmpeg compilé depuis librempeg ($LRM_SHA) avec le décodeur AC-4, téléchargé par HomeRun Player (option « Son ATSC 3.0 »). Licence AGPL v3+ ; source et options dans SOURCE.txt."
           gh release upload "$ASSET_TAG" "$PKG.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
+
+  # L'appli Linux avec CE ffmpeg : essai du relais AC-4 (tests/smoke.sh) et empreinte attendue par l'appli.
+  app:
+    needs: build
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-ac4-linux-x86_64
+          path: ${{ runner.temp }}/art
+
+      - name: Empreinte attendue par l'appli
+        run: |
+          got=$(sha256sum "$RUNNER_TEMP/art/$PKG.tar.gz" | cut -d' ' -f1)
+          want=$(sed -n 's/^#define AC4_PKG_SHA "\([0-9a-f]*\)".*/\1/p' src/ac4.c)
+          echo "archive : $got"; echo "src/ac4.c : $want"
+          [ "$got" = "$want" ] || echo "::warning::l'archive de ce run ($got) n'est pas celle attendue par src/ac4.c ($want) : publier l'archive dont l'empreinte est dans src/ac4.c, ou mettre à jour la constante."
+          mkdir -p "$RUNNER_TEMP/ffmpeg-ac4"
+          tar -C "$RUNNER_TEMP/ffmpeg-ac4" -xzf "$RUNNER_TEMP/art/$PKG.tar.gz" ffmpeg LICENSE.txt SOURCE.txt
+          ls -l "$RUNNER_TEMP/ffmpeg-ac4"
+
+      - name: Dépendances
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends             meson ninja-build pkg-config gcc libgtk-4-dev libvlc-dev libcurl4-openssl-dev             vlc-plugin-base xvfb xauth ffmpeg python3
+
+      - name: Compilation
+        run: |
+          meson setup build
+          meson compile -C build
+
+      - name: Essai de l'appli et du relais AC-4 (ffmpeg de ce run)
+        run: FFMPEG_AC4="$RUNNER_TEMP/ffmpeg-ac4/ffmpeg" sh tests/smoke.sh build/homerun-player "$RUNNER_TEMP/smoke"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test-ac4
+          path: |
+            ${{ runner.temp }}/smoke/*.png
+            ${{ runner.temp }}/smoke/*.log
+            ${{ runner.temp }}/smoke/*.log.ac4
+          if-no-files-found: ignore

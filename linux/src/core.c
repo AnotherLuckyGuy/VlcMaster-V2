@@ -454,3 +454,29 @@ char *url_encode(const char *s)
     *q = 0;
     return o;
 }
+
+/* ---- archive tar (ustar) ------------------------------------------------- */
+const unsigned char *tar_find(const unsigned char *tar, size_t len, const char *name, size_t *n)
+{
+    size_t off = 0;
+    while (off + 512 <= len) {
+        const unsigned char *h = tar + off;
+        if (!h[0]) break;                                         /* blocs nuls : fin de l'archive */
+        char nm[260], sz[13];
+        if (!memcmp(h + 257, "ustar", 5) && h[345])               /* préfixe ustar */
+            snprintf(nm, sizeof nm, "%.155s/%.100s", (const char *)h + 345, (const char *)h);
+        else
+            snprintf(nm, sizeof nm, "%.100s", (const char *)h);
+        memcpy(sz, h + 124, 12);
+        sz[12] = 0;
+        unsigned long long size = strtoull(sz, NULL, 8);
+        if (size > len - off - 512) return NULL;
+        const char *base = !strncmp(nm, "./", 2) ? nm + 2 : nm;
+        if ((h[156] == '0' || h[156] == 0) && !strcmp(base, name)) {
+            *n = (size_t)size;
+            return h + 512;
+        }
+        off += 512 + (size_t)((size + 511) / 512 * 512);
+    }
+    return NULL;
+}

@@ -82,6 +82,13 @@ void app_flash(const char *msg)
     ui.flash_id = g_timeout_add(3500, flash_off, NULL);
 }
 
+void app_flash_for(const char *msg, int ms)
+{
+    app_flash(msg);
+    if (ui.flash_id) g_source_remove(ui.flash_id);
+    ui.flash_id = g_timeout_add(ms, flash_off, NULL);
+}
+
 static gboolean hud_off(gpointer p)
 {
     (void)p;
@@ -232,7 +239,10 @@ static void play_ex(int idx, gboolean from_retry)
     if (ui.retry_id) { g_source_remove(ui.retry_id); ui.retry_id = 0; }
     const Channel *c = &app.ch.v[idx];
     cfg_set(&cfg.last_channel, c->url);
-    libvlc_media_t *m = app_new_media(c->url, FALSE);
+    char *relay = ac4_play_url(c->url);            /* son AC-4 (ATSC 3.0) : relais ffmpeg */
+    if (relay && hr_debug) g_message("relais AC-4 : %s → %s", c->name, relay);
+    libvlc_media_t *m = app_new_media(relay ? relay : c->url, FALSE);
+    g_free(relay);
     if (!m) return;
     libvlc_media_player_set_media(app.mp, m);
     video_set_media(ui.vo, m);
@@ -253,6 +263,11 @@ static void play_ex(int idx, gboolean from_retry)
 
 void app_play(int idx) { play_ex(idx, FALSE); }
 
+void app_play_restart(void)
+{
+    if (app.cur >= 0 && app.mp) play_ex(app.cur, TRUE);
+}
+
 void app_play_url(const char *url)
 {
     int i = playlist_find_url(&app.ch, url);
@@ -271,6 +286,7 @@ static void stop_main(void)
     ui.playing = FALSE;
     if (ui.retry_id) { g_source_remove(ui.retry_id); ui.retry_id = 0; }
     if (app.mp) libvlc_media_player_stop(app.mp);
+    ac4_stop();
     video_clear(ui.vo);
 }
 
@@ -369,6 +385,7 @@ static gboolean on_vlc_event(gpointer p)
             ui.reset_id = g_timeout_add_seconds(15, reset_retries, NULL);
             schedule_tracks();
             apply_volume();
+            ac4_on_playing();          /* son AC-4 (ATSC 3.0) illisible par VLC ? */
             break;
         case libvlc_MediaPlayerVout:
             hide_status();
@@ -1242,6 +1259,7 @@ static void on_shutdown(GApplication *ga, gpointer ud)
 {
     (void)ga; (void)ud;
     rec_stop_all();
+    ac4_shutdown();
     if (app.mp) { libvlc_media_player_stop(app.mp); libvlc_media_player_release(app.mp); app.mp = NULL; }
     if (app.pip) { libvlc_media_player_stop(app.pip); libvlc_media_player_release(app.pip); app.pip = NULL; }
     if (app.vlc) { libvlc_release(app.vlc); app.vlc = NULL; }
@@ -1264,6 +1282,7 @@ int main(int argc, char **argv)
 #endif
     net_init();
     cfg_load();
+    ac4_init();
     i18n_init(cfg.lang);
     g_set_application_name(APP_NAME);
     app.gapp = gtk_application_new(APP_ID, G_APPLICATION_NON_UNIQUE);
