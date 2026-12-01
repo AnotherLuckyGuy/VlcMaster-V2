@@ -185,6 +185,20 @@ final class TVPlayer: NSObject {
         set { mp.currentVideoSubTitleIndex = Int32(newValue) }
     }
 
+    /** Pistes du média : nombre de pistes vidéo et codecs (fourcc) des pistes audio (détection AC-4). */
+    func trackCodecs() -> (video: Int, audio: [UInt32]) {
+        let info: [Any] = mp.media?.tracksInformation ?? []
+        var video = 0
+        var audio: [UInt32] = []
+        for case let t as [String: Any] in info {
+            let type = t[VLCMediaTracksInformationType] as? String
+            let codec = (t[VLCMediaTracksInformationCodec] as? NSNumber)?.uint32Value ?? 0
+            if type == VLCMediaTracksInformationTypeVideo { video += 1 }
+            else if type == VLCMediaTracksInformationTypeAudio { audio.append(codec) }
+        }
+        return (video, audio)
+    }
+
     // MARK: surveillance
 
     @objc private func tick() {

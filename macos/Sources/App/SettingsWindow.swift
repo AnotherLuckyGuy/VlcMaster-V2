@@ -13,6 +13,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let recDir = UI.label("", size: 12)
     private let lang = NSPopUpButton()
     private let updChk = NSButton(checkboxWithTitle: L("set_updchk"), target: nil, action: nil)
+    private let ac4Chk = NSButton(checkboxWithTitle: L("set_ac4"), target: nil, action: nil)
+    private let ac4Info = UI.label("", size: 11)
+    private var ac4Btn: NSButton!
 
     private let cacheValues = [300, 1000, 2000, 3000, 5000]
     private let deintValues = ["off", "yadif", "yadif2x", "bob", "linear", "blend"]
@@ -22,7 +25,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var chosenDir: URL?
 
     init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 560),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 680),
                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = L("settings")
         w.isReleasedWhenClosed = false
@@ -30,6 +33,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         w.delegate = self
         build()
         w.center()
+        NotificationCenter.default.addObserver(self, selector: #selector(ac4Refresh),
+                                               name: Ac4Manager.changed, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -70,6 +75,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         recDir.widthAnchor.constraint(equalToConstant: 230).isActive = true
         let dirRow = NSStackView(views: [recDir, UI.button(L("set_choose"), self, #selector(chooseDir))])
         dirRow.spacing = 8
+        ac4Chk.target = self
+        ac4Chk.action = #selector(ac4Toggled)
+        ac4Info.textColor = .secondaryLabelColor
+        ac4Info.maximumNumberOfLines = 0
+        ac4Info.preferredMaxLayoutWidth = 560
+        ac4Btn = UI.button(L("ac4_download"), self, #selector(ac4Download))
 
         let views: [NSView] = [
             section(L("set_cat_play")),
@@ -89,6 +100,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             section(L("set_cat_ui")),
             row(L("set_lang"), lang),
             help(L("set_lang_restart")),
+            section(L("set_cat_ac4")),
+            ac4Chk,
+            ac4Info,
+            ac4Btn,
             section(L("set_cat_tuner")),
             NSStackView(views: [UI.button(L("set_tuner_btn"), self, #selector(openTuner)), help(L("set_tuner_help"))]),
             NSStackView(views: [updChk, UI.button(L("set_updnow"), self, #selector(checkNow))]),
@@ -127,6 +142,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         recDir.stringValue = Prefs.recDir.path
         lang.selectItem(at: langValues.firstIndex(of: Prefs.uiLang) ?? 0)
         updChk.state = Prefs.checkUpdates ? .on : .off
+        ac4Refresh()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
     }
@@ -142,6 +158,25 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             recDir.stringValue = u.path
         }
     }
+
+    // MARK: son ATSC 3.0 (AC-4)
+
+    @objc private func ac4Refresh() {
+        let a = Ac4Manager.shared
+        ac4Chk.state = Prefs.ac4 && a.installed ? .on : .off
+        ac4Btn.isEnabled = !a.busy
+        ac4Btn.title = a.installed ? L("ac4_redownload") : L("ac4_download")
+        ac4Info.stringValue = a.busy ? L("ac4_downloading") : (a.installed ? L("ac4_info_installed") : L("ac4_info_missing"))
+    }
+
+    /** Cocher sans ffmpeg installé lance le téléchargement (l'option s'active à la fin). */
+    @objc private func ac4Toggled() {
+        if ac4Chk.state == .on && !Ac4Manager.shared.installed {
+            Ac4Manager.shared.download()
+        }
+    }
+
+    @objc private func ac4Download() { Ac4Manager.shared.download() }
 
     @objc private func openTuner() { AppDelegate.shared.showTuner() }
 
@@ -162,6 +197,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         if let d = chosenDir { Prefs.recDir = d }
         Prefs.uiLang = langValues[max(0, lang.indexOfSelectedItem)]
         Prefs.checkUpdates = updChk.state == .on
+        if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         AppDelegate.shared.mainWC.settingsChanged(playlistChanged: oldURL != Prefs.playlistURL)
         window?.close()
     }
