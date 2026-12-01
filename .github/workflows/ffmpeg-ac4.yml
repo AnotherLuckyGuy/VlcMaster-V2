@@ -1,0 +1,117 @@
+# Compile ffmpeg.exe (Windows 64 bits) avec le décodeur AC-4 de librempeg, pour le son des chaînes
+# ATSC 3.0 dans HomeRun Player (option « Son ATSC 3.0 » : l'appli télécharge ce zip et fait convertir
+# le son AC-4 en AC-3, que VLC sait lire).
+#
+# Lancement manuel seulement.  publish = true : le zip est joint à la pré-release ffmpeg-ac4-N
+# (jamais « latest », donc ignorée par la vérification des mises à jour de l'appli).
+#
+# Licence : librempeg est sous GPL v3+.  Le zip contient la licence et SOURCE.txt (dépôt, commit,
+# options de compilation) ; HomeRun Player lance ffmpeg.exe comme programme séparé.
+name: ffmpeg AC-4
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Joindre le zip à la pré-release ffmpeg-ac4"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  LRM_REPO: https://github.com/librempeg/librempeg
+  LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
+  ASSET_TAG: ffmpeg-ac4-1
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
+            nasm make pkg-config zip wine64 ffmpeg
+
+      - name: Source librempeg (commit fixé)
+        run: |
+          git init -q lrm
+          git -C lrm remote add origin "$LRM_REPO"
+          git -C lrm fetch -q --depth 1 origin "$LRM_SHA"
+          git -C lrm checkout -q FETCH_HEAD
+          test -f lrm/libavcodec/ac4dec.c
+
+      - name: Configuration
+        working-directory: lrm
+        run: |
+          OPTS="--target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- \
+            --enable-gpl --enable-version3 --enable-static --disable-shared --disable-debug --disable-doc \
+            --disable-autodetect --disable-everything --enable-ffmpeg --disable-ffplay --disable-ffprobe \
+            --enable-network --enable-protocol=http,tcp,file,pipe \
+            --enable-demuxer=mpegts --enable-muxer=mpegts \
+            --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
+            --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format \
+            --extra-ldflags=-static --pkg-config-flags=--static"
+          echo "$OPTS" | tr -s ' ' > ../configure-options.txt
+          ./configure $OPTS
+
+      - name: Compilation
+        working-directory: lrm
+        run: make -j"$(nproc)" ffmpeg.exe && x86_64-w64-mingw32-strip ffmpeg.exe && ls -l ffmpeg.exe
+
+      - name: Vérifications (Wine)
+        run: |
+          export WINEDEBUG=-all
+          W=$(command -v wine64 || command -v wine)
+          $W lrm/ffmpeg.exe -hide_banner -decoders > dec.txt 2>&1 || true
+          cat dec.txt
+          grep -iq " ac4 " dec.txt
+          # même chaîne de traitement que l'appli : image copiée, son converti en AC-3
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i sine=f=440 \
+            -t 4 -c:v libx264 -c:a aac -f mpegts in.ts
+          $W lrm/ffmpeg.exe -hide_banner -loglevel error -i in.ts -map 0:v:0? -map 0:a -c:v copy -c:a ac3 -b:a 384k \
+            -f mpegts out.ts
+          ffprobe -hide_banner -loglevel error -show_entries stream=codec_name -of csv=p=0 out.ts | tee probe.txt
+          grep -q h264 probe.txt && grep -q ac3 probe.txt
+
+      - name: Paquet
+        run: |
+          mkdir -p pkg
+          cp lrm/ffmpeg.exe pkg/
+          cp lrm/COPYING.GPLv3 pkg/LICENSE.txt
+          {
+            echo "ffmpeg.exe pour HomeRun Player (son AC-4 des chaînes ATSC 3.0)"
+            echo "Source : $LRM_REPO"
+            echo "Commit : $LRM_SHA"
+            echo "Licence : GPL v3 ou ultérieure (LICENSE.txt)"
+            echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Options : $(cat configure-options.txt)"
+          } > pkg/SOURCE.txt
+          (cd pkg && zip -9 -q ../ffmpeg-ac4-win64.zip ffmpeg.exe LICENSE.txt SOURCE.txt)
+          ls -l ffmpeg-ac4-win64.zip
+          sha256sum ffmpeg-ac4-win64.zip pkg/ffmpeg.exe | tee sha256.txt
+          echo "### ffmpeg-ac4-win64.zip" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; cat sha256.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-ac4-win64
+          path: |
+            ffmpeg-ac4-win64.zip
+            sha256.txt
+
+      - name: Pré-release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$ASSET_TAG" >/dev/null 2>&1 || gh release create "$ASSET_TAG" --prerelease \
+            --title "ffmpeg AC-4 pour HomeRun Player" \
+            --notes "ffmpeg.exe (Windows 64 bits) compilé depuis librempeg ($LRM_SHA) avec le décodeur AC-4, téléchargé par HomeRun Player (option « Son ATSC 3.0 »). Licence GPL v3+ ; source et options dans SOURCE.txt."
+          gh release upload "$ASSET_TAG" ffmpeg-ac4-win64.zip --clobber

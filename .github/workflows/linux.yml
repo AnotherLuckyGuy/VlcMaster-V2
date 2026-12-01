@@ -20,6 +20,8 @@ permissions:
 
 jobs:
   build:
+    # pas pour la pré-release du ffmpeg AC-4 (ffmpeg-ac4.yml)
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ffmpeg-')
     runs-on: ubuntu-24.04
     defaults:
       run:
