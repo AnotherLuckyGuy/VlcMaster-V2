@@ -5,7 +5,7 @@
 # Lancement manuel seulement.  publish = true : le zip est joint à la pré-release ffmpeg-ac4-N
 # (jamais « latest », donc ignorée par la vérification des mises à jour de l'appli).
 #
-# Licence : librempeg est sous GPL v3+.  Le zip contient la licence et SOURCE.txt (dépôt, commit,
+# Licence : le programme ffmpeg de librempeg est sous AGPL v3+.  Le zip contient la licence et SOURCE.txt (dépôt, commit,
 # options de compilation) ; HomeRun Player lance ffmpeg.exe comme programme séparé.
 name: ffmpeg AC-4
 
@@ -49,8 +49,9 @@ jobs:
       - name: Configuration
         working-directory: lrm
         run: |
+          set -e
           OPTS="--target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- \
-            --enable-gpl --enable-version3 --enable-static --disable-shared --disable-debug --disable-doc \
+            --enable-gpl --enable-version3 --enable-agpl --enable-w32threads --enable-static --disable-shared --disable-debug --disable-doc \
             --disable-autodetect --disable-everything --enable-ffmpeg --disable-ffplay --disable-ffprobe \
             --enable-network --enable-protocol=http,tcp,file,pipe \
             --enable-demuxer=mpegts --enable-muxer=mpegts \
@@ -59,7 +60,8 @@ jobs:
             --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format \
             --extra-ldflags=-static --pkg-config-flags=--static"
           echo "$OPTS" | tr -s ' ' > ../configure-options.txt
-          ./configure $OPTS
+          ./configure $OPTS | tee ../configure.log
+          grep -A2 '^Programs:' ../configure.log | grep -q ffmpeg || { echo 'ffmpeg non activé'; exit 1; }
 
       - name: Compilation
         working-directory: lrm
@@ -84,12 +86,12 @@ jobs:
         run: |
           mkdir -p pkg
           cp lrm/ffmpeg.exe pkg/
-          cp lrm/COPYING.GPLv3 pkg/LICENSE.txt
+          cp lrm/COPYING.AGPLv3 pkg/LICENSE.txt
           {
             echo "ffmpeg.exe pour HomeRun Player (son AC-4 des chaînes ATSC 3.0)"
             echo "Source : $LRM_REPO"
             echo "Commit : $LRM_SHA"
-            echo "Licence : GPL v3 ou ultérieure (LICENSE.txt)"
+            echo "Licence : AGPL v3 ou ultérieure (LICENSE.txt)"
             echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Options : $(cat configure-options.txt)"
           } > pkg/SOURCE.txt
@@ -113,5 +115,5 @@ jobs:
         run: |
           gh release view "$ASSET_TAG" >/dev/null 2>&1 || gh release create "$ASSET_TAG" --prerelease \
             --title "ffmpeg AC-4 pour HomeRun Player" \
-            --notes "ffmpeg.exe (Windows 64 bits) compilé depuis librempeg ($LRM_SHA) avec le décodeur AC-4, téléchargé par HomeRun Player (option « Son ATSC 3.0 »). Licence GPL v3+ ; source et options dans SOURCE.txt."
+            --notes "ffmpeg.exe (Windows 64 bits) compilé depuis librempeg ($LRM_SHA) avec le décodeur AC-4, téléchargé par HomeRun Player (option « Son ATSC 3.0 »). Licence AGPL v3+ ; source et options dans SOURCE.txt."
           gh release upload "$ASSET_TAG" ffmpeg-ac4-win64.zip --clobber
