@@ -1,0 +1,186 @@
+# Compile ffmpeg pour macOS (universel arm64 + x86_64) avec le décodeur AC-4 de librempeg, pour le son
+# des chaînes ATSC 3.0 dans HomeRun Player pour macOS (option « Son ATSC 3.0 » : l'appli télécharge ce zip
+# et fait convertir le son AC-4 en AC-3, que VLC sait lire).  Équivalent macOS de ffmpeg-ac4.yml.
+#
+# Vérifications : décodeur ac4 présent (arm64 et x86_64 via Rosetta), conversion test (h264 + aac →
+# image copiée + ac3), relais de l'appli (swift test, Ac4Relay) avec ce ffmpeg.
+#
+# publish = true : joint le zip à la pré-release ffmpeg-ac4-1 (jamais « latest »).  Avec from_run =
+# numéro d'une exécution précédente, c'est le zip de cette exécution qui est joint (même SHA-256 que
+# celui inscrit dans macos/Sources/Core/Ac4.swift), sans recompiler.
+#
+# Licence : le programme ffmpeg de librempeg est sous AGPL v3+.  Le zip contient la licence et SOURCE.txt
+# (dépôt, commit, options) ; HomeRun Player lance ffmpeg comme programme séparé.
+name: ffmpeg AC-4 macOS
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ffmpeg-ac4-macos.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Joindre le zip à la pré-release ffmpeg-ac4-1"
+        type: boolean
+        default: false
+      from_run:
+        description: "Publier le zip d'une exécution précédente (numéro du run) au lieu de recompiler"
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  LRM_REPO: https://github.com/librempeg/librempeg
+  LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
+  ASSET_TAG: ffmpeg-ac4-1
+  ZIP: ffmpeg-ac4-macos-universal.zip
+
+jobs:
+  build:
+    if: ${{ !inputs.from_run }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils
+        run: |
+          xcodebuild -version
+          command -v ffmpeg || brew install ffmpeg
+          ffmpeg -hide_banner -version | head -1
+
+      - name: Source librempeg (commit fixé)
+        run: |
+          git init -q lrm
+          git -C lrm remote add origin "$LRM_REPO"
+          git -C lrm fetch -q --depth 1 origin "$LRM_SHA"
+          git -C lrm checkout -q FETCH_HEAD
+          test -f lrm/libavcodec/ac4dec.c
+
+      - name: Compilation (arm64 et x86_64)
+        run: |
+          set -eo pipefail
+          COMMON="--enable-gpl --enable-version3 --enable-agpl --enable-pthreads --disable-shared --enable-static \
+            --disable-debug --disable-doc --disable-x86asm \
+            --disable-autodetect --disable-everything --enable-ffmpeg --disable-ffplay --disable-ffprobe \
+            --enable-network --enable-protocol=http,tcp,file,pipe \
+            --enable-demuxer=mpegts --enable-muxer=mpegts \
+            --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
+            --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format"
+          echo "$COMMON --target-os=darwin --arch=arm64|x86_64 --enable-cross-compile --cc='clang -arch <arch>' -mmacosx-version-min=11.0" \
+            | tr -s ' ' > configure-options.txt
+          for A in arm64 x86_64; do
+            mkdir -p "b-$A"
+            ( cd "b-$A"
+              ../lrm/configure $COMMON --target-os=darwin --arch=$A --enable-cross-compile --cc="clang -arch $A" \
+                --extra-cflags="-mmacosx-version-min=11.0" --extra-ldflags="-mmacosx-version-min=11.0" \
+                > "../configure-$A.log" || { tail -50 "../configure-$A.log"; tail -80 ffbuild/config.log; exit 1; }
+              grep -A2 '^Programs:' "../configure-$A.log" | grep -q ffmpeg || { cat "../configure-$A.log"; echo 'ffmpeg non activé'; exit 1; }
+              make -j"$(sysctl -n hw.ncpu)" ffmpeg > "../make-$A.log" 2>&1 || { grep -E 'error' "../make-$A.log" | head -50; exit 1; }
+              strip ffmpeg
+              lipo -info ffmpeg )
+          done
+          mkdir -p pkg
+          lipo -create b-arm64/ffmpeg b-x86_64/ffmpeg -output pkg/ffmpeg
+          codesign --force -s - pkg/ffmpeg
+          lipo -info pkg/ffmpeg
+          otool -L pkg/ffmpeg
+          ls -l pkg/ffmpeg
+
+      - name: Vérifications
+        run: |
+          set -eo pipefail
+          F=pkg/ffmpeg
+          $F -hide_banner -decoders > dec.txt 2>&1
+          grep -E " ac4 " dec.txt
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            arch -x86_64 $F -hide_banner -decoders 2>&1 | grep -E " ac4 "
+            echo "x86_64 (Rosetta) : décodeur ac4 présent"
+          else
+            echo "::warning::Rosetta absent : partie x86_64 non exécutée"
+          fi
+          # même chaîne de traitement que l'appli : image copiée, son converti en AC-3
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i sine=f=440 \
+            -t 4 -c:v libx264 -c:a aac -f mpegts in.ts
+          $F -hide_banner -loglevel error -i in.ts -map 0:v:0? -map 0:a -c:v copy -c:a ac3 -b:a 384k -f mpegts out.ts
+          ffprobe -hide_banner -loglevel error -show_entries stream=codec_name -of csv=p=0 out.ts | tee probe.txt
+          grep -q h264 probe.txt && grep -q ac3 probe.txt
+
+      # Relais de l'appli (Ac4Relay) avec ce ffmpeg : flux servi en HTTP comme par un tuner.
+      - name: Test du relais (swift test)
+        run: |
+          set -eo pipefail
+          python3 -m http.server 8099 --bind 127.0.0.1 > http.log 2>&1 &
+          sleep 1
+          cd macos
+          FFMPEG_AC4="$GITHUB_WORKSPACE/pkg/ffmpeg" AC4_SRC="http://127.0.0.1:8099/in.ts" AC4_OUT="$GITHUB_WORKSPACE/relay.ts" \
+            swift test --filter Ac4Tests
+          cd ..
+          ffprobe -hide_banner -loglevel error -show_entries stream=codec_name -of csv=p=0 relay.ts | tee probe-relay.txt
+          grep -q h264 probe-relay.txt && grep -q ac3 probe-relay.txt
+
+      - name: Paquet
+        run: |
+          set -eo pipefail
+          cp lrm/COPYING.AGPLv3 pkg/LICENSE.txt
+          {
+            echo "ffmpeg (macOS universel arm64 + x86_64) pour HomeRun Player (son AC-4 des chaînes ATSC 3.0)"
+            echo "Source : $LRM_REPO"
+            echo "Commit : $LRM_SHA"
+            echo "Licence : AGPL v3 ou ultérieure (LICENSE.txt)"
+            echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Options : $(cat configure-options.txt)"
+          } > pkg/SOURCE.txt
+          (cd pkg && zip -9 -q -X "../$ZIP" ffmpeg LICENSE.txt SOURCE.txt)
+          ls -l "$ZIP"
+          shasum -a 256 "$ZIP" pkg/ffmpeg | tee sha256.txt
+          echo "### $ZIP" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; cat sha256.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=SHA-256 $ZIP::$(head -1 sha256.txt)"
+
+      - name: Journaux
+        if: failure()
+        run: |
+          for f in configure-*.log make-*.log http.log; do [ -f "$f" ] && { echo "== $f"; tail -40 "$f"; }; done
+          M=$(cat make-*.log configure-*.log 2>/dev/null | grep -E "error|ERROR" | sort -u | head -60 | python3 -c 'import sys; print(sys.stdin.read().replace("%","%25").replace("\n","%0A"))')
+          echo "::error title=ffmpeg macOS::$M"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-ac4-macos-universal
+          path: |
+            ${{ env.ZIP }}
+            sha256.txt
+
+      - name: Pré-release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$ASSET_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$ASSET_TAG" --prerelease \
+            --repo "$GITHUB_REPOSITORY" --title "ffmpeg AC-4 pour HomeRun Player" \
+            --notes "ffmpeg compilé depuis librempeg ($LRM_SHA) avec le décodeur AC-4, téléchargé par HomeRun Player (option « Son ATSC 3.0 »). Licence AGPL v3+ ; source et options dans SOURCE.txt."
+          gh release upload "$ASSET_TAG" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Publication du zip d'une exécution précédente (sans recompiler : même SHA-256).
+  publish-from-run:
+    if: ${{ inputs.from_run && inputs.publish }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-ac4-macos-universal
+          run-id: ${{ inputs.from_run }}
+          github-token: ${{ github.token }}
+      - name: Pré-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat sha256.txt
+          sha256sum "$ZIP"
+          gh release view "$ASSET_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$ASSET_TAG" --prerelease \
+            --repo "$GITHUB_REPOSITORY" --title "ffmpeg AC-4 pour HomeRun Player" \
+            --notes "ffmpeg compilé depuis librempeg ($LRM_SHA) avec le décodeur AC-4, téléchargé par HomeRun Player (option « Son ATSC 3.0 »). Licence AGPL v3+ ; source et options dans SOURCE.txt."
+          gh release upload "$ASSET_TAG" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
