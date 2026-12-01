@@ -75,7 +75,8 @@ jobs:
           for A in arm64 x86_64; do
             mkdir -p "b-$A"
             ( cd "b-$A"
-              ../lrm/configure $COMMON --target-os=darwin --arch=$A --enable-cross-compile --cc="clang -arch $A" \
+              EXTRA=""; [ "$A" = x86_64 ] && EXTRA="--disable-asm"   # x86 : C pur (pas de nasm)
+              ../lrm/configure $COMMON $EXTRA --target-os=darwin --arch=$A --enable-cross-compile --cc="clang -arch $A" \
                 --extra-cflags="-mmacosx-version-min=11.0" --extra-ldflags="-mmacosx-version-min=11.0" \
                 > "../configure-$A.log" || { tail -50 "../configure-$A.log"; tail -80 ffbuild/config.log; exit 1; }
               grep -A2 '^Programs:' "../configure-$A.log" | grep -q ffmpeg || { cat "../configure-$A.log"; echo 'ffmpeg non activé'; exit 1; }
