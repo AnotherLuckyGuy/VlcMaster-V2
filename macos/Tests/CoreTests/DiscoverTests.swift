@@ -34,21 +34,21 @@ final class DiscoverTests: XCTestCase {
 
     /** Faux tuner UDP sur 127.0.0.1 : répond à la découverte (et ignore les paquets incorrects). */
     func testFindIPsWithFakeTuner() throws {
-        let s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        let s = Darwin.socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         XCTAssertGreaterThanOrEqual(s, 0)
-        defer { close(s) }
+        defer { Darwin.close(s) }
         var a = sockaddr_in()
         a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         a.sin_family = sa_family_t(AF_INET)
         a.sin_addr.s_addr = inet_addr("127.0.0.1")
         var len = socklen_t(MemoryLayout<sockaddr_in>.size)
         let ok = withUnsafeMutablePointer(to: &a) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(s, $0, len) == 0 && getsockname(s, $0, &len) == 0 }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(s, $0, len) == 0 && Darwin.getsockname(s, $0, &len) == 0 }
         }
         XCTAssertTrue(ok)
         let port = UInt16(bigEndian: a.sin_port)
         var tv = timeval(tv_sec: 5, tv_usec: 0)
-        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        Darwin.setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         let got = expectation(description: "requête reçue")
         got.assertForOverFulfill = false
         let t = Thread {
@@ -57,14 +57,14 @@ final class DiscoverTests: XCTestCase {
                 var from = sockaddr_in()
                 var fl = socklen_t(MemoryLayout<sockaddr_in>.size)
                 let n = withUnsafeMutablePointer(to: &from) {
-                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(s, &buf, buf.count, 0, $0, &fl) }
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.recvfrom(s, &buf, buf.count, 0, $0, &fl) }
                 }
                 if n <= 0 { return }
                 guard Array(buf[0..<n]) == Discover.packet() else { continue }
                 got.fulfill()
                 let r = Discover.makeReply(deviceID: 0x1234_5678)
                 _ = withUnsafePointer(to: &from) {
-                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(s, r, r.count, 0, $0, fl) }
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.sendto(s, r, r.count, 0, $0, fl) }
                 }
             }
         }
