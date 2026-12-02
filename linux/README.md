@@ -10,6 +10,13 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   un fichier `.m3u` local est aussi accepté), liste des chaînes avec programme en cours, zapping
   (◀ ▶, ← →, Page ↑/↓, chiffres), volume (barre, ↑ ↓, molette, M = muet), plein écran (F11, double-clic),
   reprise de la dernière chaîne, nouvelle tentative automatique si le flux coupe (délai croissant, 12 essais).
+- **Détection du HDHomeRun** : ⚙ Paramètres › « Détecter le HDHomeRun » diffuse la requête de découverte de
+  SiliconDust (UDP, port 65001) vers 255.255.255.255 et l'adresse de diffusion de chaque carte réseau, deux fois,
+  puis confirme chaque réponse par `http://IP/discover.json`.  Un tuner : sa `lineup.m3u` devient la playlist
+  (rechargée) ; plusieurs : choix dans un menu ; aucun : message (même réseau ; pare-feu : laisser entrer l'UDP
+  venant du port 65001, ex. `sudo ufw allow proto udp from any port 65001` ou
+  `sudo firewall-cmd --add-source-port=65001/udp`).  Au démarrage, si aucune adresse n'a jamais été saisie et que
+  l'adresse par défaut ne répond pas, la détection est lancée sans rien demander et un tuner seul est adopté.
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages `&Start=`
   jusqu'à ~24 h ; grille horaire (souris ou flèches), colonne des chaînes et heures fixes ;
   une case → détails, Regarder, Enregistrer (émission en cours). Actualisé toutes les 3 h.
@@ -81,6 +88,8 @@ ou, depuis l'archive : `tar xzf HomeRunPlayer-3.7-linux-x86_64.tar.gz && ./HomeR
   playlist chargée, dernière chaîne reprise, images affichées, capture d'écran.
   Puis essai du relais AC-4 : la chaîne 3 (image seule, comme une chaîne ATSC 3.0 pour VLC) doit être notée,
   relue par ffmpeg (`FFMPEG_AC4`, sinon celui du système) et ses images affichées.
+  Enfin détection : sans adresse saisie, la requête UDP doit atteindre le faux tuner (`--udp`), dont la
+  lineup est adoptée et chargée.
 - `HR_DEBUG=1 ./build/homerun-player` : messages de diagnostic (événements libVLC, taille de l'image, relais AC-4).
   `HR_AC4_DIR=<dossier>` : autre dossier pour le ffmpeg AC-4 (essais).
 
@@ -112,6 +121,7 @@ mettre la constante à jour.
 | `src/settings_ui.c`, `src/config.c` | Paramètres | `SettingsActivity.kt` |
 | `src/update.c` | bandeau de nouvelle version | `update.h` / `Updater.kt` |
 | `src/i18n.c`, `tools/gen_strings.py` | 6 langues | `lang.h`, `lang_table.h` / `gen_strings.py` |
+| `src/discover.c` | détection des HDHomeRun (UDP 65001) ; paquet et CRC dans `core.c` | `discover.h` / — |
 | `src/ac4.c` | son AC-4 (ATSC 3.0) : détection, relais ffmpeg, téléchargement | `ac4.h` / — |
 
 ## Reste à faire / non vérifié

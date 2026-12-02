@@ -74,4 +74,12 @@ int m3u_attr(const char *line, const char *key, char *out, size_t cap);
    taille dans *n ; NULL si absent ou archive tronquée. */
 const unsigned char *tar_find(const unsigned char *tar, size_t len, const char *name, size_t *n);
 
+/* ---- Détection des HDHomeRun (UDP 65001, protocole SiliconDust) --------- */
+unsigned long disc_crc32(const unsigned char *p, size_t n);       /* CRC-32 (0xEDB88320), comme zlib */
+/* Paquet « qui est là ? » (type 0x0002, tous appareils) dans b (≥ 20 octets) ; renvoie sa taille. */
+size_t disc_packet(unsigned char *b);
+/* Réponse d'un HDHomeRun (type 0x0003, CRC correct) ?  *http_port : port de sa balise d'adresse HTTP (0x2A),
+   80 sinon.  Renvoie 1 si valide. */
+int disc_reply_parse(const unsigned char *b, size_t n, int *http_port);
+
 #endif

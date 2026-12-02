@@ -492,3 +492,68 @@ const unsigned char *tar_find(const unsigned char *tar, size_t len, const char *
     }
     return NULL;
 }
+
+/* ---- détection des HDHomeRun (protocole SiliconDust, UDP 65001) ----------- */
+unsigned long disc_crc32(const unsigned char *p, size_t n)
+{
+    unsigned long c = 0xFFFFFFFFul;
+    while (n--) {
+        c ^= *p++;
+        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320ul & (0ul - (c & 1)));
+    }
+    return (c ^ 0xFFFFFFFFul) & 0xFFFFFFFFul;
+}
+
+static size_t put_crc(unsigned char *b, size_t n)
+{
+    unsigned long c = disc_crc32(b, n);
+    b[n] = (unsigned char)c; b[n + 1] = (unsigned char)(c >> 8);
+    b[n + 2] = (unsigned char)(c >> 16); b[n + 3] = (unsigned char)(c >> 24);
+    return n + 4;
+}
+
+size_t disc_packet(unsigned char *b)
+{
+    static const unsigned char body[] = { 0x01, 0x04, 0xFF, 0xFF, 0xFF, 0xFF,     /* type d'appareil : tous */
+                                          0x02, 0x04, 0xFF, 0xFF, 0xFF, 0xFF };   /* identifiant : tous */
+    b[0] = 0x00; b[1] = 0x02; b[2] = 0x00; b[3] = (unsigned char)sizeof body;
+    memcpy(b + 4, body, sizeof body);
+    return put_crc(b, 4 + sizeof body);
+}
+
+int disc_reply_parse(const unsigned char *b, size_t n, int *http_port)
+{
+    if (http_port) *http_port = 80;
+    if (n < 8 || b[0] != 0x00 || b[1] != 0x03) return 0;
+    size_t len = ((size_t)b[2] << 8) | b[3];
+    if (4 + len + 4 > n) return 0;
+    unsigned long c = disc_crc32(b, 4 + len);
+    const unsigned char *t = b + 4 + len;
+    if (t[0] != (c & 0xFF) || t[1] != ((c >> 8) & 0xFF) || t[2] != ((c >> 16) & 0xFF) || t[3] != ((c >> 24) & 0xFF))
+        return 0;
+    /* balises : type (1 octet), longueur (1 ou 2 octets), valeur ; 0x2A = adresse HTTP « http://ip:port » */
+    size_t i = 4, end = 4 + len;
+    while (i + 2 <= end) {
+        unsigned tag = b[i++];
+        size_t l = b[i++];
+        if (l & 0x80) {
+            if (i >= end) break;
+            l = (l & 0x7F) | ((size_t)b[i++] << 7);
+        }
+        if (i + l > end) break;
+        if (tag == 0x2A && http_port && l < 128) {
+            char u[128];
+            memcpy(u, b + i, l);
+            u[l] = 0;
+            const char *h = strstr(u, "://");
+            h = h ? h + 3 : u;
+            const char *colon = strchr(h, ':'), *slash = strchr(h, '/');
+            if (colon && (!slash || colon < slash)) {
+                int p = atoi(colon + 1);
+                if (p > 0 && p < 65536) *http_port = p;
+            }
+        }
+        i += l;
+    }
+    return 1;
+}

@@ -616,6 +616,17 @@ static void pl_work(gpointer p)
     j->text = net_get(j->url, 10000, &j->err);
 }
 
+/* Démarrage : l'adresse par défaut ne répond pas et l'utilisateur n'en a jamais saisi → détection silencieuse,
+   tuner adopté s'il est seul (et confirmé par son discover.json). */
+static gboolean auto_disc_tried;
+
+static void auto_disc_done(DiscDev *d, int n, gpointer ud)
+{
+    (void)ud;
+    if (n == 1 && d[0].confirmed && !cfg.playlist_user) discover_use(&d[0]);
+    else g_message("détection au démarrage : %d HDHomeRun, rien d'adopté", n);
+}
+
 static void pl_done(gpointer p)
 {
     PlJob *j = p;
@@ -643,6 +654,11 @@ static void pl_done(gpointer p)
         char *s = TF(S_playlist_error, j->err ? j->err : "?");
         show_status(s);
         g_free(s);
+        if (!auto_disc_tried && !cfg.playlist_user && !strcmp(cfg.playlist_url, DEFAULT_PLAYLIST)) {
+            auto_disc_tried = TRUE;
+            g_message("playlist par défaut injoignable : détection des HDHomeRun");
+            discover_run(auto_disc_done, NULL);
+        }
     }
     g_free(j->url);
     g_free(j->text);

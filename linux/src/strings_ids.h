@@ -172,6 +172,10 @@ enum {
     S_ac4_bad_sha,
     S_ac4_install_failed,
     S_ac4_dl_failed,
+    S_disc_button,
+    S_disc_searching,
+    S_disc_found,
+    S_disc_none_desk,
     S_keys_title,
     S_keys_help,
     S_COUNT

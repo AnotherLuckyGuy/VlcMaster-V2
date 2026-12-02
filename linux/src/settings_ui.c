@@ -6,6 +6,7 @@
 
 static struct {
     GtkWidget *win, *playlist, *resume, *cache, *hw, *deint, *aspect, *guide, *margin, *recdir, *lang, *upd, *upd_status;
+    GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
     GtkWidget *ac4, *ac4_dl, *ac4_info;     /* son des chaînes ATSC 3.0 (ac4.c) */
     gboolean ac4_lock;
 } S;
@@ -145,6 +146,47 @@ static void on_ac4_dl(GtkButton *b, gpointer ud)
     ac4_download();
 }
 
+/* ---- détection du HDHomeRun ---------------------------------------------------- */
+void settings_playlist_changed(const char *status)
+{
+    if (!S.win) return;
+    gtk_editable_set_text(GTK_EDITABLE(S.playlist), cfg.playlist_url);
+    if (status) gtk_label_set_text(GTK_LABEL(S.disc_status), status);
+}
+
+static void on_disc_pick(gpointer p) { discover_use(p); }
+
+static void on_disc_done(DiscDev *d, int n, gpointer ud)
+{
+    (void)ud;
+    if (S.win) {
+        gtk_widget_set_sensitive(S.disc, TRUE);
+        gtk_label_set_text(GTK_LABEL(S.disc_status), "");
+    }
+    if (n == 0) {
+        ui_message(S.win ? GTK_WINDOW(S.win) : app.win, T(S_disc_button), T(S_disc_none_desk));
+    } else if (n == 1 || !S.win) {
+        discover_use(&d[0]);
+    } else {
+        GtkWidget *m = menu_new(S.disc);
+        for (int i = 0; i < n; i++) {
+            char *t = g_strdup_printf("%s  —  %s%s%s", disc_label(&d[i]), d[i].ip, d[i].model[0] ? "  ·  " : "", d[i].model);
+            menu_add(m, t, on_disc_pick, g_memdup2(&d[i], sizeof d[i]), g_free);
+            g_free(t);
+        }
+        menu_popup(m);
+    }
+}
+
+static void on_disc(GtkButton *b, gpointer ud)
+{
+    (void)b; (void)ud;
+    if (discover_busy()) return;
+    gtk_widget_set_sensitive(S.disc, FALSE);
+    gtk_label_set_text(GTK_LABEL(S.disc_status), T(S_disc_searching));
+    discover_run(on_disc_done, NULL);
+}
+
 static gboolean on_close(GtkWindow *w, gpointer ud)
 {
     (void)w; (void)ud;
@@ -158,6 +200,7 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     const char *deint = dd_value(S.deint, A_deint), *aspect = dd_value(S.aspect, A_aspect);
     gboolean play_changed = caching != cfg.caching || hw != cfg.hw || strcmp(deint, cfg.deint) || strcmp(aspect, cfg.aspect) ||
                             guide != cfg.show_guide;
+    if (pl_changed) cfg.playlist_user = TRUE;
     cfg_set(&cfg.playlist_url, url);
     g_free(url);
     cfg.resume = gtk_switch_get_active(GTK_SWITCH(S.resume));
@@ -201,6 +244,16 @@ void settings_window_show(void)
     S.playlist = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(S.playlist), cfg.playlist_url);
     add_row(grid, T(S_set_playlist), S.playlist, T(S_set_playlist_help));
+    GtkWidget *drow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    S.disc = gtk_button_new_with_label(T(S_disc_button));
+    gtk_widget_set_sensitive(S.disc, !discover_busy());
+    g_signal_connect(S.disc, "clicked", G_CALLBACK(on_disc), NULL);
+    gtk_box_append(GTK_BOX(drow), S.disc);
+    S.disc_status = gtk_label_new(discover_busy() ? T(S_disc_searching) : "");
+    gtk_label_set_wrap(GTK_LABEL(S.disc_status), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(S.disc_status), 0);
+    gtk_box_append(GTK_BOX(drow), S.disc_status);
+    gtk_grid_attach(GTK_GRID(grid), drow, 1, row_n++, 1, 1);
     S.resume = sw_new(cfg.resume);
     add_row(grid, T(S_set_resume), S.resume, NULL);
     char cache[16];

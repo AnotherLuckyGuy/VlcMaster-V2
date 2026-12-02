@@ -16,6 +16,7 @@
  *   tuner_ui.c     tuner : infos, firmware, scan         ↔ tuner.h / TunerActivity.kt
  *   settings_ui.c  fenêtre Paramètres                    ↔ SettingsActivity.kt
  *   update.c       bandeau de nouvelle version (GitHub)  ↔ update.h / Updater.kt
+ *   discover.c     détection des HDHomeRun du réseau (UDP 65001)   ↔ discover.h
  *   ac4.c          son AC-4 des chaînes ATSC 3.0 : relais ffmpeg   ↔ ac4.h
  *   ui.c           petits outils d'interface (menus, messages)
  */
@@ -42,6 +43,7 @@ extern gboolean hr_debug;                        /* HR_DEBUG=1 : messages de dia
 typedef struct {
     char *playlist_url;
     gboolean resume, hw, show_guide, check_updates, panel, ac4;
+    gboolean playlist_user;                      /* adresse choisie par l'utilisateur (sinon : détection au démarrage) */
     int caching, rec_margin, volume, pip_corner, win_w, win_h;
     char *deint, *aspect, *rec_dir, *lang;
     char *last_channel, *audio_pref, *spu_pref, *skipped_version;
@@ -157,11 +159,22 @@ void tuner_check_firmware(void);
 
 /* ---- settings_ui.c ----------------------------------------------------- */
 void settings_window_show(void);
-void settings_ac4_refresh(void);                 /* état de l'option AC-4, si la fenêtre est ouverte */
+void settings_ac4_refresh(void);
+void settings_playlist_changed(const char *status);   /* adresse adoptée par la détection */                 /* état de l'option AC-4, si la fenêtre est ouverte */
 
 /* ---- update.c ---------------------------------------------------------- */
 void update_init(GtkWidget *banner_box);         /* bandeau (GtkBox horizontale, cachée) */
 void update_check(void (*manual_cb)(const char *msg, gpointer), gpointer ud);
+
+/* ---- discover.c -------------------------------------------------------- */
+#define DISC_MAX 8
+typedef struct { char ip[16]; int port; char model[40], name[80], id[16]; gboolean confirmed; } DiscDev;
+typedef void (*DiscDoneFn)(DiscDev *d, int n, gpointer ud);   /* d valable pendant l'appel seulement */
+void discover_run(DiscDoneFn done, gpointer ud); /* ≈ 2 s, puis discover.json de chaque tuner */
+gboolean discover_busy(void);
+char *disc_base_url(const DiscDev *d);           /* « http://ip[:port] » (g_free) */
+const char *disc_label(const DiscDev *d);        /* nom, modèle ou « HDHomeRun » */
+void discover_use(const DiscDev *d);             /* sa lineup.m3u devient la playlist */
 
 /* ---- ac4.c ------------------------------------------------------------- */
 void ac4_init(void);

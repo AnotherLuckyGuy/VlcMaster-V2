@@ -61,6 +61,9 @@ void cfg_load(void)
     cfg.check_updates = get_b(k, "check_updates", TRUE);
     cfg.panel = get_b(k, "panel", TRUE);
     cfg.ac4 = get_b(k, "ac4", FALSE);
+    /* adresse saisie par l'utilisateur (ou adoptée par la détection) ; une adresse autre que celle par défaut
+       vient forcément de lui (versions précédentes) */
+    cfg.playlist_user = get_b(k, "playlist_user", strcmp(cfg.playlist_url, DEFAULT_PLAYLIST) != 0);
     cfg.last_channel = get_s(k, "last_channel", "");
     cfg.volume = CLAMP(get_i(k, "volume", 100), 0, 150);
     cfg.audio_pref = get_s(k, "audio_pref", "");
@@ -88,6 +91,7 @@ void cfg_save(void)
     g_key_file_set_boolean(k, GROUP, "check_updates", cfg.check_updates);
     g_key_file_set_boolean(k, GROUP, "panel", cfg.panel);
     g_key_file_set_boolean(k, GROUP, "ac4", cfg.ac4);
+    g_key_file_set_boolean(k, GROUP, "playlist_user", cfg.playlist_user);
     g_key_file_set_string(k, GROUP, "last_channel", cfg.last_channel);
     g_key_file_set_integer(k, GROUP, "volume", cfg.volume);
     g_key_file_set_string(k, GROUP, "audio_pref", cfg.audio_pref);

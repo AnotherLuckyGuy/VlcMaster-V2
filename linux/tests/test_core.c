@@ -265,6 +265,37 @@ static void test_tar(void)
     CHECK(tar_find(t, 100, "ffmpeg", &n) == NULL);
 }
 
+static size_t unhex(const char *h, unsigned char *o)
+{
+    size_t n = 0;
+    for (; h[0] && h[1]; h += 2) { unsigned v; sscanf(h, "%2x", &v); o[n++] = (unsigned char)v; }
+    return n;
+}
+
+/* Détection HDHomeRun : valeurs de référence calculées avec zlib.crc32 (Python). */
+static void test_discover(void)
+{
+    CHECK(disc_crc32((const unsigned char *)"123456789", 9) == 0xCBF43926ul);
+    unsigned char pk[32], ref[32];
+    size_t n = disc_packet(pk);
+    CHECK(n == 20 && unhex("0002000c0104ffffffff0204ffffffff73cc7d8f", ref) == 20 && !memcmp(pk, ref, 20));
+    CHECK(!disc_reply_parse(pk, n, NULL));                                     /* une requête n'est pas une réponse */
+    unsigned char r[64];
+    size_t rn = unhex("000300220104000000010204102030402a14687474703a2f2f31302e302e302e373a3830393066032111", r);
+    int port = 0;
+    CHECK(disc_reply_parse(r, rn, &port) && port == 8090);
+    CHECK(disc_reply_parse(r, rn, NULL));
+    r[rn - 1] ^= 1;                                                            /* CRC faux */
+    CHECK(!disc_reply_parse(r, rn, &port));
+    r[rn - 1] ^= 1;
+    CHECK(!disc_reply_parse(r, rn - 5, &port));                               /* tronquée */
+    /* sans balise d'adresse HTTP : port 80 */
+    unsigned char m[16] = { 0x00, 0x03, 0x00, 0x06, 0x01, 0x04, 0x00, 0x00, 0x00, 0x01 };
+    unsigned long c = disc_crc32(m, 10);
+    m[10] = (unsigned char)c; m[11] = (unsigned char)(c >> 8); m[12] = (unsigned char)(c >> 16); m[13] = (unsigned char)(c >> 24);
+    CHECK(disc_reply_parse(m, 14, &port) && port == 80);
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -288,6 +319,7 @@ int main(int argc, char **argv)
     test_tracks();
     test_misc();
     test_tar();
+    test_discover();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);

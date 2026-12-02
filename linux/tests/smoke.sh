@@ -5,6 +5,8 @@
 # Puis essai du relais AC-4 (ac4.c) : la chaîne 3 n'a que l'image (aucun son lisible par VLC, comme une
 # chaîne ATSC 3.0) → l'appli doit la noter, la relire par ffmpeg (FFMPEG_AC4, défaut : ffmpeg du système)
 # via son serveur local et afficher les images du relais ; capture dans $OUT/ac4.png.
+# Enfin détection du HDHomeRun (discover.c) : sans adresse choisie, l'adresse par défaut ne répond pas →
+# l'appli diffuse la requête UDP 65001, le faux tuner (--udp) répond, sa lineup est adoptée et chargée.
 #
 #   tests/smoke.sh <binaire> [dossier de sortie]      (nécessite xvfb-run, ffmpeg, python3)
 set -eu
@@ -21,7 +23,7 @@ ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i 
 ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -t 60 \
   -c:v mpeg2video -b:v 4M -aspect 16:9 -f mpegts "$OUT/ac4.ts"
 
-python3 "$HERE/fake_tuner.py" --port $PORT --ts "$OUT/test.ts" --ts-ac4 "$OUT/ac4.ts" > "$OUT/fake_tuner.log" 2>&1 &
+python3 "$HERE/fake_tuner.py" --port $PORT --ts "$OUT/test.ts" --ts-ac4 "$OUT/ac4.ts" --udp > "$OUT/fake_tuner.log" 2>&1 &
 FAKE=$!
 trap 'kill $FAKE 2>/dev/null || true' EXIT
 sleep 1
@@ -82,3 +84,25 @@ awk '/relais AC-4 : connexion de libVLC/{r=1} r && /images affichées/{ok=1} END
   { echo "ÉCHEC AC-4 : aucune image du relais"; exit 1; }
 test -s "$XDG_CONFIG_HOME/homerun-player/ac4.ini" || { echo "ÉCHEC AC-4 : ac4.ini absent"; exit 1; }
 echo "Essai du relais AC-4 réussi."
+
+# ---- détection du HDHomeRun au démarrage (aucune adresse saisie, 192.168.1.90 injoignable ici)
+unset HR_AC4_DIR
+cat > "$XDG_CONFIG_HOME/homerun-player/settings.ini" <<EOF
+[main]
+check_updates=false
+show_guide=false
+lang=fr
+EOF
+: > "$OUT/fake_tuner.log.disc"
+tail -f -n 0 "$OUT/fake_tuner.log" > "$OUT/fake_tuner.log.disc" &
+TAIL=$!
+run "$OUT/disc.log" "$OUT/disc.png" 35
+kill $TAIL 2>/dev/null || true
+cat "$OUT/disc.log"
+cat "$OUT/fake_tuner.log.disc"
+grep -q "découverte UDP de .* valide" "$OUT/fake_tuner.log.disc" || { echo "ÉCHEC détection : aucune requête UDP reçue"; exit 1; }
+grep -q "HDHomeRun trouvé : Faux HDHomeRun" "$OUT/disc.log" || { echo "ÉCHEC détection : tuner non adopté"; exit 1; }
+grep -q "playlist : 6 chaînes (http://.*:$PORT/lineup.m3u)" "$OUT/disc.log" || { echo "ÉCHEC détection : lineup non chargée"; exit 1; }
+grep -q "^playlist_user=true" "$XDG_CONFIG_HOME/homerun-player/settings.ini" || { echo "ÉCHEC détection : adresse non enregistrée"; exit 1; }
+grep "^playlist_url=" "$XDG_CONFIG_HOME/homerun-player/settings.ini"
+echo "Essai de la détection réussi."
