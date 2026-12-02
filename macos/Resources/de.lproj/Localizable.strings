@@ -193,6 +193,11 @@
 "guide_now" = "Jetzt";
 "guide_record_sched" = "Aufnahme planen";
 "rec_position" = "%1$@ / %2$@";
+"set_detect" = "HDHomeRun suchen";
+"disc_searching" = "Suche nach HDHomeRun im lokalen Netzwerk…";
+"disc_found" = "HDHomeRun gefunden: %1$@ (%2$@)";
+"disc_none_title" = "Kein HDHomeRun im lokalen Netzwerk gefunden.";
+"disc_none" = "Prüfen Sie, ob der Tuner eingeschaltet und mit demselben Netzwerk wie dieser Mac verbunden ist und ob HomeRun Player unter Systemeinstellungen › Datenschutz & Sicherheit › Lokales Netzwerk erlaubt ist (macOS 15 und neuer).";
 "set_cat_ac4" = "ATSC-3.0-Ton (AC-4)";
 "set_ac4" = "Ton der ATSC-3.0-Sender (AC-4, USA): Umwandlung mit ffmpeg";
 "ac4_download" = "ffmpeg AC-4 herunterladen und aktivieren";

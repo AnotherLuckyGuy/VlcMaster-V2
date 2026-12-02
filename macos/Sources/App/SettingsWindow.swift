@@ -13,6 +13,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let recDir = UI.label("", size: 12)
     private let lang = NSPopUpButton()
     private let updChk = NSButton(checkboxWithTitle: L("set_updchk"), target: nil, action: nil)
+    private let discInfo = UI.label("", size: 11)
+    private var discBtn: NSButton!
     private let ac4Chk = NSButton(checkboxWithTitle: L("set_ac4"), target: nil, action: nil)
     private let ac4Info = UI.label("", size: 11)
     private var ac4Btn: NSButton!
@@ -86,6 +88,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             section(L("set_cat_play")),
             row(L("set_playlist"), url),
             help(L("set_playlist_help")),
+            discRow(),
             resume,
             row(L("set_cache"), cache),
             hw,
@@ -177,6 +180,46 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func ac4Download() { Ac4Manager.shared.download() }
+
+    // MARK: détection du HDHomeRun
+
+    private func discRow() -> NSStackView {
+        discBtn = UI.button(L("set_detect"), self, #selector(detect))
+        discInfo.textColor = .secondaryLabelColor
+        discInfo.lineBreakMode = .byTruncatingTail
+        let s = NSStackView(views: [discBtn, discInfo])
+        s.spacing = 8
+        return s
+    }
+
+    /** Cherche les HDHomeRun du réseau : 1 = adopté, plusieurs = choix, aucun = message. */
+    @objc private func detect() {
+        discBtn.isEnabled = false
+        discInfo.stringValue = L("disc_searching")
+        Task {
+            let r = await Discover.find()
+            self.discBtn.isEnabled = true
+            self.discInfo.stringValue = ""
+            if r.isEmpty {
+                UI.alert(L("disc_none_title"), L("disc_none"))
+            } else if r.count == 1 {
+                self.use(r[0])
+            } else {
+                let m = NSMenu()
+                for t in r {
+                    let title = "\(t.displayName)  —  \(t.ip)" + (t.model.isEmpty ? "" : "  ·  \(t.model)")
+                    m.addItem(ClosureMenuItem(title) { [weak self] in self?.use(t) })
+                }
+                m.popUp(positioning: nil, at: NSPoint(x: 0, y: self.discBtn.bounds.height + 4), in: self.discBtn)
+            }
+        }
+    }
+
+    private func use(_ t: FoundTuner) {
+        url.stringValue = t.playlistURL
+        discInfo.stringValue = L("disc_found", t.displayName, t.ip)
+        AppDelegate.shared.mainWC.adoptTuner(t)
+    }
 
     @objc private func openTuner() { AppDelegate.shared.showTuner() }
 

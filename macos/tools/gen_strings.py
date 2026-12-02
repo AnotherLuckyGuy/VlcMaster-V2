@@ -228,6 +228,17 @@ MAC = {
 "guide_now": ["Maintenant", "Now", "Ahora", "Jetzt", "Adesso", "Agora"],
 "guide_record_sched": ["Programmer l'enregistrement", "Schedule the recording", "Programar la grabación", "Aufnahme planen", "Programma la registrazione", "Agendar a gravação"],
 "rec_position": ["%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s"],
+# Détection du HDHomeRun (Discover.swift) — textes repris de src/lang_table.h, adaptés au Mac
+"set_detect": ["Détecter le HDHomeRun", "Detect HDHomeRun", "Detectar el HDHomeRun", "HDHomeRun suchen", "Rileva l'HDHomeRun", "Detetar o HDHomeRun"],
+"disc_searching": ["Recherche des HDHomeRun sur le réseau local…", "Looking for HDHomeRun tuners on the local network…", "Buscando HDHomeRun en la red local…", "Suche nach HDHomeRun im lokalen Netzwerk…", "Ricerca degli HDHomeRun sulla rete locale…", "A procurar HDHomeRun na rede local…"],
+"disc_found": ["HDHomeRun trouvé : %1$s (%2$s)", "HDHomeRun found: %1$s (%2$s)", "HDHomeRun encontrado: %1$s (%2$s)", "HDHomeRun gefunden: %1$s (%2$s)", "HDHomeRun trovato: %1$s (%2$s)", "HDHomeRun encontrado: %1$s (%2$s)"],
+"disc_none_title": ["Aucun HDHomeRun trouvé sur le réseau local.", "No HDHomeRun found on the local network.", "No se encontró ningún HDHomeRun en la red local.", "Kein HDHomeRun im lokalen Netzwerk gefunden.", "Nessun HDHomeRun trovato sulla rete locale.", "Nenhum HDHomeRun encontrado na rede local."],
+"disc_none": ["Vérifiez que le tuner est allumé et branché sur le même réseau que ce Mac, et que HomeRun Player est autorisé dans Réglages Système › Confidentialité et sécurité › Réseau local (macOS 15 et plus récent).",
+              "Check that the tuner is on and connected to the same network as this Mac, and that HomeRun Player is allowed in System Settings › Privacy & Security › Local Network (macOS 15 and later).",
+              "Compruebe que el sintonizador está encendido y conectado a la misma red que este Mac, y que HomeRun Player está permitido en Ajustes del Sistema › Privacidad y seguridad › Red local (macOS 15 y posterior).",
+              "Prüfen Sie, ob der Tuner eingeschaltet und mit demselben Netzwerk wie dieser Mac verbunden ist und ob HomeRun Player unter Systemeinstellungen › Datenschutz & Sicherheit › Lokales Netzwerk erlaubt ist (macOS 15 und neuer).",
+              "Verificate che il sintonizzatore sia acceso e collegato alla stessa rete di questo Mac, e che HomeRun Player sia autorizzato in Impostazioni di Sistema › Privacy e sicurezza › Rete locale (macOS 15 e successivi).",
+              "Verifique se o sintonizador está ligado e na mesma rede que este Mac, e se o HomeRun Player está autorizado em Definições do Sistema › Privacidade e segurança › Rede local (macOS 15 ou posterior)."],
 # Son ATSC 3.0 (AC-4) — textes repris de src/lang_table.h (version Windows), adaptés au Mac
 "set_cat_ac4": ["Son ATSC 3.0 (AC-4)", "ATSC 3.0 sound (AC-4)", "Sonido ATSC 3.0 (AC-4)", "ATSC-3.0-Ton (AC-4)", "Audio ATSC 3.0 (AC-4)", "Som ATSC 3.0 (AC-4)"],
 "set_ac4": ["Son des chaînes ATSC 3.0 (AC-4, États-Unis) : conversion par ffmpeg", "ATSC 3.0 channel sound (AC-4, United States): conversion with ffmpeg", "Sonido de los canales ATSC 3.0 (AC-4, Estados Unidos): conversión con ffmpeg", "Ton der ATSC-3.0-Sender (AC-4, USA): Umwandlung mit ffmpeg", "Audio dei canali ATSC 3.0 (AC-4, Stati Uniti): conversione con ffmpeg", "Som dos canais ATSC 3.0 (AC-4, Estados Unidos): conversão com ffmpeg"],

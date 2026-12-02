@@ -193,6 +193,11 @@
 "guide_now" = "Agora";
 "guide_record_sched" = "Agendar a gravação";
 "rec_position" = "%1$@ / %2$@";
+"set_detect" = "Detetar o HDHomeRun";
+"disc_searching" = "A procurar HDHomeRun na rede local…";
+"disc_found" = "HDHomeRun encontrado: %1$@ (%2$@)";
+"disc_none_title" = "Nenhum HDHomeRun encontrado na rede local.";
+"disc_none" = "Verifique se o sintonizador está ligado e na mesma rede que este Mac, e se o HomeRun Player está autorizado em Definições do Sistema › Privacidade e segurança › Rede local (macOS 15 ou posterior).";
 "set_cat_ac4" = "Som ATSC 3.0 (AC-4)";
 "set_ac4" = "Som dos canais ATSC 3.0 (AC-4, Estados Unidos): conversão com ffmpeg";
 "ac4_download" = "Transferir o ffmpeg AC-4 e ativar";
