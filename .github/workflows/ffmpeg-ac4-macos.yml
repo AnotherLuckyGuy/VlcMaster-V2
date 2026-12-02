@@ -138,8 +138,14 @@ jobs:
             echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Options : $(cat configure-options.txt)"
           } > pkg/SOURCE.txt
-          (cd pkg && zip -9 -q -X "../$ZIP" ffmpeg LICENSE.txt SOURCE.txt)
-          ls -l "$ZIP"
+          echo "ZIP=$ZIP pwd=$(pwd)"; ls -la pkg
+          ZIP=ffmpeg-ac4-macos-universal.zip
+          OUT="$GITHUB_WORKSPACE/ffmpeg-ac4-macos-universal.zip"
+          rm -f "$OUT"
+          if command -v zip >/dev/null; then (cd pkg && zip -9 -X "$OUT" ffmpeg LICENSE.txt SOURCE.txt)
+          else ditto -c -k --norsrc --noextattr pkg "$OUT"; fi
+          ls -l "$OUT"
+          unzip -l "$OUT"
           shasum -a 256 "$ZIP" pkg/ffmpeg | tee sha256.txt
           echo "### $ZIP" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"; cat sha256.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
