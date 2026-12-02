@@ -28,6 +28,14 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   chaînes est rechargée à la fin du scan.
 - **Mises à jour** : bandeau si la dernière release GitHub (`Popov2026/VlcMaster-V2`) est plus récente **et**
   contient un `.dmg` ; « Télécharger » ouvre le navigateur, « Ignorer » masque cette version.
+- **Son ATSC 3.0 (AC-4, États-Unis)** : VLCKit 3 ne décode pas le Dolby AC-4 (image sans son). 4 s après le
+  début d'une chaîne, si l'image est là sans aucune piste son lisible par VLC, la chaîne est notée AC-4.
+  Option ⚙ › *Son ATSC 3.0* : « Télécharger ffmpeg AC-4 et activer » installe `ffmpeg-ac4-macos-universal.zip`
+  (pré-release `ffmpeg-ac4-1`, SHA-256 vérifié) dans `~/Library/Application Support/HomeRun Player/ffmpeg-ac4/`.
+  Une chaîne AC-4 est alors relue par un relais : ffmpeg lit le flux du tuner, copie l'image, convertit le son
+  en AC-3, et un petit serveur HTTP local (`127.0.0.1`, `/ac4/<génération>`) passe le résultat à VLC.
+  ffmpeg est arrêté au zapping, à l'arrêt et à la fermeture ; journal : `$TMPDIR/HomeRunPlayer-ffmpeg.log`.
+  Image principale seulement (pas l'encart PIP). Sans l'option : message « Son AC-4 (ATSC 3.0) illisible… ».
 - **6 langues** (fr, en, es, de, it, pt) : langue du système, ou forcée dans ⚙ (au prochain démarrage).
   Textes générés par `tools/gen_strings.py` (table reprise de `src/lang_table.h`, comme la version Android).
 
@@ -43,6 +51,7 @@ Raccourcis avec ⌘ dans le menu « Télévision » (⌘G guide, ⌘E enregistre
 | `Sources/App/GuideWindow.swift` | grille du guide | `guide_ui.h` |
 | `Sources/App/Recorder.swift` | enregistrements et programmation | `record.h`, `sched.h` |
 | `Sources/App/RecordingsWindow.swift` | liste et lecteur des enregistrements | `record.h` |
+| `Sources/Core/Ac4.swift`, `Sources/App/Ac4Support.swift` | son AC-4 : détection, installation du zip, relais local ffmpeg, option | `ac4.h` |
 | `Sources/App/TunerWindow.swift`, `SettingsWindow.swift`, `TracksMenu.swift`, `TVPlayer.swift`, `AppDelegate.swift`, `L10n.swift` | tuner, paramètres, langues, lecteur VLCKit, menus, textes et réglages | |
 | `Resources/*.lproj/Localizable.strings` | textes (générés) | `lang_table.h` |
 | `project.yml` | projet Xcode (XcodeGen) | `build.bat` |
@@ -70,6 +79,21 @@ puis ouvrir `HomeRunPlayer.xcodeproj`.
 
 Après modification de la table des textes : `python3 tools/gen_strings.py`.
 
+### ffmpeg AC-4
+
+`.github/workflows/ffmpeg-ac4-macos.yml` compile ffmpeg depuis [librempeg](https://github.com/librempeg/librempeg)
+(commit fixé `d921505c`, décodeur AC-4) pour arm64 et x86_64, réunis par `lipo`, signé ad hoc. Mêmes options que
+la version Windows (`--enable-gpl --enable-version3 --enable-agpl`, `--disable-everything` puis http/tcp/file/pipe,
+mpegts, décodeurs ac4/ac3/eac3/aac/mp2/mp3, encodeur ac3), sans dépendance autre que libSystem. Vérifications :
+décodeur `ac4` présent (x86_64 lancé par Rosetta), conversion test (h264 + aac → image copiée + ac3), test du relais
+de l'appli (`swift test --filter Ac4Tests` avec ce ffmpeg). Artefact `ffmpeg-ac4-macos-universal` (zip : `ffmpeg`,
+`LICENSE.txt` AGPL v3, `SOURCE.txt`) et son SHA-256, inscrit dans `Ac4.zipSHA` (`Sources/Core/Ac4.swift`) : zip de
+l'exécution 46781864630, SHA-256 `18b514e78459bb0aad466f39563f5ce9d43c483054751f2271da43ad4ce51e7d`.
+
+Publication (avec accord) : « Run workflow » avec `publish` coché **et** `from_run` = numéro de l'exécution dont le
+SHA-256 est inscrit dans l'appli : le zip de cette exécution est joint à la pré-release `ffmpeg-ac4-1` sans recompiler
+(une nouvelle compilation donnerait une autre empreinte).
+
 ## Installer
 
 Ouvrir le `.dmg` et glisser *HomeRun Player* dans *Applications*. L'appli n'est **pas signée par Apple**
@@ -84,6 +108,9 @@ macOS demande aussi l'accès au **réseau local** (nécessaire pour joindre le t
   clés de pistes. Avec `FAKE_TUNER=http://127.0.0.1:8090` (faux tuner lancé par
   `python3 tools/fake_tuner.py 8090`) : infos du tuner, scan complet, arrêt du scan, guide paginé.
   Le test refuse toute adresse autre que `127.0.0.1` / `localhost` : jamais de scan sur un vrai tuner.
+- Son AC-4 (`Ac4Tests`) : détection par codecs, installation d'un zip (SHA-256 bon et mauvais), relais local avec un
+  faux ffmpeg (flux servi, ancienne génération refusée, ffmpeg arrêté au zapping et à l'arrêt) ; avec le vrai ffmpeg
+  AC-4 dans `ffmpeg-ac4-macos.yml` (`FFMPEG_AC4`, `AC4_SRC`) : flux MPEG-TS relayé, son converti en AC-3.
 - `tools/fake_tuner.py` est une copie de celui de la version Android, avec en plus `/fake_guide.php`
   (imitation du service guide).
 
@@ -99,6 +126,9 @@ Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé s
   contre le faux tuner. Scan réel volontairement jamais lancé.
 - **PIP système** : VLCKit 3 ne permet pas le PIP natif de macOS (AVKit) ; remplacé par une fenêtre
   flottante toujours au-dessus. Le PIP natif demanderait VLCKit 4 (encore en alpha).
+- Son AC-4 : aucun vrai flux AC-4 testé (pas de tuner ATSC 3.0) ; la détection sur VLCKit et le relais dans
+  l'appli n'ont pas tourné sur un Mac. Un enregistrement d'une chaîne AC-4 garde le son AC-4 d'origine (muet à la
+  relecture). Si l'appli plante, ffmpeg s'arrête de lui-même à sa prochaine écriture (sortie fermée).
 - Enregistrements programmés : seulement si l'appli est ouverte (pas d'agent en arrière-plan).
 - La mise à jour du firmware du tuner se fait depuis sa page web (bouton « Page du tuner »), comme sous Android.
 - Appli non signée/notarisée par Apple : avertissement Gatekeeper au premier lancement.

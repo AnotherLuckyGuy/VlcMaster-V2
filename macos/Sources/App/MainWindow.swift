@@ -79,6 +79,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var digits = ""
     private var floatPanel: NSPanel?
     private var fullScreen = false
+    private var ac4Timer: Timer?
+    private var ac4URL = ""
 
     // vues
     private let root = NSStackView()
@@ -353,12 +355,43 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     func play(_ ch: Channel) {
         current = ch
         main.rebuildIfNeeded()
-        main.play(ch.url)
+        playMain(ch.url)
         Prefs.lastChannel = ch.url
         selectCurrentRow()
         updateTitle()
         updateRecBadge()
         showChannelOSD(ch)
+    }
+
+    /** Image principale : flux direct, ou relais ffmpeg pour une chaîne AC-4 ; détection 4 s plus tard. */
+    private func playMain(_ url: String) {
+        main.play(Ac4Manager.shared.playURL(for: url))
+        ac4Timer?.invalidate()
+        ac4URL = url
+        ac4Timer = Timer.scheduledTimer(timeInterval: 4, target: self, selector: #selector(ac4Check),
+                                        userInfo: nil, repeats: false)
+    }
+
+    /** Image sans aucune piste son lisible par VLC : chaîne notée AC-4, relue par ffmpeg si possible. */
+    @objc private func ac4Check() {
+        ac4Timer = nil
+        let a = Ac4Manager.shared
+        guard !a.active, let ch = current, ch.url == ac4URL, main.isPlaying else { return }
+        let t = main.trackCodecs()
+        guard Ac4.needsRelay(videoTracks: t.video, audioCodecs: t.audio) else { return }
+        a.remember(ch.url)
+        if a.wants(ch.url) {
+            showOSD(L("ac4_converting"))
+            play(ch)
+        } else {
+            showOSD(L("ac4_unplayable"), seconds: 8)
+        }
+    }
+
+    /** Option AC-4 changée (Paramètres, téléchargement) : la chaîne en cours change de mode si besoin. */
+    func ac4SettingsChanged() {
+        guard let ch = current, Ac4Manager.shared.wants(ch.url) != Ac4Manager.shared.active else { return }
+        play(ch)
     }
 
     private func showChannelOSD(_ ch: Channel) {
@@ -627,7 +660,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         p.play(mc.url)
         pipChannel = mc
         current = pc
-        main.play(pc.url)
+        playMain(pc.url)
         Prefs.lastChannel = pc.url
         soundOnPip = false
         applyVolumes()
@@ -799,6 +832,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Après Paramètres : recrée les lecteurs si besoin, recharge la playlist si l'adresse a changé. */
     func settingsChanged(playlistChanged: Bool) {
         main.rebuildIfNeeded()
+        ac4SettingsChanged()
         pip?.rebuildIfNeeded()
         main.applyAspect()
         pip?.applyAspect()

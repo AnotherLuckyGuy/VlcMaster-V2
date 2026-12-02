@@ -82,6 +82,13 @@ enum Prefs {
     static var spuPref: String { get { s("spu_pref", "") } set { d.set(newValue, forKey: "spu_pref") } }
     static var skippedVersion: String { get { s("skipped_version", "") } set { d.set(newValue, forKey: "skipped_version") } }
     static var uiLang: String { get { s("ui_lang", "") } set { d.set(newValue, forKey: "ui_lang") } }
+    /** Son ATSC 3.0 : chaînes AC-4 relues par ffmpeg (voir Ac4Support.swift). */
+    static var ac4: Bool { get { b("ac4", false) } set { d.set(newValue, forKey: "ac4") } }
+    /** Chaînes repérées comme AC-4 (adresses du flux). */
+    static var ac4Channels: Set<String> {
+        get { Set(d.stringArray(forKey: "ac4_channels") ?? []) }
+        set { d.set(Array(newValue).sorted(), forKey: "ac4_channels") }
+    }
 
     /** Dossier des enregistrements (par défaut ~/Movies/HomeRun Player). */
     static var recDir: URL {

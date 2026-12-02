@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for p in recPlayers { p.window?.close() }
         mainWC?.main.close()
         mainWC?.closePip()
+        Ac4Manager.shared.shutdown()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
