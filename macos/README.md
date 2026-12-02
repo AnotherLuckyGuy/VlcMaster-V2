@@ -87,7 +87,8 @@ la version Windows (`--enable-gpl --enable-version3 --enable-agpl`, `--disable-e
 mpegts, décodeurs ac4/ac3/eac3/aac/mp2/mp3, encodeur ac3), sans dépendance autre que libSystem. Vérifications :
 décodeur `ac4` présent (x86_64 lancé par Rosetta), conversion test (h264 + aac → image copiée + ac3), test du relais
 de l'appli (`swift test --filter Ac4Tests` avec ce ffmpeg). Artefact `ffmpeg-ac4-macos-universal` (zip : `ffmpeg`,
-`LICENSE.txt` AGPL v3, `SOURCE.txt`) et son SHA-256, à inscrire dans `Ac4.zipSHA` (`Sources/Core/Ac4.swift`).
+`LICENSE.txt` AGPL v3, `SOURCE.txt`) et son SHA-256, inscrit dans `Ac4.zipSHA` (`Sources/Core/Ac4.swift`) : zip de
+l'exécution 46781864630, SHA-256 `18b514e78459bb0aad466f39563f5ce9d43c483054751f2271da43ad4ce51e7d`.
 
 Publication (avec accord) : « Run workflow » avec `publish` coché **et** `from_run` = numéro de l'exécution dont le
 SHA-256 est inscrit dans l'appli : le zip de cette exécution est joint à la pré-release `ffmpeg-ac4-1` sans recompiler

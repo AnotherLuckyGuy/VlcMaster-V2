@@ -13,8 +13,9 @@ import CommonCrypto
 public enum Ac4 {
     public static let zipName = "ffmpeg-ac4-macos-universal.zip"
     public static let zipURL = "https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-1/" + zipName
-    /** Empreinte du zip produit par le workflow ffmpeg-ac4-macos.yml (voir README). */
-    public static let zipSHA = "0000000000000000000000000000000000000000000000000000000000000000"
+    /** Empreinte du zip produit par le workflow ffmpeg-ac4-macos.yml, exécution 46781864630 : c'est ce zip-là
+     *  qui doit être publié (publish + from_run=46781864630), une nouvelle compilation donnerait une autre empreinte. */
+    public static let zipSHA = "18b514e78459bb0aad466f39563f5ce9d43c483054751f2271da43ad4ce51e7d"
     public static let files = ["ffmpeg", "LICENSE.txt", "SOURCE.txt"]
 
     /** Codecs audio que VLC 3 sait décoder (fourcc libVLC). */
