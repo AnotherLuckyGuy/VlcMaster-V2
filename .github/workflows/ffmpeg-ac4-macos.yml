@@ -126,7 +126,10 @@ jobs:
       - name: Paquet
         run: |
           set -eo pipefail
-          cp lrm/COPYING.AGPLv3 pkg/LICENSE.txt
+          trap 'echo "::error title=Paquet::ligne $LINENO : $BASH_COMMAND (lrm : $(ls lrm | tr "\n" " "))"' ERR
+          L=$(ls lrm/COPYING.AGPLv3 lrm/COPYING.AGPL* lrm/LICENSE* 2>/dev/null | head -1)
+          echo "Licence : $L"
+          cp "$L" pkg/LICENSE.txt
           {
             echo "ffmpeg (macOS universel arm64 + x86_64) pour HomeRun Player (son AC-4 des chaînes ATSC 3.0)"
             echo "Source : $LRM_REPO"
