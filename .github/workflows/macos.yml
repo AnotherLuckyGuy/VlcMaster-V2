@@ -49,7 +49,14 @@ jobs:
         run: |
           python3 tools/fake_tuner.py 8090 > fake_tuner.log 2>&1 &
           sleep 2
-          FAKE_TUNER=http://127.0.0.1:8090 swift test
+          set -o pipefail
+          if ! FAKE_TUNER=http://127.0.0.1:8090 swift test 2>&1 | tee swift-test.log; then
+            # erreurs de compilation et tests en échec, en annotation (lisibles sans se connecter)
+            M=$(grep -E "error:|failed|XCTAssert|Fatal" swift-test.log | sort -u | head -80 \
+                | python3 -c 'import sys; print(sys.stdin.read()[-20000:].replace("%","%25").replace("\n","%0A"))')
+            echo "::error title=swift test::$M"
+            exit 1
+          fi
           cat fake_tuner.log
 
       - name: Compilation et .dmg

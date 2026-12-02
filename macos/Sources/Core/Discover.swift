@@ -26,7 +26,7 @@ public struct FoundTuner: Equatable {
  * (paquet UDP perdu).  Chaque réponse est confirmée par http://IP/discover.json.
  */
 public enum Discover {
-    public static let port: UInt16 = 65001
+    public static let udpPort: UInt16 = 65001
 
     /** CRC32 (polynôme 0xEDB88320), comme libhdhomerun. */
     public static func crc32(_ b: [UInt8]) -> UInt32 {
@@ -97,7 +97,7 @@ public enum Discover {
      * Envoie la découverte (2 envois, ~1 s d'attente chacun) et renvoie les adresses IP qui ont répondu.
      * Bloquant.  targets : adresses supplémentaires (tests) ; port : 65001 sauf en test.
      */
-    public static func findIPs(port: UInt16 = port, targets: [String] = [], rounds: Int = 2, wait: TimeInterval = 1.0) -> [String] {
+    public static func findIPs(port: UInt16 = udpPort, targets: [String] = [], rounds: Int = 2, wait: TimeInterval = 1.0) -> [String] {
         let s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard s >= 0 else { return [] }
         defer { close(s) }
