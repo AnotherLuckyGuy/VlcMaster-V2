@@ -11,6 +11,11 @@
 
 typedef struct libvlc_instance_t      libvlc_instance_t;
 typedef struct libvlc_media_t         libvlc_media_t;
+/* libvlc_media_track_t (VLC 3.x) : pistes du média (codec, type) — ac4.h */
+typedef struct libvlc_media_track_t {
+    uint32_t i_codec, i_original_fourcc; int i_id; int i_type;   /* 0 audio, 1 vidéo, 2 texte */
+    int i_profile, i_level; void *p_detail; unsigned int i_bitrate; char *psz_language, *psz_description;
+} libvlc_media_track_t;
 typedef struct libvlc_media_player_t  libvlc_media_player_t;
 typedef struct libvlc_event_manager_t libvlc_event_manager_t;
 
@@ -81,7 +86,10 @@ enum {
  X(libvlc_track_description_t*, libvlc_video_get_spu_description, (libvlc_media_player_t*)) \
  X(int,                     libvlc_video_get_spu,           (libvlc_media_player_t*)) \
  X(int,                     libvlc_video_set_spu,           (libvlc_media_player_t*, int)) \
- X(void,                    libvlc_track_description_list_release, (libvlc_track_description_t*))
+ X(void,                    libvlc_track_description_list_release, (libvlc_track_description_t*)) \
+ X(libvlc_media_t*,         libvlc_media_player_get_media,  (libvlc_media_player_t*)) \
+ X(unsigned,                libvlc_media_tracks_get,        (libvlc_media_t*, libvlc_media_track_t***)) \
+ X(void,                    libvlc_media_tracks_release,    (libvlc_media_track_t**, unsigned))
 
 #define X(r, n, a) static r (*p_##n) a;
 VLC_FUNCS(X)

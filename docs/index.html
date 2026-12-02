@@ -150,6 +150,8 @@
     and the computer switched on at recording time.</li>
   <li><strong>Time-shift pause</strong> (option): pause live TV and pick it up where you left off. A counter shows how far behind
     live you are; press <kbd>D</kbd> or click it to go back to live. Up to 30 minutes.</li>
+  <li><strong>ATSC 3.0 sound</strong> (United States, Windows, option): AC-4 sound, which VLC cannot decode, is converted to AC-3 by ffmpeg,
+    downloaded with one click in ⚙ Settings › Engine.</li>
   <li><strong>Recordings window</strong>: programme, channel, date, duration, size and status; play back in the main window with a position
     bar, pause, back 10 s and forward 30 s, back to live; delete to the Recycle Bin.</li>
   <li><strong>On-screen display (HUD)</strong>: channel, programme, time, state and resolution, volume, <span class="rec">● REC</span>;
@@ -286,6 +288,16 @@
   the application is closed. While a recording is scheduled, Windows' automatic sleep is blocked; a programme missed because the application
   was closed is reported at the next start, and quitting asks for confirmation.</p>
 
+<h3>ATSC 3.0 channels (AC-4 sound)</h3>
+<p>ATSC 3.0 (NextGen TV) channels in the United States broadcast their sound in Dolby <strong>AC-4</strong>, which VLC cannot decode: you get the
+  picture without sound. On Windows, open the <strong>Engine</strong> tab of <strong>⚙ Settings</strong> and click
+  <strong>Download ffmpeg AC-4 and enable</strong>. HomeRun Player then plays these channels through ffmpeg, which keeps the picture as it is
+  and converts the sound to AC-3 (every language). A channel is recognised automatically a few seconds after you tune to it; untick the box
+  to go back to VLC alone.</p>
+<p class="note">This ffmpeg is built from the source of <a href="https://github.com/librempeg/librempeg">librempeg</a>, which includes an
+  AC-4 decoder, by a public GitHub workflow of this project (AGPL v3 licence; source and build options in <code>SOURCE.txt</code>). Its SHA-256
+  fingerprint is checked before it is installed. It is not an official Dolby decoder. Main picture only (not picture-in-picture), and no
+  time-shift pause on these channels.</p>
 <h3>Time-shift pause</h3>
 <p>Turn on <strong>Time-shift pause</strong> in the <strong>Play</strong> tab of <strong>⚙ Settings</strong>. From then on, <kbd>Space</kbd> (or <strong>Pause</strong>) keeps the live
   programme in memory: when you resume, it carries on exactly where you paused it, so you do not lose the thread. A counter at the top right
@@ -420,6 +432,8 @@
   Option <em>pause en différé</em> (⚙ Paramètres › Lecture) : la pause garde le direct en mémoire, jusqu'à 30 min ; un compteur indique le retard, D = retour au direct.
   Sous Windows, ⚙ Paramètres › Source mémorise <em>5 playlists</em> (menu au-dessus de la liste, Ctrl+1 … Ctrl+5), chacune avec son
   <em>guide XMLTV</em> au choix (adresse ou fichier .xml, .xml.gz, .zip, par exemple <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code>).
+  Chaînes <em>ATSC 3.0</em> des États-Unis (son AC-4, muet avec VLC) : sous Windows, ⚙ Paramètres › Moteur › <em>Télécharger ffmpeg AC-4
+  et activer</em> ; ffmpeg convertit alors le son en AC-3.
   Raccourcis (Windows) : ← → zapper, R enregistrer, E enregistrements, G guide, F plein écran, B bordure fine, T taille, X image dans l'image (clic sur une image pour l'entendre), V langue audio (VO…), U sous-titres, P paramètres.</p>
 <p><strong>Remerciements</strong> à <strong>SiliconDust</strong>, le fabricant des tuners <a href="https://www.silicondust.com/">HDHomeRun</a>,
   ouverts à tous les programmes du réseau (flux, liste des chaînes, guide TV), et à <strong>VideoLAN</strong> et aux bénévoles de

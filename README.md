@@ -58,6 +58,16 @@ la page du projet propose un bouton de téléchargement par système.
     regardé (1 à 4 Go au plus pour 30 min selon la chaîne), effacé au fur et à mesure et à la fermeture ;
   - fonctionnement : l'appli lit le flux du tuner en continu et le sert à libVLC par un petit serveur local (127.0.0.1) ;
     un seul tuner est utilisé, comme sans l'option. Moteur VLC seulement.
+- **Son des chaînes ATSC 3.0** (États-Unis, option, ⚙ Paramètres › Moteur) : ces chaînes diffusent le son en Dolby **AC-4**,
+  que VLC ne sait pas décoder (image sans son) :
+  - le bouton **Télécharger ffmpeg AC-4 et activer** installe `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg),
+    qui contient un décodeur AC-4, par le workflow `ffmpeg-ac4.yml` ; licence AGPL v3, source dans `SOURCE.txt`) dans `ffmpeg-ac4\`
+    à côté de `HomeRunPlayer.ini`, après vérification de son empreinte SHA-256 ;
+  - une chaîne dont VLC ne lit aucune piste son (image présente) est repérée au bout de 4 s, retenue, puis relue par ffmpeg :
+    image copiée telle quelle, son converti en AC-3 (toutes les langues), servi à libVLC par un petit serveur local ;
+  - sans l'option, un message indique comment avoir le son ; décocher la case revient à VLC seul ;
+  - image principale seulement (pas le PIP), sans pause en différé sur ces chaînes ; journal du dernier relais :
+    `%TEMP%\HomeRunPlayer-ffmpeg.log`. Le décodeur AC-4 de librempeg n'est pas un décodeur Dolby officiel.
 - **Moteur de lecture au choix** (⚙ Paramètres › Moteur de lecture) : **VLC** (libVLC intégré, par défaut), **MPC-HC** ou **MPC-BE** :
   - MPC est lancé en mode piloté (`/slave`) et son image est incrustée dans la fenêtre, sans ses barres ; ses propres réglages ne sont pas modifiés (rendu vidéo, décodage LAV, madVR… se règlent dans MPC) ;
   - tout le reste est identique : liste, guide, HUD, enregistrement, lecture des enregistrements avec déplacement, bordure fine, tailles ;

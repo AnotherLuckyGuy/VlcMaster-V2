@@ -18,6 +18,7 @@
  *   guide_ui.h    fenêtre Guide TV (grille horaire).
  *   mpc.h         moteurs MPC-HC / MPC-BE (API /slave) + interface commune Eng*().
  *   timeshift.h   pause en différé : serveur local qui garde le direct en mémoire (option).
+ *   ac4.h         son AC-4 des chaînes ATSC 3.0 : relais ffmpeg (téléchargé, vérifié) vers libVLC (option).
  *   sched.h       enregistrements programmés depuis le guide (l'appli doit rester ouverte).
  *   record.h      enregistrement (copie du flux en .ts) + fenêtre Enregistrements.
  *   pip.h         image dans l'image (second lecteur libVLC).
@@ -69,6 +70,7 @@
 #include <shlobj.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
+#include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,15 +79,15 @@
 
 #define APP_NAME L"HomeRun Player"
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.11.1"
+#define APP_VER  L"3.12"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 
 /* ------------------------------------------------------------------ */
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
-enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS };
+enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4 };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
@@ -102,6 +104,7 @@ enum {
     IDS_RECDIR, IDS_RECBROWSE, IDS_RECMARGIN, IDS_RECMARGINSPIN,
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
+    IDS_AC4, IDS_AC4DL,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
@@ -175,6 +178,7 @@ static struct {
     wchar_t vlcdir[MAX_PATH];
     int caching, hw, deint, aspect, delay, volume, muted;
     int timeshift;                           /* pause en différé (timeshift.h) */
+    int ac4;                                 /* son AC-4 des chaînes ATSC 3.0 par ffmpeg (ac4.h) */
     wchar_t group[64]; int showWeb;          /* filtre de la liste : groupe choisi (vide = tous), liens web */
     int topmost, resume, autoplay, showlist;
     int thin, thinHideBar, sizeIdx, hudSecs;
@@ -255,6 +259,7 @@ static struct {
     HWND tunerInfo, scanBtn, tunerPage, scanInfo;
     HWND updChk, updNow, updInfo;
     HWND timeshift, tsInfo;
+    HWND ac4Chk, ac4Dl, ac4Info;                                  /* son ATSC 3.0 (ac4.h) */
     HWND lv, up, down, rename, orig, showall, hint, close;
 } U;
 static HFONT g_sfont, g_sfontBold;
@@ -422,6 +427,7 @@ static void LoadConfig(void)
     C.volume   = Clamp(IniInt(L"Lecture", L"Volume", 100), 0, 150);
     C.muted    = IniInt(L"Lecture", L"Muet", 0) != 0;
     C.timeshift = IniInt(L"Lecture", L"PauseDifferee", 0) != 0;
+    C.ac4       = IniInt(L"Lecture", L"SonAC4", 0) != 0;
     GetPrivateProfileStringW(L"Interface", L"Groupe", L"", C.group, 64, g_ini);
     C.showWeb  = IniInt(L"Interface", L"LiensWeb", 0) != 0;
     C.topmost  = IniInt(L"Interface", L"PremierPlan", 0) != 0;
@@ -501,6 +507,7 @@ static void SaveConfig(void)
     IniPutInt(L"Lecture", L"Volume", C.volume);
     IniPutInt(L"Lecture", L"Muet", C.muted);
     IniPutInt(L"Lecture", L"PauseDifferee", C.timeshift);
+    IniPutInt(L"Lecture", L"SonAC4", C.ac4);
     WritePrivateProfileStringW(L"Interface", L"Groupe", C.group, g_ini);
     IniPutInt(L"Interface", L"LiensWeb", C.showWeb);
     IniPutInt(L"Interface", L"PremierPlan", C.topmost);
@@ -1036,6 +1043,8 @@ static void OnVlcEvent(int type, int val);
 static BOOL CALLBACK DisableProc(HWND h, LPARAM l);
 #include "mpc.h"
 #include "timeshift.h"
+static void RequestPlayCur(void);
+#include "ac4.h"
 
 /* Demande la lecture de la chaîne courante (ou de l'enregistrement en lecture) au moteur actif. */
 static void RequestPlayCur(void)
@@ -1052,7 +1061,8 @@ static void RequestPlayCur(void)
         return;
     }
     char url[1024];
-    if (g_fileMode) { TsReset(); WToUtf8(g_file, url, sizeof url); }
+    if (g_fileMode) { TsReset(); Ac4Stop(); WToUtf8(g_file, url, sizeof url); }
+    else if (Ac4PlayUrl(&g_ch[g_cur], url, sizeof url)) TsReset();     /* son AC-4 : relais ffmpeg */
     else TsPlayUrl(g_ch[g_cur].url, url, sizeof url);      /* direct, ou via le différé */
     EnterCriticalSection(&g_cs);
     g_req.has = 1; g_req.stop = 0; g_req.caching = C.caching;
@@ -1123,6 +1133,7 @@ static void StopPlayback(void)
     g_userStopped = 1; g_mediaUp = 0;
     KillTimer(g_main, TMR_RETRY);
     TsReset();
+    Ac4Stop();
     if (g_vlcState != 1) return;
     if (g_engine) { MpcSend(CMD_STOP, NULL); MpcShow(0); OnVlcEvent(EV_Stopped, 0); return; }
     EnterCriticalSection(&g_cs); g_req.has = 1; g_req.stop = 1; LeaveCriticalSection(&g_cs);
@@ -1932,6 +1943,7 @@ static void OnVlcEvent(int type, int val)
         SetState(TR(L"En lecture"));
         SetTimer(g_main, TMR_SIZE, 800, NULL);
         if (!PipHasSound()) SetTimer(g_main, TMR_TRACKS, 1500, NULL);   /* langue mémorisée */
+        if (!g_acOn && !g_fileMode) SetTimer(g_main, TMR_AC4, 4000, NULL); /* son AC-4 (ATSC 3.0) ? */
         if (g_rw) RecRowsUpdate();
         break;
     case EV_Vout: {
@@ -2622,6 +2634,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case TMR_MPC: MpcTick(); break;
         case TMR_SCHED: SchedTick(); break;
         case TMR_TS: TsTick(); break;
+        case TMR_AC4: Ac4Check(); break;
         case TMR_UPDCHECK:
             SetTimer(h, TMR_UPDCHECK, 12u * 3600u * 1000u, NULL);   /* puis toutes les 12 h */
             if (C.updCheck) UpdCheck(0);
@@ -2671,6 +2684,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_APP_TUNER: OnTuner((TunerInfo *)l); return 0;
     case WM_APP_UPD: OnUpd((UpdInfo *)l); return 0;
     case WM_APP_DISC: OnDisc((DiscResult *)l); return 0;
+    case WM_APP_AC4DL: OnAc4Dl((Ac4DlResult *)l); return 0;
     case WM_APP_SCAN: OnScan(w, l); return 0;
     case WM_COPYDATA:
         if (g_engine && l) { MpcOnCopyData((const COPYDATASTRUCT *)l); return TRUE; }
@@ -2716,6 +2730,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
 
     case WM_DESTROY:
         TsShutdown();      /* différé : segments temporaires effacés */
+        Ac4Shutdown();     /* relais AC-4 : ffmpeg arrêté */
         if (g_restart) {   /* changement de moteur : relance */
             wchar_t exe[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi;
             memset(&si, 0, sizeof si); si.cb = sizeof si;
@@ -2825,7 +2840,10 @@ static int LayoutSettings(int W, int H, BOOL apply)
     P(U.mpcPath, x, y, lw - SS(34) - sp, rh);
     P(U.mpcBr, x + lw - SS(34), y, SS(34), rh); y += rh + SS(8);
     P(U.vlcInfo, x, y, lw, lh * 3); y += lh * 3 + SS(6);
-    P(U.vlcDl, x, y, SS(250), rh); y += rh;
+    P(U.vlcDl, x, y, SS(250), rh); y += rh + SS(16);
+    P(U.ac4Chk, x, y, lw, rh); y += rh + SS(4);                      /* son ATSC 3.0 (AC-4) */
+    P(U.ac4Info, x, y, lw, lh * 3 + SS(2)); y += lh * 3 + SS(8);
+    P(U.ac4Dl, x, y, SS(300), rh); y += rh;
 
     int closeY = H - m - rh;
     PAGE(4);                                          /* Chaînes : toute la largeur */
@@ -2936,6 +2954,7 @@ static void SettingsSync(void)
     GetWindowTextW(U.vlcdir, cur, MAX_PATH);
     if (wcscmp(cur, C.vlcdir)) SetWindowTextW(U.vlcdir, C.vlcdir);
     SetWindowTextW(U.vlcInfo, g_vlcInfo);
+    Ac4SettingsInfo();
     SendMessageW(U.engine, CB_SETCURSEL, (WPARAM)C.engine, 0);
     SendMessageW(U.lang, CB_SETCURSEL, (WPARAM)C.lang, 0);
     Button_SetCheck(U.updChk, C.updCheck ? BST_CHECKED : BST_UNCHECKED);
@@ -3078,6 +3097,9 @@ static void CreateSettingsControls(HWND h)
     U.vlcdir  = Mk(h, WC_EDITW, L"", ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_VLCDIR);
     U.vlcBr   = Mk(h, WC_BUTTONW, L"…", BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_VLCBROWSE);
     U.vlcDl   = Mk(h, WC_BUTTONW, TR(L"Télécharger VLC (gratuit)…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_VLCDL);
+    U.ac4Chk  = Mk(h, WC_BUTTONW, TR(L"Son des chaînes ATSC 3.0 (AC-4, États-Unis) : conversion par ffmpeg"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_AC4);
+    U.ac4Info = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
+    U.ac4Dl   = Mk(h, WC_BUTTONW, TR(L"Télécharger ffmpeg AC-4 et activer"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4DL);
     U.vlcInfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
     U.lblEng  = Mk(h, WC_STATICW, TR(L"Moteur"), SS_LEFT, 0, -1);
     U.engine  = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_ENGINE);
@@ -3256,6 +3278,13 @@ static void SettingsCommand(HWND h, int id, int code)
     case IDS_RESUME:   C.resume   = Button_GetCheck(U.resume) == BST_CHECKED; break;
     case IDS_AUTOPLAY: C.autoplay = Button_GetCheck(U.autoplay) == BST_CHECKED; break;
     case IDS_VLCDL: OpenVlcDownload(g_set); break;
+    case IDS_AC4:
+        if (Button_GetCheck(U.ac4Chk) == BST_CHECKED && !Ac4Installed()) { Button_SetCheck(U.ac4Chk, BST_UNCHECKED); Ac4Download(); break; }
+        C.ac4 = Button_GetCheck(U.ac4Chk) == BST_CHECKED; SaveConfig();
+        if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
+        Ac4SettingsInfo();
+        break;
+    case IDS_AC4DL: Ac4Download(); break;
     case IDS_TIMESHIFT:
         C.timeshift = Button_GetCheck(U.timeshift) == BST_CHECKED;
         /* Chaîne en cours : on la rouvre tout de suite par le bon chemin (direct ou différé). */
@@ -3594,6 +3623,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
     PipCreate(h);                     /* avant libVLC : le second lecteur y dessine */
     BannerCreate(h);
     TsCreate(h);                      /* pastille du différé */
+    Ac4Init();                        /* son AC-4 : dossier de ffmpeg, job */
     SchedLoad();
     SetTimer(h, TMR_SCHED, 15000, NULL);      /* enregistrements programmés */
     SetTimer(h, TMR_UPDCHECK, 4000, NULL);   /* nouvelle version ? (si activé) */
