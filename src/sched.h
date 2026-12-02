@@ -106,8 +106,8 @@ static void SchedDay(long long t, wchar_t *o, int cap)
 {
     static const wchar_t *jours[7] = { L"dim.", L"lun.", L"mar.", L"mer.", L"jeu.", L"ven.", L"sam." };
     SYSTEMTIME d; EpochToLocal(t, &d);
-    wchar_t hm[8]; FmtHM(t, hm);
-    swprintf(o, (size_t)cap, L"%ls %02u/%02u  %ls", TR(jours[d.wDayOfWeek % 7]), d.wDay, d.wMonth, hm);
+    wchar_t hm[16]; FmtHM(t, hm);
+    swprintf(o, (size_t)cap, L"%ls %02u/%02u  %ls", TR(jours[d.wDayOfWeek % 7]), DmA(&d), DmB(&d), hm);
 }
 
 /* Programme / déprogramme une émission du guide (chaîne ci).  Émission en cours : enregistrée tout de suite. */
@@ -189,7 +189,7 @@ static void SchedGridMenu(int x, int y, int ci, const Prog *p)
     AppendMenuW(m, MF_STRING | MF_DEFAULT, IDG_MWATCH, TR(L"▶  Regarder la chaîne"));
     if (p->en > now) {
         if (p->st <= now) {
-            wchar_t t[120], hm[8]; FmtHM(p->en + (long long)C.recMargin * 60, hm);
+            wchar_t t[120], hm[16]; FmtHM(p->en + (long long)C.recMargin * 60, hm);
             swprintf(t, 120, TR(L"●  Enregistrer maintenant (jusqu'à %ls)"), hm);
             AppendMenuW(m, MF_STRING | (RecForCh(ci) >= 0 ? MF_GRAYED : 0), IDG_MREC, t);
         } else if (SchedFind(g_ch[ci].key, p->st) >= 0)

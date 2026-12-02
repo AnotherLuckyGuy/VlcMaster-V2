@@ -104,7 +104,7 @@ enum {
     IDS_RECDIR, IDS_RECBROWSE, IDS_RECMARGIN, IDS_RECMARGINSPIN,
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
-    IDS_AC4, IDS_AC4DL,
+    IDS_AC4, IDS_AC4DL, IDS_TIMEFMT,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
@@ -186,6 +186,7 @@ static struct {
     wchar_t recdir[MAX_PATH]; int recMargin; RECT recrc;
     int engine; wchar_t mpcPath[MAX_PATH];
     int lang;
+    int timefmt;                             /* format de l'heure : 0 = celui de Windows, 1 = 24 h, 2 = 12 h */
     int pip, pipCorner, pipSize; unsigned long long pipKey;
     wchar_t prefAudio[64], prefSpu[64];      /* langue audio / sous-titres mémorisées */
     int updCheck; wchar_t updSkip[32];        /* mises à jour du player */
@@ -254,7 +255,7 @@ static struct {
     HWND lblRec, recdir, recBr, lblMargin, margin, marginSp;
     HWND lblVlc, vlcdir, vlcBr, vlcInfo, vlcDl;
     HWND lblEng, engine, lblMpc, mpcPath, mpcBr;
-    HWND tab, lblLang, lang;
+    HWND tab, lblLang, lang, lblTime, timeFmt;
     HWND lblPipPos, pipPos, lblPipSize, pipSize, pipSizeSp;
     HWND tunerInfo, scanBtn, tunerPage, scanInfo;
     HWND updChk, updNow, updInfo;
@@ -296,6 +297,41 @@ static unsigned long long Fnv(const char *s)
     unsigned long long h = 1469598103934665603ULL;
     while (*s) { h ^= (unsigned char)*s++; h *= 1099511628211ULL; }
     return h;
+}
+
+/* Heure « hh:mm » selon le réglage : format de Windows (ex. « 8:30 PM » aux États-Unis, « 20:30 » en
+   France), 24 h imposé, ou 12 h imposé (AM / PM). */
+static void FmtTimeST(const SYSTEMTIME *s, wchar_t *o, int cap)
+{
+    if (C.timefmt == 2) {
+        unsigned h = s->wHour % 12; if (!h) h = 12;
+        swprintf(o, (size_t)cap, L"%u:%02u %ls", h, s->wMinute, s->wHour < 12 ? L"AM" : L"PM");
+        return;
+    }
+    if (C.timefmt == 0 && GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, s, NULL, o, cap) > 0) return;
+    swprintf(o, (size_t)cap, L"%02u:%02u", s->wHour, s->wMinute);
+}
+
+/* Le format de date de Windows met-il le mois avant le jour (États-Unis : 12/31) ? */
+static int MonthFirst(void)
+{
+    wchar_t f[80] = L"";
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SSHORTDATE, f, 80);
+    const wchar_t *m = wcschr(f, L'M'), *d = wcschr(f, L'd');
+    return m && d && m < d;
+}
+/* Jour et mois courts dans l'ordre de Windows : « 02/12 » (France) ou « 12/02 » (États-Unis). */
+static unsigned DmA(const SYSTEMTIME *s) { return MonthFirst() ? s->wMonth : s->wDay; }
+static unsigned DmB(const SYSTEMTIME *s) { return MonthFirst() ? s->wDay : s->wMonth; }
+
+/* Date courte de Windows (ex. « 12/31/2026 », « 31/12/2026 ») suivie de l'heure. */
+static void FmtDateTimeST(const SYSTEMTIME *s, wchar_t *o, int cap)
+{
+    wchar_t d[24], t[16];
+    if (GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, s, NULL, d, 24, NULL) <= 0)
+        swprintf(d, 24, L"%02u/%02u/%04u", s->wDay, s->wMonth, s->wYear);
+    FmtTimeST(s, t, 16);
+    swprintf(o, (size_t)cap, L"%ls  %ls", d, t);
 }
 
 /* Retire les espaces en début et en fin de chaîne (sur place). */
@@ -410,6 +446,7 @@ static void LoadConfig(void)
     GetPrivateProfileStringW(L"General", L"CheminMPC", L"", C.mpcPath, MAX_PATH, g_ini);
     C.engine   = Clamp(IniInt(L"Lecture", L"Moteur", 0), 0, 2);
     C.lang     = IniInt(L"Interface", L"Langue", -1);
+    C.timefmt  = Clamp(IniInt(L"Interface", L"FormatHeure", 0), 0, 2);
     C.pip       = IniInt(L"Interface", L"PIP", 0) != 0;
     C.updCheck  = IniInt(L"Interface", L"VerifierMAJ", 1) != 0;
     GetPrivateProfileStringW(L"General", L"MajIgnoree", L"", C.updSkip, 32, g_ini);
@@ -489,6 +526,7 @@ static void SaveConfig(void)
     WritePrivateProfileStringW(L"General", L"CheminMPC", C.mpcPath, g_ini);
     IniPutInt(L"Lecture", L"Moteur", C.engine);
     IniPutInt(L"Interface", L"Langue", C.lang);
+    IniPutInt(L"Interface", L"FormatHeure", C.timefmt);
     IniPutInt(L"Interface", L"PIP", C.pip);
     IniPutInt(L"Interface", L"VerifierMAJ", C.updCheck);
     WritePrivateProfileStringW(L"General", L"MajIgnoree", C.updSkip, g_ini);
@@ -2064,7 +2102,7 @@ static void HudPaint(HDC dc, int W, int H)
     int x = S(22), right = W - S(18), y = S(10);
 
     /* Ligne 1 : numéro + nom de la chaîne, heure à droite */
-    wchar_t num[16] = L"", clk[8];
+    wchar_t num[16] = L"", clk[16];
     const wchar_t *name = TR(L"Aucune chaîne");
     int hc = HudCh();
     if (g_fileMode && !PipHasSound()) { wcscpy(num, L"\u25B6"); name = g_fileTitle; }
@@ -2076,7 +2114,7 @@ static void HudPaint(HDC dc, int W, int H)
         size_t n = wcslen(num);
         if (!wcsncmp(name, num, n) && name[n] == L' ') { name += n; while (*name == L' ') name++; }
     }
-    SYSTEMTIME st; GetLocalTime(&st); swprintf(clk, 8, L"%02u:%02u", st.wHour, st.wMinute);
+    SYSTEMTIME st; GetLocalTime(&st); FmtTimeST(&st, clk, 16);
     SelectObject(dc, g_hudSmall);
     RECT ck = { x, y + S(6), right, y + S(30) };
     SetTextColor(dc, RGB(150, 150, 160));
@@ -2123,7 +2161,7 @@ static void HudPaint(HDC dc, int W, int H)
             DrawTextW(dc, TR(L"\u2190 / \u2192 : reculer 10 s / avancer 30 s"), -1, &g2, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
             y += S(50);
         } else if (GuideForCh(hc)) {
-            wchar_t a[8], b[8], l1[200], l2b[200];
+            wchar_t a[16], b[16], l1[200], l2b[200];
             if (pr) { FmtHM(pr->st, a); FmtHM(pr->en, b); swprintf(l1, 200, L"%ls – %ls   %ls", a, b, pr->title ? pr->title : L""); }
             else wcscpy(l1, TR(L"Programme inconnu"));
             SelectObject(dc, g_hudSmall);
@@ -2811,6 +2849,7 @@ static int LayoutSettings(int W, int H, BOOL apply)
     PAGE(2);                                          /* Interface */
     HDR(2);
     ROW(U.lblLang, U.lang, SS(220), 1);
+    ROW(U.lblTime, U.timeFmt, SS(220), 1);
     y += SS(4);
     P(U.topmost, x, y, lw, rh);  y += rh;
     P(U.resume, x, y, lw, rh);   y += rh;
@@ -2957,6 +2996,7 @@ static void SettingsSync(void)
     Ac4SettingsInfo();
     SendMessageW(U.engine, CB_SETCURSEL, (WPARAM)C.engine, 0);
     SendMessageW(U.lang, CB_SETCURSEL, (WPARAM)C.lang, 0);
+    SendMessageW(U.timeFmt, CB_SETCURSEL, (WPARAM)C.timefmt, 0);
     Button_SetCheck(U.updChk, C.updCheck ? BST_CHECKED : BST_UNCHECKED);
     UpdSettingsInfo();
     SendMessageW(U.pipPos, CB_SETCURSEL, (WPARAM)C.pipCorner, 0);
@@ -3008,6 +3048,10 @@ static void CreateSettingsControls(HWND h)
     U.lblLang = Mk(h, WC_STATICW, TR(L"Langue / Language"), SS_LEFT, 0, -1);
     U.lang    = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_LANG);
     for (int i = 0; i < L_COUNT; i++) SendMessageW(U.lang, CB_ADDSTRING, 0, (LPARAM)LANG_NAMES[i]);
+    U.lblTime = Mk(h, WC_STATICW, TR(L"Format de l'heure"), SS_LEFT, 0, -1);
+    U.timeFmt = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_TIMEFMT);
+    { static const wchar_t *tf[3] = { L"Celui de Windows (automatique)", L"24 heures (20:30)", L"12 heures (8:30 PM)" };
+      for (int i = 0; i < 3; i++) SendMessageW(U.timeFmt, CB_ADDSTRING, 0, (LPARAM)TR(tf[i])); }
     for (int i = 0; i < 5; i++) {
         U.hdr[i]  = Mk(h, WC_STATICW, TR(hdrs[i]), SS_LEFT | SS_NOPREFIX, 0, -1);
         U.line[i] = Mk(h, WC_STATICW, L"", SS_ETCHEDHORZ, 0, -1);
@@ -3377,6 +3421,16 @@ static void SettingsCommand(HWND h, int id, int code)
             wchar_t b[16]; GetWindowTextW(U.pipSize, b, 16);
             int v = _wtoi(b);
             if (v >= 15 && v <= 50) { C.pipSize = v; PipPlace(); }
+        }
+        break;
+    case IDS_TIMEFMT:
+        if (code == CBN_SELCHANGE) {
+            int tf = (int)SendMessageW(U.timeFmt, CB_GETCURSEL, 0, 0);
+            if (tf < 0 || tf > 2 || tf == C.timefmt) break;
+            C.timefmt = tf; SaveConfig();
+            GuideRefreshUI();                     /* liste, guide, HUD, barre d'état */
+            if (g_rw) RecRowsUpdate();
+            UpdateStatus();
         }
         break;
     case IDS_LANG:

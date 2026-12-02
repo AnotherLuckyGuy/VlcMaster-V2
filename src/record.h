@@ -265,7 +265,7 @@ static void RecStartEx(int ch, long long endAt, const wchar_t *title)
     if (!r->th) { r->used = 0; Flash(TR(L"Impossible de lancer l'enregistrement")); return; }
     SetTimer(g_main, TMR_REC, 1000, NULL);
 
-    wchar_t t[200], hm[8] = L"";
+    wchar_t t[200], hm[16] = L"";
     if (endAt) FmtHM(endAt, hm);
     swprintf(t, 200, TR(L"● Enregistrement de %ls%ls%ls"), c->name, endAt ? TR(L" jusqu'à ") : TR(L" (sans limite)"), hm);
     Flash(t);
@@ -350,7 +350,7 @@ static void ShowRecMenu(int x, int y, UINT align)
         wchar_t t[200];
         const Prog *pr = ProgAt(GuideForCh(HudCh()), NowEpoch(), NULL);
         if (pr) {
-            wchar_t hm[8]; FmtHM(pr->en + (long long)C.recMargin * 60, hm);
+            wchar_t hm[16]; FmtHM(pr->en + (long long)C.recMargin * 60, hm);
             swprintf(t, 200, TR(L"Enregistrer jusqu'à la fin de l'émission  (%ls)"), hm);
             AppendMenuW(m, MF_STRING | MF_DEFAULT, IDM_RECEND, t);
         }
@@ -458,14 +458,16 @@ static void RecScan(void)
             size_t L = wcslen(nm); if (L > 3 && !_wcsicmp(nm + L - 3, L".ts")) nm[L - 3] = 0;
             unsigned Y, M, D, hh, mi; int n = 0;
             if (swscanf(nm, L"%4u-%2u-%2u %2uh%2u - %n", &Y, &M, &D, &hh, &mi, &n) == 5 && n > 0) {
-                swprintf(f->date, 32, L"%02u/%02u/%04u  %02u:%02u", D, M, Y, hh, mi);
+                SYSTEMTIME ds; memset(&ds, 0, sizeof ds);
+                ds.wYear = (WORD)Y; ds.wMonth = (WORD)M; ds.wDay = (WORD)D; ds.wHour = (WORD)hh; ds.wMinute = (WORD)mi;
+                FmtDateTimeST(&ds, f->date, 32);
                 wchar_t *rest = nm + n, *sep = wcsstr(rest, L" - ");
                 if (sep) { *sep = 0; wcsncpy(f->title, sep + 3, 199); }
                 wcsncpy(f->ch, rest, 127);
             } else {
                 FILETIME lt; SYSTEMTIME st;
                 FileTimeToLocalFileTime(&fd.ftCreationTime, &lt); FileTimeToSystemTime(&lt, &st);
-                swprintf(f->date, 32, L"%02u/%02u/%04u  %02u:%02u", st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute);
+                FmtDateTimeST(&st, f->date, 32);
                 wcsncpy(f->title, nm, 199);
             }
         } while (FindNextFileW(h, &fd));
@@ -491,7 +493,7 @@ static void RecRow(int i)
     if (ri >= 0) {
         size = (ULONGLONG)g_rec[ri].bytes; secs = NowEpoch() - g_rec[ri].start;
         if (g_rec[ri].stop) wcscpy(stt, TR(L"● Arrêt…"));
-        else if (g_rec[ri].endAt) { wchar_t hm[8]; FmtHM(g_rec[ri].endAt, hm); swprintf(stt, 96, TR(L"● Enregistrement (fin %ls)"), hm); }
+        else if (g_rec[ri].endAt) { wchar_t hm[16]; FmtHM(g_rec[ri].endAt, hm); swprintf(stt, 96, TR(L"● Enregistrement (fin %ls)"), hm); }
         else wcscpy(stt, TR(L"● Enregistrement"));
     } else if (g_fileMode && !_wcsicmp(g_file, f->path)) wcscpy(stt, g_paused ? TR(L"‖ En pause") : TR(L"▶ En lecture"));
     if (secs >= 0) FmtDur(secs, du, 32);

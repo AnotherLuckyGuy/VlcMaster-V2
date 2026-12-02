@@ -191,11 +191,11 @@ static void EpochToLocal(long long t, SYSTEMTIME *st)
     if (!SystemTimeToTzSpecificLocalTime(NULL, &utc, st)) *st = utc;
 }
 
-/* Formate une heure epoch en « HH:MM » locale. */
+/* Formate une heure epoch en heure locale (format choisi, voir FmtTimeST) ; o : 16 caractères. */
 static void FmtHM(long long t, wchar_t *o)
 {
     SYSTEMTIME s; EpochToLocal(t, &s);
-    swprintf(o, 8, L"%02u:%02u", s.wHour, s.wMinute);
+    FmtTimeST(&s, o, 16);
 }
 
 /* Copie UTF-16 allouée d'une chaîne UTF-8 (NULL si vide). */
@@ -423,7 +423,7 @@ static void GuideMap(void)
         if (c->gi >= 0) linked++;
     }
     if (g_gdXml && g_ngd) {
-        wchar_t hm[8]; FmtHM(g_gdEnd, hm);
+        wchar_t hm[16]; FmtHM(g_gdEnd, hm);
         SYSTEMTIME d; EpochToLocal(g_gdEnd, &d);
         static const wchar_t *jours[7] = { L"dimanche", L"lundi", L"mardi", L"mercredi", L"jeudi", L"vendredi", L"samedi" };
         swprintf(g_gdInfo, 200, TR(L"Guide XMLTV : %d chaînes de la liste reliées, jusqu'à %ls %u à %ls"),
@@ -439,7 +439,7 @@ static void OnGuide(WPARAM gen, GuideResult *r)
             GuideClear();
             g_gd = r->ch; g_ngd = r->n; g_gdEnd = r->maxEnd; g_gdXml = r->xml; g_gdAt = GetTickCount64();
             r->ch = NULL;
-            wchar_t hm[8]; FmtHM(g_gdEnd, hm);
+            wchar_t hm[16]; FmtHM(g_gdEnd, hm);
             SYSTEMTIME d; EpochToLocal(g_gdEnd, &d);
             static const wchar_t *jours[7] = { L"dimanche", L"lundi", L"mardi", L"mercredi", L"jeudi", L"vendredi", L"samedi" };
             swprintf(g_gdInfo, 200, TR(L"Guide TV : %d chaînes, jusqu'à %ls %u à %ls"), g_ngd, TR(jours[d.wDayOfWeek % 7]), d.wDay, hm);

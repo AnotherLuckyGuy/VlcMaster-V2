@@ -72,13 +72,13 @@ static void GridDetails(void)
         const Prog *p = NULL;
         if (g) for (int i = 0; i < g->n; i++) if (g->p[i].st == g_selSt) { p = &g->p[i]; break; }
         if (p) {
-            wchar_t a[8], b[8]; FmtHM(p->st, a); FmtHM(p->en, b);
+            wchar_t a[16], b[16]; FmtHM(p->st, a); FmtHM(p->en, b);
             SYSTEMTIME d; EpochToLocal(p->st, &d);
             static const wchar_t *jours[7] = { L"dim.", L"lun.", L"mar.", L"mer.", L"jeu.", L"ven.", L"sam." };
             swprintf(t, 2048, TR(L"%ls%ls%ls\r\n%ls %02u/%02u   %ls – %ls   (%lld min)   ·   %ls\r\n\r\n%ls"),
                      p->title ? p->title : TR(L"(sans titre)"),
                      p->ep ? L"  —  " : L"", p->ep ? p->ep : L"",
-                     TR(jours[d.wDayOfWeek % 7]), d.wDay, d.wMonth, a, b, (p->en - p->st) / 60,
+                     TR(jours[d.wDayOfWeek % 7]), DmA(&d), DmB(&d), a, b, (p->en - p->st) / 60,
                      g_ch[g_selCh].name, p->syn ? p->syn : L"");
         } else swprintf(t, 2048, TR(L"%ls\r\nAucun programme sélectionné."), g_ch[g_selCh].name);
     } else wcscpy(t, TR(L"Cliquez sur un programme pour voir ses détails ; double-clic pour regarder la chaîne."));
@@ -126,7 +126,7 @@ static void GridPaint(HDC dc, int W, int H)
     SelectObject(dc, g_gfBold);
     SYSTEMTIME d; EpochToLocal(g_gt0 > 0 ? g_gt0 : now, &d);
     static const wchar_t *jours[7] = { L"Dimanche", L"Lundi", L"Mardi", L"Mercredi", L"Jeudi", L"Vendredi", L"Samedi" };
-    wchar_t day[48]; swprintf(day, 48, L"%ls %02u/%02u", TR(jours[d.wDayOfWeek % 7]), d.wDay, d.wMonth);
+    wchar_t day[48]; swprintf(day, 48, L"%ls %02u/%02u", TR(jours[d.wDayOfWeek % 7]), DmA(&d), DmB(&d));
     SetTextColor(dc, cTxt);
     RECT dr = { S(10), 0, nw, hh }; DrawTextW(dc, day, -1, &dr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(dc, g_font);
@@ -135,7 +135,7 @@ static void GridPaint(HDC dc, int W, int H)
         if (x > W) break;
         if (x < nw) continue;
         FillR(dc, x, hh - S(8), x + 1, hh, cDim);
-        wchar_t hm[8]; FmtHM(t, hm);
+        wchar_t hm[16]; FmtHM(t, hm);
         SetTextColor(dc, cSub);
         RECT tr = { x + S(5), 0, x + S(80), hh - S(4) };
         DrawTextW(dc, hm, -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -192,7 +192,7 @@ static void GridPaint(HDC dc, int W, int H)
                     tr.left += d + S(5);
                 }
                 DrawTextW(dc, p->title ? p->title : L"—", -1, &tr, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-                wchar_t a[8], b[8], tm[48]; FmtHM(p->st, a); FmtHM(p->en, b);
+                wchar_t a[16], b[16], tm[48]; FmtHM(p->st, a); FmtHM(p->en, b);
                 swprintf(tm, 48, L"%ls – %ls", a, b);
                 RECT sr = { x0 + S(7), y + rh / 2, x1 - S(5), y + rh - S(5) };
                 SelectObject(dc, g_fontSmall);
@@ -318,7 +318,8 @@ static LRESULT CALLBACK GridProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         SetFocus(h);
         int ci; long long st;
         if (GridHit(GET_X_LPARAM(l), GET_Y_LPARAM(l), &ci, &st)) {
-            if (st) { g_selCh = ci; g_selSt = st; GridDetails(); InvalidateRect(h, NULL, FALSE); }
+            if (GET_X_LPARAM(l) < GNameW() && ci >= 0) { GridSelectNow(ci); PlayActive(ci); InvalidateRect(h, NULL, FALSE); }   /* colonne des chaînes : regarder */
+            else if (st) { g_selCh = ci; g_selSt = st; GridDetails(); InvalidateRect(h, NULL, FALSE); }
             else GridSelectNow(ci);
         }
         return 0; }
@@ -332,6 +333,12 @@ static LRESULT CALLBACK GridProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             InvalidateRect(h, NULL, FALSE);
         }
         return 0; }
+    case WM_SETCURSOR:      /* main sur la colonne des chaînes (un clic lance la chaîne) */
+        if (LOWORD(l) == HTCLIENT) {
+            POINT pt; GetCursorPos(&pt); ScreenToClient(h, &pt);
+            if (pt.x < GNameW() && pt.y >= GHdrH() && g_gtop + (pt.y - GHdrH()) / GRowH() < g_nvis) { SetCursor(LoadCursorW(NULL, IDC_HAND)); return TRUE; }
+        }
+        break;
     case WM_LBUTTONDBLCLK: {
         int ci; long long st;
         if (GridHit(GET_X_LPARAM(l), GET_Y_LPARAM(l), &ci, &st) && ci >= 0) PlayChannel(ci);

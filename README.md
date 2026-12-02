@@ -90,7 +90,7 @@ la page du projet propose un bouton de téléchargement par système.
   reliées par `tvg-id`, sinon par leur nom (sans accents, « HD » ignoré, noms tronqués par le tuner compris) ; le nombre de chaînes
   reliées s'affiche à côté de la case *Guide TV*. Programmes de 6 h avant à 4 jours après maintenant, guide retéléchargé toutes les 6 h.
 - **Guide TV** (automatique avec un HDHomeRun, environ 24 h de programmes) :
-  - fenêtre **Guide TV** en grille horaire, avec la ligne « maintenant », l'avancement de chaque émission, et les détails (épisode, durée, résumé) ; double-clic ou Entrée pour regarder ;
+  - fenêtre **Guide TV** en grille horaire, avec la ligne « maintenant », l'avancement de chaque émission, et les détails (épisode, durée, résumé) ; double-clic ou Entrée pour regarder ; un clic sur le numéro ou le nom d'une chaîne (colonne de gauche) la lance ;
   - programme en cours (avec barre d'avancement) sous chaque chaîne de la liste et dans la barre d'état ;
   - émission en cours et suivante dans le HUD ;
   - source : le service guide de SiliconDust (api.hdhomerun.com), interrogé avec l'identifiant de ton tuner ; on peut le désactiver dans Paramètres.
@@ -117,6 +117,8 @@ la page du projet propose un bouton de téléchargement par système.
 - **Bouton Premier plan / Arrière-plan** : garder la fenêtre au-dessus des autres, ou non.
 - **Reconnexion automatique** si le flux est coupé.
 - **6 langues** : français, anglais, espagnol, allemand, italien, portugais (Paramètres › Interface › Langue ; par défaut celle de Windows).
+- **Format de l'heure** (Paramètres › Interface) : celui de Windows par défaut (« 8:30 PM » aux États-Unis, « 20:30 » en France), ou 24 h /
+  12 h imposé ; les dates du guide suivent l'ordre jour / mois de Windows.
 - **Haute résolution (DPI)** gérée par écran.
 - Réglages sauvegardés dans `HomeRunPlayer.ini` (à côté de l'exe, sinon dans `%APPDATA%\HomeRunPlayer`) ; les réglages d'un ancien `VlcMaster.ini` sont repris automatiquement.
 

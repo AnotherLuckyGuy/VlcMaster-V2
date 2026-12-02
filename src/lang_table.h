@@ -541,3 +541,9 @@
 { { L"fichier téléchargé non conforme (empreinte SHA-256 différente)", L"downloaded file does not match (different SHA-256 fingerprint)", L"el archivo descargado no es conforme (huella SHA-256 distinta)", L"heruntergeladene Datei stimmt nicht (anderer SHA-256-Fingerabdruck)", L"file scaricato non conforme (impronta SHA-256 diversa)", L"ficheiro transferido não conforme (impressão SHA-256 diferente)" } },
 { { L"impossible d'installer %ls dans %ls", L"cannot install %ls in %ls", L"no se puede instalar %ls en %ls", L"%ls kann nicht in %ls installiert werden", L"impossibile installare %ls in %ls", L"não é possível instalar %ls em %ls" } },
 { { L"Téléchargement de ffmpeg AC-4 impossible : %ls", L"Cannot download ffmpeg AC-4: %ls", L"No se puede descargar ffmpeg AC-4: %ls", L"ffmpeg AC-4 kann nicht heruntergeladen werden: %ls", L"Impossibile scaricare ffmpeg AC-4: %ls", L"Não é possível transferir o ffmpeg AC-4: %ls" } },
+
+/* ---- Format de l'heure ---- */
+{ { L"Format de l'heure", L"Time format", L"Formato de hora", L"Zeitformat", L"Formato dell'ora", L"Formato da hora" } },
+{ { L"Celui de Windows (automatique)", L"Windows setting (automatic)", L"El de Windows (automático)", L"Wie in Windows (automatisch)", L"Quello di Windows (automatico)", L"O do Windows (automático)" } },
+{ { L"24 heures (20:30)", L"24-hour (20:30)", L"24 horas (20:30)", L"24 Stunden (20:30)", L"24 ore (20:30)", L"24 horas (20:30)" } },
+{ { L"12 heures (8:30 PM)", L"12-hour (8:30 PM)", L"12 horas (8:30 PM)", L"12 Stunden (8:30 PM)", L"12 ore (8:30 PM)", L"12 horas (8:30 PM)" } },
