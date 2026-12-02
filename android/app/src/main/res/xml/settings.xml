@@ -9,6 +9,11 @@
             app:dialogMessage="@string/set_playlist_help"
             app:defaultValue="http://192.168.1.90/lineup.m3u"
             app:iconSpaceReserved="false" />
+        <Preference
+            app:key="detect"
+            app:title="@string/disc_detect"
+            app:summary="@string/disc_detect_help"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="resume"
             app:title="@string/set_resume"

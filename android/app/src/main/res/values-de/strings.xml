@@ -149,6 +149,12 @@
     <string name="ac4_converting">AC-4-Ton: Umwandlung mit ffmpeg…</string>
     <string name="ac4_unreadable">AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: siehe ⚙ Einstellungen</string>
     <string name="ac4_unreadable_nobin">AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: installieren Sie das APK aus den GitHub-Releases (mit ffmpeg)</string>
+    <string name="disc_detect">HDHomeRun suchen</string>
+    <string name="disc_detect_help">Sucht HDHomeRun-Tuner im lokalen Netzwerk und stellt die Playlist-Adresse ein</string>
+    <string name="disc_searching">Suche nach HDHomeRun im lokalen Netzwerk…</string>
+    <string name="disc_found">HDHomeRun gefunden: %1$s (%2$s)</string>
+    <string name="disc_choose">Mehrere HDHomeRun gefunden</string>
+    <string name="disc_none">Kein HDHomeRun im lokalen Netzwerk gefunden.\n\nPrüfen Sie, ob der Tuner eingeschaltet und dieses Gerät mit demselben Netzwerk (WLAN oder Ethernet) verbunden ist, und versuchen Sie es erneut oder geben Sie die Playlist-Adresse ein.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>

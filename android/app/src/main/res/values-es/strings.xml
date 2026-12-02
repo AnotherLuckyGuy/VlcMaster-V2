@@ -149,6 +149,12 @@
     <string name="ac4_converting">Sonido AC-4: conversión con ffmpeg…</string>
     <string name="ac4_unreadable">Sonido AC-4 (ATSC 3.0) ilegible para VLC: vea ⚙ Ajustes</string>
     <string name="ac4_unreadable_nobin">Sonido AC-4 (ATSC 3.0) ilegible para VLC: instale el APK de las versiones de GitHub (con ffmpeg)</string>
+    <string name="disc_detect">Detectar el HDHomeRun</string>
+    <string name="disc_detect_help">Busca los sintonizadores HDHomeRun de la red local y ajusta la dirección de la lista</string>
+    <string name="disc_searching">Buscando HDHomeRun en la red local…</string>
+    <string name="disc_found">HDHomeRun encontrado: %1$s (%2$s)</string>
+    <string name="disc_choose">Se encontraron varios HDHomeRun</string>
+    <string name="disc_none">No se encontró ningún HDHomeRun en la red local.\n\nCompruebe que el sintonizador está encendido y que este dispositivo está conectado a la misma red (Wi-Fi o Ethernet), y vuelva a intentarlo o introduzca la dirección de la lista.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d grabación en curso</item>
         <item quantity="other">%d grabaciones en curso</item>
