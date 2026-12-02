@@ -59,6 +59,8 @@ static char *request(const char *url, gboolean post, int timeout_ms, gsize *len,
     curl_easy_setopt(c, CURLOPT_TIMEOUT_MS, (long)timeout_ms);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT_MS, (long)MIN(timeout_ms, 8000));
     curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, "");
+    /* Service guide de SiliconDust : IPv4, comme le tuner (en IPv6 la réponse n'est pas le guide). */
+    if (strstr(url, "://api.hdhomerun.com/")) curl_easy_setopt(c, CURLOPT_IPRESOLVE, (long)CURL_IPRESOLVE_V4);
     curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_data);
     curl_easy_setopt(c, CURLOPT_WRITEDATA, &b);
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER, eb);
