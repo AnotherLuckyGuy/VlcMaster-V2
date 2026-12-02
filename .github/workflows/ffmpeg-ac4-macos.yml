@@ -126,7 +126,8 @@ jobs:
       - name: Paquet
         run: |
           set -eo pipefail
-          trap 'echo "::error title=Paquet::ligne $LINENO : $BASH_COMMAND (lrm : $(ls lrm | tr "\n" " "))"' ERR
+          exec > >(tee paquet.log) 2>&1
+          trap 'echo "::error title=Paquet::ligne $LINENO : $BASH_COMMAND%0A$(tail -60 paquet.log | python3 -c "import sys; print(sys.stdin.read().replace(\"%\",\"%25\").replace(\"\n\",\"%0A\"))")"' ERR
           L=$(ls lrm/COPYING.AGPLv3 lrm/COPYING.AGPL* lrm/LICENSE* 2>/dev/null | head -1)
           echo "Licence : $L"
           cp "$L" pkg/LICENSE.txt
@@ -142,8 +143,9 @@ jobs:
           ZIP=ffmpeg-ac4-macos-universal.zip
           OUT="$GITHUB_WORKSPACE/ffmpeg-ac4-macos-universal.zip"
           rm -f "$OUT"
-          if command -v zip >/dev/null; then (cd pkg && zip -9 -X "$OUT" ffmpeg LICENSE.txt SOURCE.txt)
-          else ditto -c -k --norsrc --noextattr pkg "$OUT"; fi
+          ls -la pkg
+          ditto -c -k --norsrc --noextattr pkg "$OUT"
+          ls -la "$GITHUB_WORKSPACE"
           ls -l "$OUT"
           unzip -l "$OUT"
           shasum -a 256 "$ZIP" pkg/ffmpeg | tee sha256.txt
