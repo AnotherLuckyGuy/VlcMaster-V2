@@ -43,5 +43,9 @@ cp -R "$APP" build/dmg/
 ln -s /Applications build/dmg/Applications
 DMG="dist/HomeRunPlayer-$VERSION-macos.dmg"
 rm -f "$DMG"
-hdiutil create -volname "HomeRun Player $VERSION" -srcfolder build/dmg -ov -format UDZO "$DMG"
+# Taille de l'image donnée explicitement : l'estimation automatique de hdiutil est parfois trop
+# juste pour VLCKit (« No space left on device »).
+MB=$(du -sm build/dmg | cut -f1)
+hdiutil create -volname "HomeRun Player $VERSION" -srcfolder build/dmg -fs HFS+ -size "$((MB * 13 / 10 + 64))m" \
+  -ov -format UDZO "$DMG"
 ls -l dist
