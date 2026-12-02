@@ -3,6 +3,7 @@ name: Android
 
 on:
   push:
+    branches: ["**"]      # pas les étiquettes (v3.x, ffmpeg-ac4-1) : la release a son propre déclencheur
     paths:
       - "android/**"
       - ".github/workflows/android.yml"

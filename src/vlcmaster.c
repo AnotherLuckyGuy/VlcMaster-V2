@@ -79,7 +79,7 @@
 
 #define APP_NAME L"HomeRun Player"
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.12"
+#define APP_VER  L"3.12.1"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 

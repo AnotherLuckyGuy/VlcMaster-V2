@@ -1,7 +1,7 @@
 # HomeRun Player — version Linux (GTK 4 + libVLC 3).
 #   meson setup build && meson compile -C build && meson test -C build
 project('homerun-player', 'c',
-  version : '3.7',
+  version : '3.12.1',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'buildtype=release'])
 
