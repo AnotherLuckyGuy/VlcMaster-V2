@@ -70,5 +70,8 @@ void fmt_dur(long long sec, char *out, size_t cap);
 char *url_encode(const char *s);
 /* Lit le contenu entre les crochets/guillemets d'un attribut M3U (key="…"), copie dans out. */
 int m3u_attr(const char *line, const char *key, char *out, size_t cap);
+/* Fichier ordinaire « name » (« ./name » accepté) d'une archive tar : début de son contenu dans tar,
+   taille dans *n ; NULL si absent ou archive tronquée. */
+const unsigned char *tar_find(const unsigned char *tar, size_t len, const char *name, size_t *n);
 
 #endif

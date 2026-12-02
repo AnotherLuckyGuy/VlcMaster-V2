@@ -6,6 +6,8 @@
 
 static struct {
     GtkWidget *win, *playlist, *resume, *cache, *hw, *deint, *aspect, *guide, *margin, *recdir, *lang, *upd, *upd_status;
+    GtkWidget *ac4, *ac4_dl, *ac4_info;     /* son des chaînes ATSC 3.0 (ac4.c) */
+    gboolean ac4_lock;
 } S;
 
 static GtkWidget *dropdown(int arr, const char *cur, int defidx)
@@ -116,6 +118,33 @@ static void on_keys(GtkButton *b, gpointer ud)
     app_show_keys();
 }
 
+/* ---- son ATSC 3.0 (AC-4) ---------------------------------------------------- */
+void settings_ac4_refresh(void)
+{
+    if (!S.win || !S.ac4) return;
+    gboolean inst = ac4_installed(), busy = ac4_busy_downloading();
+    S.ac4_lock = TRUE;
+    gtk_switch_set_active(GTK_SWITCH(S.ac4), cfg.ac4 && inst);
+    S.ac4_lock = FALSE;
+    gtk_widget_set_sensitive(S.ac4_dl, !busy);
+    gtk_button_set_label(GTK_BUTTON(S.ac4_dl), T(inst ? S_ac4_redownload : S_ac4_download));
+    gtk_label_set_text(GTK_LABEL(S.ac4_info), T(busy ? S_ac4_downloading : inst ? S_ac4_installed : S_ac4_help));
+}
+
+static void on_ac4_toggled(GObject *o, GParamSpec *ps, gpointer ud)
+{
+    (void)ps; (void)ud;
+    if (S.ac4_lock) return;
+    ac4_set_enabled(gtk_switch_get_active(GTK_SWITCH(o)));
+    settings_ac4_refresh();
+}
+
+static void on_ac4_dl(GtkButton *b, gpointer ud)
+{
+    (void)b; (void)ud;
+    ac4_download();
+}
+
 static gboolean on_close(GtkWindow *w, gpointer ud)
 {
     (void)w; (void)ud;
@@ -184,6 +213,18 @@ void settings_window_show(void)
     add_row(grid, T(S_set_deint), S.deint, NULL);
     S.aspect = dropdown(A_aspect, cfg.aspect, 0);
     add_row(grid, T(S_set_aspect), S.aspect, NULL);
+    S.ac4 = sw_new(FALSE);
+    g_signal_connect(S.ac4, "notify::active", G_CALLBACK(on_ac4_toggled), NULL);
+    add_row(grid, T(S_ac4_option), S.ac4, NULL);
+    S.ac4_info = gtk_label_new("");
+    gtk_label_set_xalign(GTK_LABEL(S.ac4_info), 0);
+    gtk_label_set_wrap(GTK_LABEL(S.ac4_info), TRUE);
+    gtk_widget_add_css_class(S.ac4_info, "dim-label");
+    gtk_grid_attach(GTK_GRID(grid), S.ac4_info, 1, row_n++, 1, 1);
+    S.ac4_dl = gtk_button_new_with_label("");
+    gtk_widget_set_halign(S.ac4_dl, GTK_ALIGN_START);
+    g_signal_connect(S.ac4_dl, "clicked", G_CALLBACK(on_ac4_dl), NULL);
+    gtk_grid_attach(GTK_GRID(grid), S.ac4_dl, 1, row_n++, 1, 1);
 
     add_title(grid, T(S_set_cat_guide));
     S.guide = sw_new(cfg.show_guide);
@@ -231,5 +272,6 @@ void settings_window_show(void)
     gtk_box_append(GTK_BOX(ur), S.upd_status);
     gtk_grid_attach(GTK_GRID(grid), ur, 1, row_n++, 1, 1);
 
+    settings_ac4_refresh();
     gtk_window_present(GTK_WINDOW(S.win));
 }

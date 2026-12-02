@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Faux HDHomeRun local pour tester HomeRun Player sans toucher au vrai tuner.
 
-    python3 tests/fake_tuner.py [--port 8090] [--ts fichier.ts] [--real http://192.168.1.90:5004/auto]
+    python3 tests/fake_tuner.py [--port 8090] [--ts fichier.ts] [--ts-ac4 fichier.ts] [--real http://192.168.1.90:5004/auto]
 
 Mêmes adresses qu'android/tools/fake_tuner.py : discover.json (avec UpgradeAvailable),
 lineup.m3u, lineup_status.json, POST /lineup.post?scan=start|abort (scan simulé ~20 s).
 Flux des chaînes :
   --ts F    chaque chaîne sert le fichier F (essais hors réseau, intégration continue) ;
+  --ts-ac4 F  la chaîne 3 sert F (essai du relais AC-4 : image sans son lisible par VLC) ;
   --real U  chaque chaîne renvoie vers le vrai tuner U/v<n> (lecture seule) ;
   sinon     /stream/<n>.ts répond 503 (« aucun tuner libre »).
 Guide : /guide.json renvoie un faux guide (le vrai vient de api.hdhomerun.com).
@@ -74,15 +75,17 @@ class H(BaseHTTPRequestHandler):
                 lines.append(f"{opts.real}/v{n}" if opts.real else f"http://{host}/stream/{n}.ts")
             self.send(200, "\n".join(lines) + "\n", "audio/x-mpegurl")
         elif u.path.startswith("/stream/"):
-            if not opts.ts:
+            ts = opts.ts_ac4 if opts.ts_ac4 and u.path == "/stream/3.ts" else opts.ts
+            print("[fake_tuner] flux", u.path, "pour", self.headers.get("User-Agent", "?"), flush=True)
+            if not ts:
                 self.send(503, "no tuner available", "text/plain")
                 return
-            size = os.path.getsize(opts.ts)
+            size = os.path.getsize(ts)
             self.send_response(200)
             self.send_header("Content-Type", "video/mp2t")
             self.send_header("Content-Length", str(size))
             self.end_headers()
-            with open(opts.ts, "rb") as f:
+            with open(ts, "rb") as f:
                 while True:
                     b = f.read(188 * 512)
                     if not b:
@@ -117,6 +120,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--ts", help="fichier .ts servi pour chaque chaîne")
+    ap.add_argument("--ts-ac4", help="fichier .ts servi pour la chaîne 3 (essai du relais AC-4)")
     ap.add_argument("--real", help="adresse des flux du vrai tuner, ex. http://192.168.1.90:5004/auto")
     opts = ap.parse_args()
     print(f"Faux HDHomeRun : http://127.0.0.1:{opts.port}/lineup.m3u", flush=True)

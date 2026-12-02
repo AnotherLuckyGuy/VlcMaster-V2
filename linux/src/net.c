@@ -35,7 +35,7 @@ static size_t on_data(char *d, size_t sz, size_t nm, void *ud)
     return n;
 }
 
-static char *request(const char *url, gboolean post, int timeout_ms, char **err)
+static char *request(const char *url, gboolean post, int timeout_ms, gsize *len, char **err)
 {
     if (err) *err = NULL;
     if (!g_str_has_prefix(url, "http://") && !g_str_has_prefix(url, "https://")) {
@@ -43,7 +43,7 @@ static char *request(const char *url, gboolean post, int timeout_ms, char **err)
         char *txt = NULL;
         GError *e = NULL;
         const char *path = g_str_has_prefix(url, "file://") ? url + 7 : url;
-        if (!post && g_file_get_contents(path, &txt, NULL, &e)) return txt;
+        if (!post && g_file_get_contents(path, &txt, len, &e)) return txt;
         if (err) *err = g_strdup(e ? e->message : url);
         if (e) g_error_free(e);
         return NULL;
@@ -81,17 +81,24 @@ static char *request(const char *url, gboolean post, int timeout_ms, char **err)
         g_free(b.p);
         return NULL;
     }
+    if (len) *len = b.n;
     return b.p ? b.p : g_strdup("");
 }
 
 char *net_get(const char *url, int timeout_ms, char **err)
 {
-    return request(url, FALSE, timeout_ms, err);
+    return request(url, FALSE, timeout_ms, NULL, err);
+}
+
+char *net_get_bin(const char *url, int timeout_ms, gsize *len, char **err)
+{
+    *len = 0;
+    return request(url, FALSE, timeout_ms, len, err);
 }
 
 gboolean net_post(const char *url, int timeout_ms, char **err)
 {
-    char *r = request(url, TRUE, timeout_ms, err);
+    char *r = request(url, TRUE, timeout_ms, NULL, err);
     gboolean ok = r != NULL;
     g_free(r);
     return ok;
@@ -101,7 +108,7 @@ gboolean net_post(const char *url, int timeout_ms, char **err)
 char *net_fetch(const char *url, int timeout_ms, char **err, void *ud)
 {
     (void)ud;
-    char *e = NULL, *r = request(url, FALSE, timeout_ms, &e);
+    char *e = NULL, *r = request(url, FALSE, timeout_ms, NULL, &e);
     char *out = r ? strdup(r) : NULL;
     if (!r && err) *err = strdup(e ? e : "?");
     g_free(r);

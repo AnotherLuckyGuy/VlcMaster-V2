@@ -235,6 +235,36 @@ static void test_real_guide(const char *path)
     free(txt);
 }
 
+/* en-tête tar ustar minimal (nom, taille octale, type, préfixe) */
+static void tar_hdr(unsigned char *h, const char *name, const char *prefix, unsigned size, char type)
+{
+    memset(h, 0, 512);
+    strncpy((char *)h, name, 100);
+    snprintf((char *)h + 124, 12, "%011o", size);
+    h[156] = (unsigned char)type;
+    memcpy(h + 257, "ustar", 6);
+    if (prefix) strncpy((char *)h + 345, prefix, 155);
+}
+
+static void test_tar(void)
+{
+    static unsigned char t[512 * 8];
+    memset(t, 0, sizeof t);
+    tar_hdr(t, "./", NULL, 0, '5');                         /* dossier */
+    tar_hdr(t + 512, "ffmpeg", NULL, 600, '0');            /* 600 octets → 2 blocs */
+    memset(t + 1024, 'F', 600);
+    tar_hdr(t + 2048, "SOURCE.txt", ".", 3, '0');          /* préfixe ustar « . » → « ./SOURCE.txt » */
+    memcpy(t + 2560, "abc", 3);
+    size_t n = 0;
+    const unsigned char *f = tar_find(t, sizeof t, "ffmpeg", &n);
+    CHECK(f == t + 1024 && n == 600);
+    f = tar_find(t, sizeof t, "SOURCE.txt", &n);
+    CHECK(f == t + 2560 && n == 3 && !memcmp(f, "abc", 3));
+    CHECK(tar_find(t, sizeof t, "LICENSE.txt", &n) == NULL);
+    CHECK(tar_find(t, 1536, "ffmpeg", &n) == NULL);       /* archive tronquée */
+    CHECK(tar_find(t, 100, "ffmpeg", &n) == NULL);
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -257,6 +287,7 @@ int main(int argc, char **argv)
     test_guide();
     test_tracks();
     test_misc();
+    test_tar();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);

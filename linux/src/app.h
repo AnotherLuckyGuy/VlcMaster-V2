@@ -16,6 +16,7 @@
  *   tuner_ui.c     tuner : infos, firmware, scan         ↔ tuner.h / TunerActivity.kt
  *   settings_ui.c  fenêtre Paramètres                    ↔ SettingsActivity.kt
  *   update.c       bandeau de nouvelle version (GitHub)  ↔ update.h / Updater.kt
+ *   ac4.c          son AC-4 des chaînes ATSC 3.0 : relais ffmpeg   ↔ ac4.h
  *   ui.c           petits outils d'interface (menus, messages)
  */
 #ifndef HR_APP_H
@@ -40,7 +41,7 @@ extern gboolean hr_debug;                        /* HR_DEBUG=1 : messages de dia
 /* ---- config.c ---------------------------------------------------------- */
 typedef struct {
     char *playlist_url;
-    gboolean resume, hw, show_guide, check_updates, panel;
+    gboolean resume, hw, show_guide, check_updates, panel, ac4;
     int caching, rec_margin, volume, pip_corner, win_w, win_h;
     char *deint, *aspect, *rec_dir, *lang;
     char *last_channel, *audio_pref, *spu_pref, *skipped_version;
@@ -66,6 +67,7 @@ const char *const *TV(int id);                   /* valeurs correspondantes */
 void net_init(void);
 char *net_get(const char *url, int timeout_ms, char **err);   /* texte (g_free) ou NULL + *err (g_free) */
 gboolean net_post(const char *url, int timeout_ms, char **err);
+char *net_get_bin(const char *url, int timeout_ms, gsize *len, char **err);   /* données binaires (g_free) */
 char *net_fetch(const char *url, int timeout_ms, char **err, void *ud);   /* FetchFn (malloc/free) */
 /* Lance work(data) dans un thread puis done(data) dans la boucle GTK. */
 void bg_run(void (*work)(gpointer), void (*done)(gpointer), gpointer data);
@@ -98,6 +100,8 @@ extern App app;
 void app_play(int idx);
 void app_play_url(const char *url);
 void app_flash(const char *msg);
+void app_flash_for(const char *msg, int ms);
+void app_play_restart(void);                    /* relit la chaîne en cours (relais AC-4 activé / désactivé) */
 void app_pause_live(gboolean pause);             /* coupe / reprend le direct (lecture d'un enregistrement, scan) */
 void app_reload_playlist(void);
 void app_refresh_guide(gboolean force);
@@ -153,9 +157,24 @@ void tuner_check_firmware(void);
 
 /* ---- settings_ui.c ----------------------------------------------------- */
 void settings_window_show(void);
+void settings_ac4_refresh(void);                 /* état de l'option AC-4, si la fenêtre est ouverte */
 
 /* ---- update.c ---------------------------------------------------------- */
 void update_init(GtkWidget *banner_box);         /* bandeau (GtkBox horizontale, cachée) */
 void update_check(void (*manual_cb)(const char *msg, gpointer), gpointer ud);
+
+/* ---- ac4.c ------------------------------------------------------------- */
+void ac4_init(void);
+void ac4_shutdown(void);
+gboolean ac4_installed(void);
+gboolean ac4_busy_downloading(void);
+gboolean ac4_known(const char *url);             /* chaîne notée comme AC-4 */
+char *ac4_play_url(const char *url);             /* adresse du relais pour cette chaîne, ou NULL (g_free) */
+void ac4_stop(void);
+gboolean ac4_active(void);
+void ac4_on_playing(void);                       /* début de lecture : détection quelques secondes plus tard */
+void ac4_download(void);
+void ac4_set_enabled(gboolean on);
+const char *ac4_folder(void);
 
 #endif

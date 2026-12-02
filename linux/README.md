@@ -24,6 +24,16 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   `lineup_status.json`, arrêt) ; la playlist est relue à la fin.
 - **Mises à jour** : bandeau si la dernière release GitHub (`Popov2026/VlcMaster-V2`) est plus récente et
   contient un paquet Linux (`.deb`, `.AppImage` ou `*linux*.tar.gz`) ; « ✕ » = ne plus signaler cette version.
+- **Son des chaînes ATSC 3.0 (AC-4, États-Unis)** : VLC 3 ne décode pas le Dolby AC-4 (image sans son).
+  ⚙ Paramètres › Lecture › « Son des chaînes ATSC 3.0 » : le bouton télécharge `ffmpeg-ac4-linux-x86_64.tar.gz`
+  (ffmpeg statique compilé depuis [librempeg](https://github.com/librempeg/librempeg), qui contient un décodeur AC-4,
+  licence AGPL v3+) depuis la pré-release `ffmpeg-ac4-1`, vérifie son SHA-256 (constante de `src/ac4.c`) et
+  l'installe dans `~/.local/share/homerun-player/ffmpeg-ac4/`.  4 s après le début d'une chaîne, si VLC voit
+  l'image mais aucune piste son qu'il sait décoder, la chaîne est notée (`~/.config/homerun-player/ac4.ini`) puis
+  relue par un relais : ffmpeg lit le flux du tuner, copie l'image et convertit le son en AC-3, servi à libVLC
+  par un petit serveur HTTP local (127.0.0.1).  Sans l'option ou sans ffmpeg : message « Son AC-4 (ATSC 3.0)
+  illisible par VLC ».  Image principale seulement (pas l'encart PIP) ; les enregistrements gardent le flux
+  d'origine.  ffmpeg s'arrête au zapping et avec l'appli ; journal : `$XDG_RUNTIME_DIR/HomeRunPlayer-ffmpeg.log`.
 - **6 langues** (fr, en, es, de, it, pt), langue du système par défaut, ⚙ › Langue.
 
 Raccourcis : `?` ou F1 les affiche. Réglages : `~/.config/homerun-player/settings.ini`
@@ -69,12 +79,23 @@ ou, depuis l'archive : `tar xzf HomeRunPlayer-3.7-linux-x86_64.tar.gz && ./HomeR
   **Ne jamais lancer de scan sur le vrai tuner pour tester.**
 - `tests/smoke.sh <binaire>` : essai de bout en bout sous Xvfb (faux tuner + flux de test généré par ffmpeg) :
   playlist chargée, dernière chaîne reprise, images affichées, capture d'écran.
-- `HR_DEBUG=1 ./build/homerun-player` : messages de diagnostic (événements libVLC, taille de l'image).
+  Puis essai du relais AC-4 : la chaîne 3 (image seule, comme une chaîne ATSC 3.0 pour VLC) doit être notée,
+  relue par ffmpeg (`FFMPEG_AC4`, sinon celui du système) et ses images affichées.
+- `HR_DEBUG=1 ./build/homerun-player` : messages de diagnostic (événements libVLC, taille de l'image, relais AC-4).
+  `HR_AC4_DIR=<dossier>` : autre dossier pour le ffmpeg AC-4 (essais).
 
 GitHub Actions : `.github/workflows/linux.yml` (ubuntu-24.04) compile, lance les tests et l'essai sous Xvfb,
 construit le `.tar.gz` et le `.deb`, vérifie l'installation du `.deb` et publie l'artefact `HomeRunPlayer-linux`
 (+ `smoke-test` : journaux et capture d'écran). Quand une release est publiée sur GitHub, le même workflow
 y joint le `.tar.gz` et le `.deb` (il ne crée jamais de release lui-même).
+
+`.github/workflows/ffmpeg-ac4-linux.yml` compile ffmpeg AC-4 (librempeg au commit figé, conteneur Alpine, binaire
+entièrement statique), vérifie qu'il a le décodeur `ac4` et qu'il fait la conversion de l'appli (flux HTTP → image
+copiée + son AC-3 sur la sortie standard), produit `ffmpeg-ac4-linux-x86_64.tar.gz` (ffmpeg, LICENSE.txt,
+SOURCE.txt) et son SHA-256, puis essaie l'appli avec ce ffmpeg (`tests/smoke.sh`).  Lancement manuel avec
+`publish` : l'archive est jointe à la pré-release `ffmpeg-ac4-1`.  L'archive publiée doit être celle dont
+l'empreinte est dans `src/ac4.c` (`AC4_PKG_SHA`) : sinon l'appli la refuse ; après une nouvelle compilation,
+mettre la constante à jour.
 
 ## Organisation
 
@@ -91,6 +112,7 @@ y joint le `.tar.gz` et le `.deb` (il ne crée jamais de release lui-même).
 | `src/settings_ui.c`, `src/config.c` | Paramètres | `SettingsActivity.kt` |
 | `src/update.c` | bandeau de nouvelle version | `update.h` / `Updater.kt` |
 | `src/i18n.c`, `tools/gen_strings.py` | 6 langues | `lang.h`, `lang_table.h` / `gen_strings.py` |
+| `src/ac4.c` | son AC-4 (ATSC 3.0) : détection, relais ffmpeg, téléchargement | `ac4.h` / — |
 
 ## Reste à faire / non vérifié
 
@@ -104,3 +126,5 @@ y joint le `.tar.gz` et le `.deb` (il ne crée jamais de release lui-même).
 - Pas de programmation d'enregistrements futurs (le guide n'enregistre que l'émission en cours) ;
   les enregistrements s'arrêtent si l'appli est fermée (confirmation demandée).
 - Pas de télécommande infrarouge / LIRC ; touches multimédia du clavier non gérées.
+- Son AC-4 : relais essayé en intégration continue seulement (chaîne sans son lisible simulée) ; aucune vraie
+  chaîne ATSC 3.0 n'a pu être essayée.  ffmpeg AC-4 fourni pour x86_64 uniquement.
