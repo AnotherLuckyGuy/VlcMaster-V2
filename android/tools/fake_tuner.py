@@ -9,6 +9,10 @@ http://10.0.2.2:8090/lineup.m3u comme adresse de playlist dans ⚙ Paramètres.
 Sert discover.json (avec UpgradeAvailable), lineup.m3u, lineup_status.json, et
 accepte POST /lineup.post?scan=start|abort (le scan simulé dure ~20 s).
 Les flux des chaînes renvoient l'adresse du vrai tuner (lecture seule).
+
+    python tools/fake_tuner.py 8090 muet.ts    ajoute la chaîne « 99 Muet » : muet.ts rejoué en
+                                                boucle (~10 Mbit/s), pour tester le son AC-4 (une
+                                                image sans son lisible déclenche la détection).
 """
 import json
 import sys
@@ -18,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 REAL = "http://192.168.1.90:5004/auto"
 CHANNELS = [("1", "TF1"), ("2", "France 2"), ("3", "France 3"), ("5", "France 5"), ("6", "M6"), ("7", "Arte")]
+SILENT = None   # fichier .ts de la chaîne « 99 Muet » (2e argument)
 scan = {"start": 0.0, "abort": False}
 SCAN_SECONDS = 20
 
@@ -56,7 +61,23 @@ class H(BaseHTTPRequestHandler):
             for n, name in CHANNELS:
                 lines.append(f'#EXTINF:-1 channel-id="{n}" channel-number="{n}" tvg-name="{name}",{n} {name}')
                 lines.append(f"{REAL}/v{n}")
+            if SILENT:
+                lines.append('#EXTINF:-1 channel-id="99" channel-number="99" tvg-name="Muet",99 Muet')
+                lines.append(f"http://{host}/silent.ts")
             self.send(200, "\n".join(lines) + "\n", "audio/x-mpegurl")
+        elif u.path == "/silent.ts" and SILENT:
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp2t")
+            self.end_headers()
+            data = open(SILENT, "rb").read()
+            chunk = 188 * 700
+            try:
+                while True:
+                    for i in range(0, len(data), chunk):
+                        self.wfile.write(data[i:i + chunk])
+                        time.sleep(0.1)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
         else:
             self.send(404, "{}")
 
@@ -77,5 +98,6 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
+    SILENT = sys.argv[2] if len(sys.argv) > 2 else None
     print(f"Faux tuner sur http://0.0.0.0:{port}/")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

@@ -140,6 +140,15 @@
     <string name="set_tuner_help">Modèle, firmware, scan des chaînes</string>
     <string name="set_updchk">Signaler les nouvelles versions</string>
     <string name="set_updnow">Vérifier maintenant</string>
+    <string name="set_ac4">Son des chaînes ATSC 3.0 (AC-4, États-Unis) : conversion par ffmpeg</string>
+    <string name="set_ac4_help">VLC ne décode pas le son Dolby AC-4 (chaînes muettes). ffmpeg, inclus dans l\'appli, le convertit en AC-3 sur les chaînes concernées.</string>
+    <string name="set_ac4_nobin">ffmpeg n\'est pas inclus dans cette version de l\'appli (compilation locale) : utilisez l\'APK des releases GitHub.</string>
+    <string name="set_ac4_license">ffmpeg : licence et source</string>
+    <string name="set_ac4_license_help">librempeg, licence AGPL v3</string>
+    <string name="ac4_show_license">Licence</string>
+    <string name="ac4_converting">Son AC-4 : conversion par ffmpeg…</string>
+    <string name="ac4_unreadable">Son AC-4 (ATSC 3.0) illisible par VLC : voir ⚙ Paramètres</string>
+    <string name="ac4_unreadable_nobin">Son AC-4 (ATSC 3.0) illisible par VLC : installez l\'APK des releases GitHub (avec ffmpeg)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d enregistrement en cours</item>
         <item quantity="other">%d enregistrements en cours</item>

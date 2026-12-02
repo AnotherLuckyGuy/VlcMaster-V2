@@ -6,10 +6,12 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/ffmpeg-ac4-android.yml"
   pull_request:
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/ffmpeg-ac4-android.yml"
   workflow_dispatch:
   # Release publiée sur GitHub : l'APK (à la version de la release) y est joint.
   release:
@@ -19,9 +21,15 @@ permissions:
   contents: write
 
 jobs:
+  # ffmpeg AC-4 (son des chaînes ATSC 3.0), un exécutable par ABI, mis en cache
+  ffmpeg:
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ffmpeg-')
+    uses: ./.github/workflows/ffmpeg-ac4-android.yml
+
   build:
     # pas pour la pré-release du ffmpeg AC-4 (ffmpeg-ac4.yml)
     if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ffmpeg-')
+    needs: ffmpeg
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -40,6 +48,23 @@ jobs:
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SM" --licenses > /dev/null || true
           "$SM" "platforms;android-36" "build-tools;35.0.0"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ffmpeg-ac4-android-*
+          path: ffmpeg-ac4
+
+      # ffmpeg dans l'APK : jniLibs/<abi>/libffmpeg_ac4.so, licence et source dans assets/ffmpeg-ac4/
+      - name: ffmpeg AC-4 dans l'APK
+        run: |
+          set -e
+          for abi in arm64-v8a armeabi-v7a x86_64; do   # pas x86 (voir ffmpeg-ac4-android.yml)
+            mkdir -p app/src/main/jniLibs/$abi
+            cp ../ffmpeg-ac4/ffmpeg-ac4-android-$abi/libffmpeg_ac4.so app/src/main/jniLibs/$abi/
+          done
+          mkdir -p app/src/main/assets/ffmpeg-ac4
+          cp ../ffmpeg-ac4/ffmpeg-ac4-android-notice/* app/src/main/assets/ffmpeg-ac4/
+          ls -lR app/src/main/jniLibs app/src/main/assets/ffmpeg-ac4
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -62,6 +87,9 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/HomeRunPlayer-$ver-android.apk"
           ls -l dist
+          unzip -l dist/*.apk | grep -E 'libffmpeg_ac4|ffmpeg-ac4/' | tee ffmpeg-in-apk.txt
+          test "$(grep -c libffmpeg_ac4 ffmpeg-in-apk.txt)" = 3
+          echo "APK : $(stat -c %s dist/*.apk) octets" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:

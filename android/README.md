@@ -21,6 +21,12 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   Bouton Accueil → PIP système Android.
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
   (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt).
+- **Son AC-4 (chaînes ATSC 3.0, États-Unis)** : libVLC 3 ne décode pas le Dolby AC-4 (image sans son).
+  Une chaîne dont l'image passe sans aucune piste son lisible est repérée après 4 s ; avec l'option
+  ⚙ › « Son des chaînes ATSC 3.0 » (désactivée par défaut), elle est relue par **ffmpeg inclus dans l'APK**
+  (librempeg, décodeur AC-4), qui garde l'image et convertit le son en AC-3, servi à libVLC par un petit
+  serveur HTTP local (127.0.0.1).  Image principale seulement.  Licence (AGPL v3) et source : ⚙ › « ffmpeg :
+  licence et source ».  Code : `Ac4.kt` (↔ `src/ac4.h` sous Windows).
 - **Mises à jour** : bandeau si la dernière release GitHub est plus récente et contient un APK.
 - **6 langues** (fr, en, es, de, it, pt) ; choix dans ⚙ › Langue (ou réglages Android de l'appli).
   Les textes sont générés par `tools/gen_strings.py` (repris de `src/lang_table.h`).
@@ -43,6 +49,13 @@ les APK compilés localement et par GitHub Actions s'installent les uns par-dess
 Si Gradle échoue avec « Unable to establish loopback connection » (Windows), définir avant :
 `$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:/Android/tmp'`.
 
+**ffmpeg AC-4** : compilé par `.github/workflows/ffmpeg-ac4-android.yml` (NDK, script
+`tools/build_ffmpeg_ac4.sh`, une ABI par job, mis en cache) et rangé par `android.yml` dans
+`app/src/main/jniLibs/<abi>/libffmpeg_ac4.so` (l'exécutable, renommé : depuis Android 10 une appli ne peut
+lancer qu'un programme installé dans son `nativeLibraryDir`) et `app/src/main/assets/ffmpeg-ac4/`
+(LICENSE.txt, SOURCE.txt).  ABI : arm64-v8a, armeabi-v7a, x86_64 (pas x86 32 bits : l'assembleur de
+librempeg n'y est pas compatible PIE ; l'option y est grisée).  Une compilation locale n'a pas ffmpeg : l'option est alors grisée.
+
 GitHub Actions : `.github/workflows/android.yml` compile l'APK et le publie comme artefact
 `HomeRunPlayer-android`.
 
@@ -57,7 +70,8 @@ adb install -r app\build\outputs\apk\release\app-release.apk
 ## Tests
 
 - `tools/fake_tuner.py` : faux HDHomeRun local (scan simulé) ; dans l'émulateur, playlist
-  `http://10.0.2.2:8090/lineup.m3u`.
+  `http://10.0.2.2:8090/lineup.m3u`.  Avec un 2ᵉ argument (`fake_tuner.py 8090 muet.ts`), ajoute la chaîne
+  « 99 Muet » (fichier rejoué en boucle) pour tester la détection et le relais AC-4 avec un flux sans son.
 - Émulateur : le décodage matériel donne une image noire (limite de l'émulateur) — désactiver
   « Décodage matériel » dans ⚙ pour tester.
 

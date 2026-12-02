@@ -140,6 +140,15 @@
     <string name="set_tuner_help">Modelo, firmware, procura de canais</string>
     <string name="set_updchk">Avisar de novas versões</string>
     <string name="set_updnow">Verificar agora</string>
+    <string name="set_ac4">Som dos canais ATSC 3.0 (AC-4, Estados Unidos): conversão com ffmpeg</string>
+    <string name="set_ac4_help">O VLC não descodifica o som Dolby AC-4 (canais sem som). O ffmpeg, incluído na aplicação, converte-o em AC-3 nesses canais.</string>
+    <string name="set_ac4_nobin">O ffmpeg não está incluído nesta versão da aplicação (compilação local): use o APK das versões do GitHub.</string>
+    <string name="set_ac4_license">ffmpeg: licença e código-fonte</string>
+    <string name="set_ac4_license_help">librempeg, licença AGPL v3</string>
+    <string name="ac4_show_license">Licença</string>
+    <string name="ac4_converting">Som AC-4: conversão com ffmpeg…</string>
+    <string name="ac4_unreadable">Som AC-4 (ATSC 3.0) ilegível pelo VLC: ver ⚙ Definições</string>
+    <string name="ac4_unreadable_nobin">Som AC-4 (ATSC 3.0) ilegível pelo VLC: instale o APK das versões do GitHub (com ffmpeg)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d gravação em curso</item>
         <item quantity="other">%d gravações em curso</item>
