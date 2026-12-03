@@ -197,6 +197,10 @@
 "timefmt_system" = "Celui du système (automatique)";
 "timefmt_24" = "24 heures (20:30)";
 "timefmt_12" = "12 heures (8:30 PM)";
+"grp_all" = "Toutes les chaînes (%ld)";
+"grp_none" = "Sans groupe";
+"ctx_show_web" = "Afficher les liens YouTube, Dailymotion et Twitch (souvent illisibles)";
+"dead_iptv" = "Cette chaîne ne répond pas : son flux est peut-être arrêté ou réservé à un autre pays.\nChoisissez une autre chaîne.";
 "set_detect" = "Détecter le HDHomeRun";
 "disc_searching" = "Recherche des HDHomeRun sur le réseau local…";
 "disc_found" = "HDHomeRun trouvé : %1$@ (%2$@)";

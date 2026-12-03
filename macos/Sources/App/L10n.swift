@@ -78,6 +78,17 @@ enum Prefs {
     static var volume: Int { get { i("volume", 100) } set { d.set(newValue, forKey: "volume") } }
     static var muted: Bool { get { b("muted", false) } set { d.set(newValue, forKey: "muted") } }
     static var showList: Bool { get { b("show_list", true) } set { d.set(newValue, forKey: "show_list") } }
+    /** Liens YouTube / Dailymotion / Twitch affichés dans la liste (masqués par défaut). */
+    static var showWeb: Bool { get { b("show_web", false) } set { d.set(newValue, forKey: "show_web") } }
+    /** Groupe choisi, par playlist (adresse → clé de groupe ; « * » = toutes les chaînes). */
+    static func group(for playlist: String) -> String {
+        (d.dictionary(forKey: "groups") as? [String: String])?[playlist] ?? ""
+    }
+    static func setGroup(_ g: String, for playlist: String) {
+        var m = (d.dictionary(forKey: "groups") as? [String: String]) ?? [:]
+        m[playlist] = g
+        d.set(m, forKey: "groups")
+    }
     /** Langue audio / sous-titres choisie (clé TrackNames.key ; « off » = sous-titres désactivés). */
     static var audioPref: String { get { s("audio_pref", "") } set { d.set(newValue, forKey: "audio_pref") } }
     static var spuPref: String { get { s("spu_pref", "") } set { d.set(newValue, forKey: "spu_pref") } }

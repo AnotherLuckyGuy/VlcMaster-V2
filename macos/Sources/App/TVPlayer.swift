@@ -41,6 +41,8 @@ final class TVPlayer: NSObject {
 
     var onRetry: ((Int) -> Void)?
     var onFailed: (() -> Void)?
+    /** Chaîne IPTV qui n'a jamais rien montré : pas de nouvel essai (flux arrêté, réservé à un autre pays…). */
+    var onDead: (() -> Void)?
     /** Pistes audio / sous-titres apparues (pour réappliquer les choix mémorisés). */
     var onTracksChanged: (() -> Void)?
     var onPlaying: (() -> Void)?
@@ -48,6 +50,8 @@ final class TVPlayer: NSObject {
     private var timer: Timer?
     private var retries = 0
     private var playingSince: Date?
+    /** Le flux a montré une image (ou joue depuis 5 s) depuis play(). */
+    private var everShown = false
     private var startedAt = Date()
     private var lastTrackCount = -1
     private var volume = 100
@@ -86,6 +90,7 @@ final class TVPlayer: NSObject {
     func play(_ u: String, startAt ms: Int = 0) {
         url = u
         retries = 0
+        everShown = false
         start(startAt: ms)
     }
 
@@ -201,6 +206,10 @@ final class TVPlayer: NSObject {
 
     // MARK: surveillance
 
+    static func isDeadCandidate(_ u: String) -> Bool {
+        !u.hasPrefix("/") && !u.hasPrefix("file:") && !u.contains(":5004/auto/") && !u.hasPrefix("http://127.0.0.1")
+    }
+
     @objc private func tick() {
         guard url != nil else { return }
         let st = mp.state
@@ -210,6 +219,7 @@ final class TVPlayer: NSObject {
                 onPlaying?()
             }
             if let p = playingSince, Date().timeIntervalSince(p) > 15 { retries = 0 }
+            if mp.hasVideoOut || (playingSince.map { Date().timeIntervalSince($0) > 5 } ?? false) { everShown = true }
         }
         // Pistes : réappliquer les préférences pendant les premières secondes (elles arrivent peu à peu)
         if Date().timeIntervalSince(startedAt) < 20 {
@@ -222,6 +232,12 @@ final class TVPlayer: NSObject {
         guard live else { return }
         let failed = st == .error || st == .ended || (st == .stopped && Date().timeIntervalSince(startedAt) > 3)
         if failed && Date().timeIntervalSince(startedAt) > 2 {
+            // IPTV (pas un tuner HDHomeRun, pas un fichier) jamais affichée : inutile d'insister   (↔ DeadIptv)
+            if let u = url, TVPlayer.isDeadCandidate(u), !everShown {
+                stop()   // efface l'image de la chaîne précédente
+                onDead?()
+                return
+            }
             retries += 1
             if retries > 5 {
                 stop()   // la chaîne se relance en zappant

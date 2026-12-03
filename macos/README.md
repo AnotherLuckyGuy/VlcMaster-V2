@@ -48,6 +48,11 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 - **Format de l'heure** (⚙ › Interface) : celui du système (par défaut, réglage 12/24 h de macOS), 24 heures (20:30)
   ou 12 heures (8:30 PM), pour toutes les heures affichées (guide, liste, incrustation, enregistrements,
   programmations) ; dates jour/mois dans l'ordre du système (mois d'abord aux États-Unis).
+- **Playlists IPTV** (fichier ou adresse M3U) : menu des groupes (`group-title`) au-dessus de la liste, montré
+  dès qu'il y a au moins deux groupes dont un nommé ; choix mémorisé par playlist, et au premier chargement
+  le groupe des chaînes du pays de l'utilisateur (`tvg-country`). Les liens YouTube, Dailymotion et Twitch
+  (rarement lisibles) sont masqués ; clic droit sur la liste pour les afficher. Une chaîne IPTV qui n'a jamais
+  montré d'image n'est pas relancée en boucle : message « Cette chaîne ne répond pas… ».
 - **6 langues** (fr, en, es, de, it, pt) : langue du système, ou forcée dans ⚙ (au prochain démarrage).
   Textes générés par `tools/gen_strings.py` (table reprise de `src/lang_table.h`, comme la version Android).
 

@@ -5,18 +5,129 @@ public struct Channel: Equatable {
     public let num: String
     public let name: String
     public let url: String
+    /** Attributs des playlists IPTV (#EXTINF) : group-title, tvg-id, tvg-name, tvg-country. */
+    public var group = ""
+    public var tvgId = ""
+    public var tvgName = ""
+    public var country = ""
 
-    public init(num: String, name: String, url: String) {
+    public init(num: String, name: String, url: String, group: String = "", tvgId: String = "",
+                tvgName: String = "", country: String = "") {
         self.num = num
         self.name = name
         self.url = url
+        self.group = group
+        self.tvgId = tvgId
+        self.tvgName = tvgName
+        self.country = country
     }
 
     public var label: String { num.isEmpty ? name : "\(num)  \(name)" }
+
+    /** Lien vers une page YouTube / Dailymotion / Twitch (pas un flux : VLC ne sait souvent pas le lire). */
+    public var isWebLink: Bool { Playlist.isWebLink(url) }
+
+    /** Chaîne d'un tuner HDHomeRun (http://ip:5004/auto/v…) ; sinon chaîne IPTV. */
+    public var isTuner: Bool { url.contains(":5004/auto/") }
 }
 
-/** Lecture de la playlist M3U du HDHomeRun (http://<ip>/lineup.m3u). */
+/** Playlist analysée : chaînes et guide XMLTV annoncé par #EXTM3U (url-tvg / x-tvg-url). */
+public struct PlaylistResult {
+    public var channels: [Channel] = []
+    public var tvg = ""
+}
+
+/** Lecture des playlists M3U : lineup du HDHomeRun (http://<ip>/lineup.m3u) ou playlist IPTV.  (↔ ParseM3U) */
 public enum Playlist {
+    /** Valeur d'un attribut d'une ligne #EXTINF / #EXTM3U (ex. tvg-chno="5"). */
+    static func attr(_ name: String, in line: String) -> String {
+        guard let r = line.range(of: name + "=\"") else { return "" }
+        let rest = line[r.upperBound...]
+        return String(rest.prefix { $0 != "\"" })
+    }
+
+    public static func isWebLink(_ url: String) -> Bool {
+        let l = url.lowercased()
+        return ["youtube.com", "youtu.be", "dailymotion.com", "dai.ly", "twitch.tv"].contains { l.contains($0) }
+    }
+
+    /** Pays de l'utilisateur (code ISO à deux lettres, réglages régionaux de macOS). */
+    public static var userCountry: String {
+        if #available(macOS 13, *) { return Locale.current.region?.identifier ?? "" }
+        return Locale.current.regionCode ?? ""
+    }
+
+    /**
+     * Guide annoncé : une adresse, ou une liste séparée par des virgules (Free-TV en annonce une par pays).
+     * Dans une liste : celle du pays de l'utilisateur (« …_FR1.xml.gz »), sinon la première.   (↔ PickTvg)
+     */
+    public static func pickTvg(_ list: String, country: String = userCountry) -> String {
+        let items = list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard items.count > 1 else { return items.first ?? "" }
+        let cc = country.uppercased()
+        if cc.count == 2 {
+            for it in items {
+                let u = Array(it.uppercased())
+                for i in 0..<max(0, u.count - 2) where "_-/".contains(u[i]) && String(u[i + 1...i + 2]) == cc
+                    && (i + 3 >= u.count || !u[i + 3].isLetter) {
+                    return it
+                }
+            }
+        }
+        return items[0]
+    }
+
+    public static func parseFull(_ text: String, country: String = userCountry) -> PlaylistResult {
+        var res = PlaylistResult()
+        var name = "", num = "", grp = "", tid = "", tnm = "", cty = ""
+        for raw in text.components(separatedBy: .newlines) {
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("\u{FEFF}") { line.removeFirst() }
+            if line.isEmpty { continue }
+            let up = line.uppercased()
+            if up.hasPrefix("#EXTM3U") {
+                if res.tvg.isEmpty {
+                    var l = attr("url-tvg", in: line)
+                    if l.isEmpty { l = attr("x-tvg-url", in: line) }
+                    res.tvg = pickTvg(l, country: country)
+                }
+            } else if up.hasPrefix("#EXTINF") {
+                num = attr("channel-number", in: line)
+                if num.isEmpty { num = attr("tvg-chno", in: line) }
+                grp = attr("group-title", in: line)
+                tid = attr("tvg-id", in: line)
+                tnm = attr("tvg-name", in: line)
+                cty = attr("tvg-country", in: line)
+                // nom : après la première virgule hors guillemets
+                name = ""
+                var q = false
+                var idx = line.index(line.startIndex, offsetBy: 7)
+                while idx < line.endIndex {
+                    let c = line[idx]
+                    if c == "\"" { q.toggle() } else if c == "," && !q {
+                        name = String(line[line.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+                        break
+                    }
+                    idx = line.index(after: idx)
+                }
+                if name.isEmpty { name = tnm }
+            } else if !line.hasPrefix("#") {
+                if num.isEmpty { num = capture("/v(\\d+(?:\\.\\d+)?)$", in: line) ?? "" }
+                if name.isEmpty { name = line.components(separatedBy: "/").last ?? line }
+                // « 1 TF1 » : numéro en tête du nom (format HDHomeRun)
+                if !num.isEmpty, name.hasPrefix(num + " ") {
+                    name = String(name.dropFirst(num.count + 1)).trimmingCharacters(in: .whitespaces)
+                }
+                res.channels.append(Channel(num: num, name: name, url: line, group: grp, tvgId: tid,
+                                            tvgName: tnm, country: cty))
+                name = ""; num = ""; grp = ""; tid = ""; tnm = ""; cty = ""
+            }
+        }
+        return res
+    }
+
+    public static func parse(_ text: String) -> [Channel] { parseFull(text).channels }
+
     private static func capture(_ pattern: String, in s: String) -> String? {
         guard let re = try? NSRegularExpression(pattern: pattern) else { return nil }
         let ns = s as NSString
@@ -25,38 +136,78 @@ public enum Playlist {
         return ns.substring(with: m.range(at: 1))
     }
 
-    public static func parse(_ text: String) -> [Channel] {
-        var out: [Channel] = []
-        var name = ""
-        var num = ""
-        for raw in text.components(separatedBy: .newlines) {
-            var line = raw.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("\u{FEFF}") { line.removeFirst() }
-            if line.isEmpty { continue }
-            if line.uppercased().hasPrefix("#EXTINF") {
-                num = capture("(?:channel-number|tvg-chno)=\"([^\"]*)\"", in: line) ?? ""
-                if let comma = line.lastIndex(of: ",") {
-                    name = String(line[line.index(after: comma)...]).trimmingCharacters(in: .whitespaces)
-                } else {
-                    name = ""
-                }
-                if name.isEmpty { name = capture("tvg-name=\"([^\"]*)\"", in: line) ?? "" }
-            } else if !line.hasPrefix("#") {
-                if num.isEmpty { num = capture("/v(\\d+(?:\\.\\d+)?)", in: line) ?? "" }
-                if name.isEmpty { name = line.components(separatedBy: "/").last ?? line }
-                // « 1 TF1 » : numéro en tête du nom (format HDHomeRun)
-                if !num.isEmpty, name.hasPrefix(num + " ") {
-                    name = String(name.dropFirst(num.count + 1)).trimmingCharacters(in: .whitespaces)
-                }
-                out.append(Channel(num: num, name: name, url: line))
-                name = ""
-                num = ""
-            }
+    public static func loadFull(_ url: String) async throws -> PlaylistResult {
+        if url.hasPrefix("/") || url.hasPrefix("file://") {
+            let path = url.hasPrefix("file://") ? (URL(string: url)?.path ?? url) : url
+            let d = try Data(contentsOf: URL(fileURLWithPath: path))
+            return parseFull(String(decoding: d, as: UTF8.self))
         }
-        return out
+        return parseFull(try await Net.getString(url, timeout: 15))
     }
 
-    public static func load(_ url: String) async throws -> [Channel] {
-        parse(try await Net.getString(url, timeout: 10))
+    public static func load(_ url: String) async throws -> [Channel] { try await loadFull(url).channels }
+}
+
+/**
+ * Filtre par groupe des playlists IPTV (group-title).  Le menu des groupes n'apparaît que si la
+ * playlist a au moins deux groupes dont un nommé (jamais avec la lineup d'un HDHomeRun).
+ * Les liens YouTube / Dailymotion / Twitch sont masqués sauf demande.    (↔ BuildGroups, RebuildVisible)
+ */
+public enum ChannelGroups {
+    /** Clé des chaînes sans groupe. */
+    public static let none = "\u{1}"
+    /** Clé « toutes les chaînes » (choix explicite de l'utilisateur). */
+    public static let all = "*"
+
+    public static func key(_ c: Channel) -> String { c.group.isEmpty ? none : c.group }
+
+    public static func listed(_ c: Channel, showWeb: Bool) -> Bool { showWeb || !c.isWebLink }
+
+    /** Groupes dans l'ordre d'apparition ; vide = pas de filtre. */
+    public static func groups(_ chs: [Channel], showWeb: Bool) -> [String] {
+        var out: [String] = []
+        var named = false
+        for c in chs where listed(c, showWeb: showWeb) {
+            if !c.group.isEmpty { named = true }
+            let k = key(c)
+            if !out.contains(k) { out.append(k) }
+        }
+        return named && out.count >= 2 ? out : []
+    }
+
+    /** Nombre de chaînes affichables par groupe, et en tout. */
+    public static func counts(_ chs: [Channel], showWeb: Bool) -> (all: Int, by: [String: Int]) {
+        var by: [String: Int] = [:]
+        var all = 0
+        for c in chs where listed(c, showWeb: showWeb) {
+            all += 1
+            by[key(c), default: 0] += 1
+        }
+        return (all, by)
+    }
+
+    /**
+     * Groupe à utiliser : le groupe mémorisé s'il existe ; sinon (premier chargement, groupe disparu)
+     * celui des chaînes du pays de l'utilisateur (tvg-country), sinon toutes les chaînes ("").
+     */
+    public static func resolve(saved: String, groups gs: [String], channels: [Channel], showWeb: Bool,
+                               country: String = Playlist.userCountry) -> String {
+        if gs.isEmpty { return "" }
+        if saved == all || gs.contains(saved) { return saved }
+        let cc = country.uppercased()
+        guard cc.count == 2 else { return "" }
+        for c in channels where listed(c, showWeb: showWeb) && !c.group.isEmpty {
+            let codes = c.country.uppercased().split(whereSeparator: { ";, ".contains($0) })
+            if codes.contains(where: { $0.prefix(2) == cc && ($0.count == 2 || !$0.dropFirst(2).first!.isLetter) }) {
+                return c.group
+            }
+        }
+        return ""
+    }
+
+    /** Chaînes affichées : liens web masqués, filtre de groupe ("" ou "*" = toutes). */
+    public static func visible(_ chs: [Channel], group: String, groups gs: [String], showWeb: Bool) -> [Channel] {
+        let filter = !gs.isEmpty && !group.isEmpty && group != all
+        return chs.filter { listed($0, showWeb: showWeb) && (!filter || key($0) == group) }
     }
 }

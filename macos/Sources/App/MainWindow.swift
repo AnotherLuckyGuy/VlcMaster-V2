@@ -64,7 +64,11 @@ final class ChannelCell: NSTableCellView {
  */
 final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableViewDataSource,
                                   NSTableViewDelegate, NSMenuDelegate {
+    /** Chaînes affichées (filtre de groupe, liens web masqués) ; allChannels = toute la playlist. */
     private(set) var channels: [Channel] = []
+    private(set) var allChannels: [Channel] = []
+    private var groupKeys: [String] = []
+    private var curGroup = ""
     private(set) var guide = GuideData()
     private var guideLoading = false
 
@@ -87,6 +91,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     // vues
     private let root = NSStackView()
     private let middle = NSStackView()
+    private let listBox = NSStackView()
+    private let groupPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let listScroll = NSScrollView()
     private let table = NSTableView()
     private let video = VideoContainer(frame: .zero)
@@ -173,7 +179,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         listScroll.documentView = table
         listScroll.hasVerticalScroller = true
         listScroll.translatesAutoresizingMaskIntoConstraints = false
-        listScroll.widthAnchor.constraint(equalToConstant: 270).isActive = true
+        // Menu des groupes (playlists IPTV) au-dessus de la liste
+        groupPopup.target = self
+        groupPopup.action = #selector(groupChosen)
+        groupPopup.isHidden = true
+        groupPopup.translatesAutoresizingMaskIntoConstraints = false
+        listBox.orientation = .vertical
+        listBox.spacing = 4
+        listBox.alignment = .leading
+        listBox.addArrangedSubview(groupPopup)
+        listBox.addArrangedSubview(listScroll)
+        listBox.translatesAutoresizingMaskIntoConstraints = false
+        listBox.widthAnchor.constraint(equalToConstant: 270).isActive = true
+        groupPopup.widthAnchor.constraint(equalTo: listBox.widthAnchor).isActive = true
+        listScroll.widthAnchor.constraint(equalTo: listBox.widthAnchor).isActive = true
+        listScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
         // Vidéo
         video.translatesAutoresizingMaskIntoConstraints = false
@@ -192,10 +212,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         middle.spacing = 0
         middle.distribution = .fill
         middle.alignment = .height
-        middle.addArrangedSubview(listScroll)
+        middle.addArrangedSubview(listBox)
         middle.addArrangedSubview(video)
         video.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        listScroll.isHidden = !Prefs.showList
+        listBox.isHidden = !Prefs.showList
 
         // Barre de commandes
         bar.orientation = .horizontal
@@ -255,6 +275,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             guard let self = self else { return }
             self.showOSD(L("cannot_play", self.current?.name ?? ""), seconds: 30)
         }
+        main.onDead = { [weak self] in self?.showOSD(L("dead_iptv"), seconds: 30) }
         main.onTracksChanged = { [weak self] in
             guard let self = self, !self.soundOnPip else { return }
             Tracks.applyPrefs(self.main)
@@ -284,9 +305,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let url = Prefs.playlistURL
         Task {
             do {
-                let l = try await Playlist.load(url)
-                self.channels = l
-                self.table.reloadData()
+                let all = try await Playlist.load(url)
+                self.setPlaylist(all, url: url)
+                let l = self.channels
                 if l.isEmpty {
                     self.showOSD(L("playlist_empty"), seconds: 30)
                     return
@@ -319,6 +340,64 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     /** Tuner détecté : sa lineup devient la playlist, rechargée tout de suite (avec le guide). */
+    // MARK: groupes (playlists IPTV)
+
+    /** Nouvelle playlist : groupes, groupe mémorisé (ou celui du pays au premier chargement), liste visible. */
+    private func setPlaylist(_ all: [Channel], url: String) {
+        allChannels = all
+        groupKeys = ChannelGroups.groups(all, showWeb: Prefs.showWeb)
+        curGroup = ChannelGroups.resolve(saved: Prefs.group(for: url), groups: groupKeys, channels: all,
+                                         showWeb: Prefs.showWeb)
+        rebuildVisible()
+    }
+
+    private func rebuildVisible() {
+        channels = ChannelGroups.visible(allChannels, group: curGroup, groups: groupKeys, showWeb: Prefs.showWeb)
+        if channels.isEmpty && !allChannels.isEmpty && !groupKeys.isEmpty {   // groupe vide : toutes
+            curGroup = ChannelGroups.all
+            channels = ChannelGroups.visible(allChannels, group: curGroup, groups: groupKeys, showWeb: Prefs.showWeb)
+        }
+        fillGroupPopup()
+        table.reloadData()
+        selectCurrentRow()
+    }
+
+    /** « Toutes les chaînes (2190) », « France (33) »…, caché s'il n'y a pas de groupes.  (↔ FillGroupCombo) */
+    private func fillGroupPopup() {
+        groupPopup.removeAllItems()
+        groupPopup.isHidden = groupKeys.isEmpty
+        guard !groupKeys.isEmpty else { return }
+        let n = ChannelGroups.counts(allChannels, showWeb: Prefs.showWeb)
+        groupPopup.addItem(withTitle: L("grp_all", n.all))
+        groupPopup.lastItem?.representedObject = ChannelGroups.all
+        for g in groupKeys {
+            let name = g == ChannelGroups.none ? L("grp_none") : g
+            groupPopup.addItem(withTitle: "\(name) (\(n.by[g] ?? 0))")
+            groupPopup.lastItem?.representedObject = g
+        }
+        let sel = groupKeys.contains(curGroup) ? curGroup : ChannelGroups.all
+        if let i = groupPopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == sel }) {
+            groupPopup.selectItem(at: i)
+        }
+    }
+
+    @objc private func groupChosen() {
+        guard let g = groupPopup.selectedItem?.representedObject as? String else { return }
+        curGroup = g
+        Prefs.setGroup(g, for: Prefs.playlistURL)
+        rebuildVisible()
+        table.scrollRowToVisible(0)
+        selectCurrentRow()
+    }
+
+    @objc private func toggleShowWeb() {
+        Prefs.showWeb.toggle()
+        groupKeys = ChannelGroups.groups(allChannels, showWeb: Prefs.showWeb)
+        curGroup = ChannelGroups.resolve(saved: curGroup, groups: groupKeys, channels: allChannels,
+                                         showWeb: Prefs.showWeb)
+        rebuildVisible()
+    }
+
     func adoptTuner(_ t: FoundTuner) {
         Prefs.playlistURL = t.playlistURL
         guide = GuideData()
@@ -462,7 +541,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     private func zapToNumber(_ n: String) {
-        if let ch = channels.first(where: { $0.num == n }) ?? channels.first(where: { $0.num.hasPrefix(n + ".") }) {
+        let find = { (l: [Channel]) in l.first(where: { $0.num == n }) ?? l.first(where: { $0.num.hasPrefix(n + ".") }) }
+        if let ch = find(channels) ?? find(allChannels) {
             play(ch)
         } else {
             showOSD(L("no_channel_num", n))
@@ -559,19 +639,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let r = table.clickedRow
-        guard r >= 0, r < channels.count else { return }
-        let ch = channels[r]
-        menu.addItem(ClosureMenuItem(L("ctx_play")) { [weak self] in self?.play(ch) })
-        menu.addItem(ClosureMenuItem(L("ctx_pip")) { [weak self] in self?.openPip(ch) })
-        menu.addItem(ClosureMenuItem(L("ctx_rec")) { [weak self] in
-            guard let self = self else { return }
-            self.recordMenu(for: ch).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        })
+        if r >= 0, r < channels.count {
+            let ch = channels[r]
+            menu.addItem(ClosureMenuItem(L("ctx_play")) { [weak self] in self?.play(ch) })
+            menu.addItem(ClosureMenuItem(L("ctx_pip")) { [weak self] in self?.openPip(ch) })
+            menu.addItem(ClosureMenuItem(L("ctx_rec")) { [weak self] in
+                guard let self = self else { return }
+                self.recordMenu(for: ch).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            })
+        }
+        // Liens YouTube / Dailymotion / Twitch : option proposée seulement si la playlist en a
+        if allChannels.contains(where: { $0.isWebLink }) {
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            menu.addItem(ClosureMenuItem(L("ctx_show_web"), checked: Prefs.showWeb) { [weak self] in
+                self?.toggleShowWeb()
+            })
+        }
     }
 
     @objc func toggleList() {
-        listScroll.isHidden.toggle()
-        if !fullScreen { Prefs.showList = !listScroll.isHidden }
+        listBox.isHidden.toggle()
+        if !fullScreen { Prefs.showList = !listBox.isHidden }
     }
 
     // MARK: enregistrement
@@ -800,13 +888,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     func windowWillEnterFullScreen(_ notification: Notification) {
         fullScreen = true
-        listScroll.isHidden = true
+        listBox.isHidden = true
         bar.isHidden = true
     }
 
     func windowDidExitFullScreen(_ notification: Notification) {
         fullScreen = false
-        listScroll.isHidden = !Prefs.showList
+        listBox.isHidden = !Prefs.showList
         bar.isHidden = false
     }
 
