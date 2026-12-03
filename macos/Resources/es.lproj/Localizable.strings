@@ -197,6 +197,11 @@
 "timefmt_system" = "El del sistema (automático)";
 "timefmt_24" = "24 horas (20:30)";
 "timefmt_12" = "12 horas (8:30 PM)";
+"set_detect" = "Detectar el HDHomeRun";
+"disc_searching" = "Buscando HDHomeRun en la red local…";
+"disc_found" = "HDHomeRun encontrado: %1$@ (%2$@)";
+"disc_none_title" = "No se encontró ningún HDHomeRun en la red local.";
+"disc_none" = "Compruebe que el sintonizador está encendido y conectado a la misma red que este Mac, y que HomeRun Player está permitido en Ajustes del Sistema › Privacidad y seguridad › Red local (macOS 15 y posterior).";
 "set_cat_ac4" = "Sonido ATSC 3.0 (AC-4)";
 "set_ac4" = "Sonido de los canales ATSC 3.0 (AC-4, Estados Unidos): conversión con ffmpeg";
 "ac4_download" = "Descargar ffmpeg AC-4 y activar";

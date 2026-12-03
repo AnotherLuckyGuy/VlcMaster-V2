@@ -5,6 +5,14 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 
 ## Fonctions
 
+- **Détection du HDHomeRun** : bouton « Détecter le HDHomeRun » (⚙ Paramètres, sous l'adresse de la playlist).
+  Protocole de SiliconDust : paquet UDP sur le port 65001 (type 0x0002, tous appareils, CRC32) envoyé deux fois à
+  255.255.255.255 et à l'adresse de diffusion de chaque interface ; chaque réponse (type 0x0003, CRC vérifié) est
+  confirmée par `http://IP/discover.json`. Un tuner : adopté (playlist `http://IP/lineup.m3u` rechargée, message
+  « HDHomeRun trouvé : nom (IP) ») ; plusieurs : menu de choix ; aucun : message (même réseau, et autorisation
+  *Réseau local* dans Réglages Système › Confidentialité et sécurité, macOS 15 et plus récent). Au démarrage, si aucune
+  adresse n'a été saisie et que l'adresse par défaut ne répond pas, la détection est lancée sans rien demander et un
+  tuner unique est adopté.
 - **Lecture** : playlist `http://<ip>/lineup.m3u` (⚙ Paramètres, par défaut `http://192.168.1.90/lineup.m3u`),
   liste des chaînes avec le programme en cours, zapping (◀ ▶, ↑ ↓, Page préc./suiv., numéro au clavier),
   volume (barre, ← →, + −, M = muet), plein écran (F, double-clic, Échap pour sortir ; la barre réapparaît
@@ -55,6 +63,7 @@ Raccourcis avec ⌘ dans le menu « Télévision » (⌘G guide, ⌘E enregistre
 | `Sources/App/GuideWindow.swift` | grille du guide | `guide_ui.h` |
 | `Sources/App/Recorder.swift` | enregistrements et programmation | `record.h`, `sched.h` |
 | `Sources/App/RecordingsWindow.swift` | liste et lecteur des enregistrements | `record.h` |
+| `Sources/Core/Discover.swift` | détection des HDHomeRun (UDP 65001, CRC32, discover.json) | `discover.h` |
 | `Sources/Core/Ac4.swift`, `Sources/App/Ac4Support.swift` | son AC-4 : détection, installation du zip, relais local ffmpeg, option | `ac4.h` |
 | `Sources/App/TunerWindow.swift`, `SettingsWindow.swift`, `TracksMenu.swift`, `TVPlayer.swift`, `AppDelegate.swift`, `L10n.swift` | tuner, paramètres, langues, lecteur VLCKit, menus, textes et réglages | |
 | `Resources/*.lproj/Localizable.strings` | textes (générés) | `lang_table.h` |
@@ -112,6 +121,8 @@ macOS demande aussi l'accès au **réseau local** (nécessaire pour joindre le t
   clés de pistes. Avec `FAKE_TUNER=http://127.0.0.1:8090` (faux tuner lancé par
   `python3 tools/fake_tuner.py 8090`) : infos du tuner, scan complet, arrêt du scan, guide paginé.
   Le test refuse toute adresse autre que `127.0.0.1` / `localhost` : jamais de scan sur un vrai tuner.
+- Détection (`DiscoverTests`) : paquet et CRC32 (valeurs de référence de zlib), analyse des réponses (bonne, CRC faux,
+  requête, tronquée), échange UDP avec un faux tuner sur `127.0.0.1` (réponse en double comptée une fois).
 - Son AC-4 (`Ac4Tests`) : détection par codecs, installation d'un zip (SHA-256 bon et mauvais), relais local avec un
   faux ffmpeg (flux servi, ancienne génération refusée, ffmpeg arrêté au zapping et à l'arrêt) ; avec le vrai ffmpeg
   AC-4 dans `ffmpeg-ac4-macos.yml` (`FFMPEG_AC4`, `AC4_SRC`) : flux MPEG-TS relayé, son converti en AC-3.

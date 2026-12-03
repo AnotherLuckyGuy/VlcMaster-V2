@@ -80,6 +80,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var floatPanel: NSPanel?
     private var fullScreen = false
     private var ac4Timer: Timer?
+    private var autoDiscoverTried = false
+    private var afterLoadOSD: String?
     private var ac4URL = ""
 
     // vues
@@ -289,7 +291,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                     self.showOSD(L("playlist_empty"), seconds: 30)
                     return
                 }
-                self.hideOSD()
+                if let m = self.afterLoadOSD { self.showOSD(m, seconds: 6) } else { self.hideOSD() }
+                self.afterLoadOSD = nil
                 if self.current == nil || !l.contains(where: { $0.url == self.current?.url }) {
                     let last = Prefs.lastChannel
                     let found = Prefs.resume ? l.first(where: { $0.url == last || $0.label == last }) : nil
@@ -300,9 +303,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 }
                 if Prefs.showGuide { self.loadGuide(force: true) }
             } catch {
+                // Adresse jamais saisie et tuner par défaut muet : détection automatique, une fois
+                if !self.autoDiscoverTried && (Prefs.d.string(forKey: "playlist_url") ?? "").isEmpty {
+                    self.autoDiscoverTried = true
+                    let msg = L("playlist_error", Net.describe(error))
+                    Task {
+                        let r = await Discover.find()
+                        if r.count == 1 { self.adoptTuner(r[0]) } else { self.showOSD(msg, seconds: 60) }
+                    }
+                    return
+                }
                 self.showOSD(L("playlist_error", Net.describe(error)), seconds: 60)
             }
         }
+    }
+
+    /** Tuner détecté : sa lineup devient la playlist, rechargée tout de suite (avec le guide). */
+    func adoptTuner(_ t: FoundTuner) {
+        Prefs.playlistURL = t.playlistURL
+        guide = GuideData()
+        afterLoadOSD = L("disc_found", t.displayName, t.ip)
+        loadPlaylist()
     }
 
     func loadGuide(force: Bool = false, then: (() -> Void)? = nil) {

@@ -197,6 +197,11 @@
 "timefmt_system" = "System setting (automatic)";
 "timefmt_24" = "24-hour (20:30)";
 "timefmt_12" = "12-hour (8:30 PM)";
+"set_detect" = "Detect HDHomeRun";
+"disc_searching" = "Looking for HDHomeRun tuners on the local network…";
+"disc_found" = "HDHomeRun found: %1$@ (%2$@)";
+"disc_none_title" = "No HDHomeRun found on the local network.";
+"disc_none" = "Check that the tuner is on and connected to the same network as this Mac, and that HomeRun Player is allowed in System Settings › Privacy & Security › Local Network (macOS 15 and later).";
 "set_cat_ac4" = "ATSC 3.0 sound (AC-4)";
 "set_ac4" = "ATSC 3.0 channel sound (AC-4, United States): conversion with ffmpeg";
 "ac4_download" = "Download ffmpeg AC-4 and enable";
