@@ -164,6 +164,7 @@ S = {
 "set_guide_help": ["Programme en cours sous chaque chaîne (service guide de SiliconDust)", "Current programme under each channel (SiliconDust guide service)", "Programa actual bajo cada canal (servicio de guía de SiliconDust)", "Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)", "Programma in corso sotto ogni canale (servizio guida di SiliconDust)", "Programa atual sob cada canal (serviço de guia da SiliconDust)"],
 "set_margin": ["Marge après la fin de l'émission", "Margin after the end of the programme", "Margen tras el final del programa", "Puffer nach Sendungsende", "Margine dopo la fine del programma", "Margem após o fim do programa"],
 "set_lang": ["Langue / Language", "Language", "Idioma", "Sprache", "Lingua", "Idioma"],
+"set_timefmt": ["Format de l'heure", "Time format", "Formato de hora", "Zeitformat", "Formato dell'ora", "Formato da hora"],
 "set_tuner_help": ["Modèle, firmware, scan des chaînes", "Model, firmware, channel scan", "Modelo, firmware, búsqueda de canales", "Modell, Firmware, Sendersuchlauf", "Modello, firmware, ricerca canali", "Modelo, firmware, procura de canais"],
 "set_updchk": ["Signaler les nouvelles versions", "Report new versions", "Avisar de nuevas versiones", "Neue Versionen melden", "Segnala nuove versioni", "Avisar de novas versões"],
 "set_updnow": ["Vérifier maintenant", "Check now", "Comprobar ahora", "Jetzt prüfen", "Verifica ora", "Verificar agora"],
@@ -208,8 +209,16 @@ ARRAYS = {
 "lang_labels": [
     [d, "Français", "English", "Español", "Deutsch", "Italiano", "Português"] for d in
     ["Langue du système", "System language", "Idioma del sistema", "Systemsprache", "Lingua di sistema", "Idioma do sistema"]],
+"timefmt_labels": [
+    ["Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)"],
+    ["System setting (automatic)", "24-hour (20:30)", "12-hour (8:30 PM)"],
+    ["El del sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)"],
+    ["Wie im System (automatisch)", "24 Stunden (20:30)", "12 Stunden (8:30 PM)"],
+    ["Quello di sistema (automatico)", "24 ore (20:30)", "12 ore (8:30 PM)"],
+    ["O do sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)"]],
 }
 ARRAY_VALUES = {
+"timefmt_values": ["0", "1", "2"],
 "cache_values": ["300", "1000", "2000", "3000", "5000"],
 "deint_values": ["off", "yadif", "yadif2x", "bob", "linear", "blend"],
 "aspect_values": ["", "16:9", "4:3", "16:10", "21:9", "235:100"],

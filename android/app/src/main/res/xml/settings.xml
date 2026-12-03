@@ -89,6 +89,14 @@
             app:persistent="false"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="time_fmt"
+            app:title="@string/set_timefmt"
+            app:entries="@array/timefmt_labels"
+            app:entryValues="@array/timefmt_values"
+            app:defaultValue="0"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/set_cat_tuner" app:iconSpaceReserved="false">

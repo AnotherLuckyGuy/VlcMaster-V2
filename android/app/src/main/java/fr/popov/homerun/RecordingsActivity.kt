@@ -2,7 +2,6 @@ package fr.popov.homerun
 
 import android.content.Intent
 import android.os.Bundle
-import android.text.format.DateFormat
 import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.View
@@ -15,7 +14,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Date
 
 /** Liste des enregistrements : en cours (arrêter) et terminés (lire, supprimer). */
 class RecordingsActivity : AppCompatActivity() {
@@ -96,8 +94,7 @@ class RecordingsActivity : AppCompatActivity() {
                     val f = it.f
                     vh.t1.text = f.nameWithoutExtension
                     val pos2 = RecPlayerActivity.savedPos(ctx, f)
-                    val date = DateFormat.getMediumDateFormat(ctx).format(Date(f.lastModified())) + " " +
-                        DateFormat.getTimeFormat(ctx).format(Date(f.lastModified()))
+                    val date = TimeFmt.dateTime(f.lastModified() / 1000)
                     vh.t2.text = date + " · " + Formatter.formatShortFileSize(ctx, f.length()) +
                         (if (pos2 > 0) " · " + getString(R.string.rec_resume_at, RecPlayerActivity.fmt(pos2)) else "")
                     vh.itemView.setOnClickListener {

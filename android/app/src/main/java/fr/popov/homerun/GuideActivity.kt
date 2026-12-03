@@ -24,6 +24,7 @@ class GuideActivity : AppCompatActivity() {
         grid = findViewById(R.id.grid)
         info = findViewById(R.id.info)
         grid.onPick = { ch, p -> pick(ch, p) }
+        grid.onWatch = { ch -> watch(ch) }
         load(false)
     }
 
@@ -61,7 +62,8 @@ class GuideActivity : AppCompatActivity() {
             b.setTitle(ch.label).setMessage(R.string.guide_no_data)
         } else {
             val msg = StringBuilder()
-            msg.append(p.timeRange())
+            msg.append(TimeFmt.dayLabel(p.start)).append("  ").append(p.timeRange())
+                .append("  (").append((p.end - p.start) / 60).append(" min)")
             p.episode?.let { msg.append("\n").append(it) }
             p.synopsis?.let { msg.append("\n\n").append(it) }
             b.setTitle("${ch.label} — ${p.title}").setMessage(msg)
@@ -74,12 +76,15 @@ class GuideActivity : AppCompatActivity() {
                 }
             }
         }
-        b.setPositiveButton(R.string.guide_watch) { _, _ ->
-            startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PLAY, ch.url)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            finish()
-        }
+        b.setPositiveButton(R.string.guide_watch) { _, _ -> watch(ch) }
         b.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /** Regarder la chaîne (bouton « Regarder », ou toucher / OK sur la colonne des chaînes). */
+    private fun watch(ch: Channel) {
+        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PLAY, ch.url)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
     }
 
     override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {

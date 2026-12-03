@@ -137,6 +137,7 @@
     <string name="set_guide_help">Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)</string>
     <string name="set_margin">Puffer nach Sendungsende</string>
     <string name="set_lang">Sprache</string>
+    <string name="set_timefmt">Zeitformat</string>
     <string name="set_tuner_help">Modell, Firmware, Sendersuchlauf</string>
     <string name="set_updchk">Neue Versionen melden</string>
     <string name="set_updnow">Jetzt prüfen</string>
@@ -191,5 +192,10 @@
         <item>Deutsch</item>
         <item>Italiano</item>
         <item>Português</item>
+    </string-array>
+    <string-array name="timefmt_labels">
+        <item>Wie im System (automatisch)</item>
+        <item>24 Stunden (20:30)</item>
+        <item>12 Stunden (8:30 PM)</item>
     </string-array>
 </resources>

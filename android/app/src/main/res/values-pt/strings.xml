@@ -137,6 +137,7 @@
     <string name="set_guide_help">Programa atual sob cada canal (serviço de guia da SiliconDust)</string>
     <string name="set_margin">Margem após o fim do programa</string>
     <string name="set_lang">Idioma</string>
+    <string name="set_timefmt">Formato da hora</string>
     <string name="set_tuner_help">Modelo, firmware, procura de canais</string>
     <string name="set_updchk">Avisar de novas versões</string>
     <string name="set_updnow">Verificar agora</string>
@@ -191,5 +192,10 @@
         <item>Deutsch</item>
         <item>Italiano</item>
         <item>Português</item>
+    </string-array>
+    <string-array name="timefmt_labels">
+        <item>O do sistema (automático)</item>
+        <item>24 horas (20:30)</item>
+        <item>12 horas (8:30 PM)</item>
     </string-array>
 </resources>

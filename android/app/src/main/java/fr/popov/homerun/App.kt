@@ -29,6 +29,17 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        TimeFmt.refresh(this)
+        // Format de l'heure : relu à chaque reprise d'un écran (réglage du système ou de Paramètres changé)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityResumed(a: android.app.Activity) = TimeFmt.refresh(a)
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityStarted(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivityStopped(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
@@ -81,6 +92,8 @@ class Prefs(val sp: SharedPreferences) {
     val resume: Boolean get() = sp.getBoolean("resume", true)
     val showGuide: Boolean get() = sp.getBoolean("show_guide", true)
     val recMargin: Int get() = sp.getString("rec_margin", "10")!!.toIntOrNull() ?: 10
+    /** Format de l'heure : 0 = celui du système, 1 = 24 h, 2 = 12 h (TimeFmt). */
+    val timeFmt: Int get() = (sp.getString("time_fmt", "0")!!.toIntOrNull() ?: 0).coerceIn(0, 2)
     val checkUpdates: Boolean get() = sp.getBoolean("check_updates", true)
     var lastChannel: String
         get() = sp.getString("last_channel", "")!!

@@ -3,9 +3,6 @@ package fr.popov.homerun
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Un programme du guide (heures en secondes depuis 1970, UTC). */
 data class Prog(val start: Long, val end: Long, val title: String, val episode: String?, val synopsis: String?) {
@@ -17,7 +14,8 @@ class GuideCh(val num: String, val name: String) {
 }
 
 fun nowEpoch(): Long = System.currentTimeMillis() / 1000
-fun hm(t: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(t * 1000))
+/** Heure au format choisi (TimeFmt). */
+fun hm(t: Long): String = TimeFmt.time(t)
 
 /**
  * Guide TV — service guide de SiliconDust (api.hdhomerun.com), interrogé avec le
