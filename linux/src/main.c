@@ -35,8 +35,10 @@ static struct {
     int *vis, nvis;
     const char **grp;         /* group-title (ou GRP_NONE) dans l'ordre d'apparition */
     int *grp_cnt, ngrp;       /* ngrp = 0 : pas de filtre */
-    GtkWidget *grp_dd;
-    gboolean grp_lock;
+    GtkWidget *grp_dd, *pl_dd;
+    gboolean grp_lock, pl_lock;
+    int pl_map[NPL];          /* ligne du menu des playlists → playlist */
+    char *guide_key;          /* source du guide affiché : « X:adresse XMLTV », « H:tuner » ou "" */
     /* chaîne IPTV muette : média ouvert (Opening) et chaîne jamais lue depuis qu'on l'a choisie */
     gboolean media_up, ever_played;
 } ui;
@@ -112,10 +114,17 @@ const char *day_name(gint64 t, gboolean abbr)
     return TA(abbr ? A_days_short : A_days)[w];
 }
 
+const GuideCh *app_guide_ch(int idx)
+{
+    if (idx < 0 || idx >= app.ch.n) return NULL;
+    int k = app.ch.v[idx].gi;
+    return k >= 0 && k < app.guide.n ? &app.guide.ch[k] : NULL;
+}
+
 const Prog *app_prog_at(int idx, gint64 t)
 {
-    if (idx < 0 || idx >= app.ch.n || !cfg.show_guide) return NULL;
-    return guide_at(guide_find(&app.guide, app.ch.v[idx].num), t);
+    if (!cfg.show_guide) return NULL;
+    return guide_at(app_guide_ch(idx), t);
 }
 
 static char *ch_label(int idx)
@@ -186,7 +195,7 @@ static void update_hud(void)
     }
     gtk_widget_set_visible(ui.hud_prog, p != NULL);
     gtk_widget_set_visible(ui.hud_bar, p != NULL);
-    const GuideCh *gc = cfg.show_guide ? guide_find(&app.guide, app.ch.v[app.cur].num) : NULL;
+    const GuideCh *gc = cfg.show_guide ? app_guide_ch(app.cur) : NULL;
     const Prog *n = guide_next(gc, p ? p->end : now);
     if (n) {
         char *a = hm(n->start);
@@ -345,6 +354,7 @@ static void fill_group_dd(void)
 }
 
 static void build_list(void);
+static void fill_pl_dd(void);
 
 static void select_row(int idx)
 {
@@ -828,6 +838,14 @@ static void pl_done(gpointer p)
 {
     PlJob *j = p;
     ui.playlist_busy = FALSE;
+    if (g_strcmp0(j->url, cfg.playlist_url)) {         /* playlist changée pendant le chargement : la nouvelle */
+        g_free(j->url);
+        g_free(j->text);
+        g_free(j->err);
+        g_free(j);
+        app_reload_playlist();
+        return;
+    }
     if (j->text) {
         ChannelList l;
         playlist_parse(j->text, &l);
@@ -835,9 +853,11 @@ static void pl_done(gpointer p)
         app.ch = l;
         app.cur = app.last = -1;
         app.pip_idx = -1;
+        guide_link(&app.ch, &app.guide);
         rebuild_groups();
         rebuild_visible();
         fill_group_dd();
+        fill_pl_dd();
         build_list();
         g_message("playlist : %d chaînes (%s)", l.n, cfg.playlist_url);
         if (ui.ngrp) g_message("groupes : %d, filtre « %s », %d chaînes affichées", ui.ngrp, cfg.group, ui.nvis);
@@ -881,30 +901,89 @@ void app_reload_playlist(void)
     bg_run(pl_work, pl_done, j);
 }
 
-typedef struct { char *base; Guide g; int r; char *err; } GdJob;
+/* ---- guide : SiliconDust (tuner) ou XMLTV (choisi pour la playlist, sinon annoncé par elle : url-tvg) ---- */
+typedef struct { char *base, *xml, *key; Guide g; int r; char *err; } GdJob;
+
+static const char *xmltv_err_text(int e)
+{
+    switch (e) {
+    case XMLTV_ERR_TOOBIG: return T(S_xmltv_toobig);
+    case XMLTV_ERR_NOMEM: return T(S_xmltv_nomem);
+    case XMLTV_ERR_EMPTY_ZIP: return T(S_xmltv_empty_zip);
+    case XMLTV_ERR_METHOD: return T(S_xmltv_method);
+    default: return T(S_xmltv_damaged);
+    }
+}
 
 static void gd_work(gpointer p)
 {
     GdJob *j = p;
-    char *e = NULL;
-    j->r = guide_load(j->base, net_fetch, NULL, now_s(), &j->g, &e);
-    j->err = g_strdup(e);
-    free(e);
+    if (!j->xml) {
+        char *e = NULL;
+        j->r = guide_load(j->base, net_fetch, NULL, now_s(), &j->g, &e);
+        j->err = g_strdup(e);
+        free(e);
+        return;
+    }
+    /* XMLTV : adresse http(s) ou fichier local (chemin ou file://) */
+    j->r = GUIDE_ERR_SERVICE;
+    gsize len = 0;
+    char *buf = NULL;
+    if (strstr(j->xml, "://") && g_ascii_strncasecmp(j->xml, "file:", 5)) buf = net_get_bin(j->xml, 120000, &len, &j->err);
+    else {
+        GError *ge = NULL;
+        char *path = g_ascii_strncasecmp(j->xml, "file:", 5) ? g_strdup(j->xml) : g_filename_from_uri(j->xml, NULL, &ge);
+        if (path && !g_file_get_contents(path, &buf, &len, &ge)) buf = NULL;
+        if (!buf) j->err = g_strdup(ge ? ge->message : "?");
+        if (ge) g_error_free(ge);
+        g_free(path);
+    }
+    if (!buf) return;
+    size_t xl = 0;
+    int xe = 0;
+    char *x = xml_unpack(buf, len, &xl, &xe);
+    g_free(buf);
+    if (!x) { j->err = g_strdup(xmltv_err_text(xe)); return; }
+    if (!strstr(x, "<tv")) j->err = g_strdup(T(S_xmltv_not));
+    else if (xmltv_parse(x, now_s(), &j->g) > 0) j->r = GUIDE_OK;
+    else j->err = g_strdup(T(S_xmltv_noprog));
+    free(x);
+#ifdef __GLIBC__
+    malloc_trim(0);                  /* le document XML (souvent des centaines de Mo) est rendu au système */
+#endif
+}
+
+static char *guide_status_text(int linked)
+{
+    if (!app.guide.xml || !app.guide.n) return NULL;
+    GDateTime *d = g_date_time_new_from_unix_local(app.guide.max_end);
+    char *t = hm(app.guide.max_end);
+    char *s = TF(S_xmltv_linked, linked, day_name(app.guide.max_end, FALSE), d ? g_date_time_get_day_of_month(d) : 0, t);
+    g_free(t);
+    if (d) g_date_time_unref(d);
+    return s;
 }
 
 static void gd_done(gpointer p)
 {
     GdJob *j = p;
     ui.guide_busy = FALSE;
-    if (j->r == GUIDE_OK) {
+    if (g_strcmp0(j->key, ui.guide_key)) {           /* autre playlist ou autre guide entre-temps */
+        guide_free(&j->g);
+    } else if (j->r == GUIDE_OK) {
         guide_free(&app.guide);
         app.guide = j->g;
         app.guide_loaded_at = now_s();
-        guide_window_set_status(NULL);
-        g_message("guide : %d chaînes, jusqu'à %lld", app.guide.n, (long long)app.guide.max_end);
+        int linked = guide_link(&app.ch, &app.guide);
+        char *s = guide_status_text(linked);
+        guide_window_set_status(s);
+        g_message("guide%s : %d chaînes, %d reliées, jusqu'à %lld", app.guide.xml ? " XMLTV" : "", app.guide.n, linked,
+                  (long long)app.guide.max_end);
+        g_free(s);
     } else {
         guide_free(&j->g);
-        int id = j->r == GUIDE_ERR_NO_TUNER ? S_guide_err_no_tuner : j->r == GUIDE_ERR_SERVICE ? S_guide_err_service : S_guide_err_empty;
+        int id = j->xml ? S_guide_err_service : j->r == GUIDE_ERR_NO_TUNER ? S_guide_err_no_tuner
+               : j->r == GUIDE_ERR_SERVICE ? S_guide_err_service : S_guide_err_empty;
         char *s = TF(id, j->err ? j->err : "");
         guide_window_set_status(s);
         g_message("%s", s);
@@ -914,33 +993,129 @@ static void gd_done(gpointer p)
     if (gtk_widget_get_visible(ui.hud)) update_hud();
     guide_window_refresh();
     g_free(j->base);
+    g_free(j->xml);
+    g_free(j->key);
     g_free(j->err);
     g_free(j);
+}
+
+static void guide_clear(void)
+{
+    guide_free(&app.guide);
+    app.guide_loaded_at = 0;
+    ui.guide_try_at = 0;
+    guide_link(&app.ch, NULL);
 }
 
 void app_refresh_guide(gboolean force)
 {
     if (!cfg.show_guide || ui.guide_busy) return;
+    char xml[2048];
+    snprintf(xml, sizeof xml, "%s", pl_epg());
+    if (!xml[0]) pick_tvg(app.ch.tvg_list, user_country(), xml, sizeof xml);
+    char *base = xml[0] ? NULL : cfg_tuner_base();
+    char *key = xml[0] ? g_strconcat("X:", xml, NULL) : base ? g_strconcat("H:", base, NULL) : g_strdup("");
+    if (g_strcmp0(key, ui.guide_key)) {              /* autre source : l'ancien guide ne vaut plus */
+        guide_clear();
+        g_free(ui.guide_key);
+        ui.guide_key = g_strdup(key);
+        force = TRUE;
+        refresh_list_progs();
+        guide_window_refresh();
+    }
+    if (!*key) {
+        guide_window_set_status(T(S_guide_need_xmltv));
+        g_free(key);
+        return;
+    }
     gint64 now = now_s();
-    gboolean stale = app.guide_loaded_at == 0 || now - app.guide_loaded_at > 3 * 3600 || app.guide.max_end < now + 6 * 3600;
-    if (!force && (!stale || now - ui.guide_try_at < 600)) return;
-    char *base = cfg_tuner_base();
-    if (!base) return;
+    gboolean stale = xml[0] ? app.guide_loaded_at == 0 || now - app.guide_loaded_at > 6 * 3600   /* XMLTV : toutes les 6 h */
+                            : app.guide_loaded_at == 0 || now - app.guide_loaded_at > 3 * 3600 || app.guide.max_end < now + 6 * 3600;
+    if (!force && (!stale || now - ui.guide_try_at < 600)) { g_free(base); g_free(key); return; }
     ui.guide_try_at = now;
     ui.guide_busy = TRUE;
-    guide_window_set_status(T(S_guide_loading));
+    if (!app.guide.n) guide_window_set_status(T(S_guide_loading));
     GdJob *j = g_new0(GdJob, 1);
     j->base = base;
+    j->xml = xml[0] ? g_strdup(xml) : NULL;
+    j->key = key;
     bg_run(gd_work, gd_done, j);
+}
+
+/* ---- playlists mémorisées : menu au-dessus de la liste (2 playlists ou plus), Ctrl+1…5, ⚙ Paramètres ---- */
+static void fill_pl_dd(void)
+{
+    ui.pl_lock = TRUE;
+    GtkStringList *sl = gtk_string_list_new(NULL);
+    int n = 0, sel = 0;
+    for (int i = 0; i < NPL; i++) {
+        if (!*pl_url(i) && i != cfg.pl_cur) continue;
+        char *t = pl_label(i);
+        gtk_string_list_append(sl, t);
+        g_free(t);
+        if (i == cfg.pl_cur) sel = n;
+        ui.pl_map[n++] = i;
+    }
+    gtk_drop_down_set_model(GTK_DROP_DOWN(ui.pl_dd), G_LIST_MODEL(sl));
+    g_object_unref(sl);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(ui.pl_dd), (guint)sel);
+    gtk_widget_set_visible(ui.pl_dd, pl_count() >= 2);
+    ui.pl_lock = FALSE;
+}
+
+void app_playlists_changed(void) { fill_pl_dd(); }
+
+static gboolean pl_switch_idle(gpointer p)
+{
+    app_pl_switch(GPOINTER_TO_INT(p));
+    return G_SOURCE_REMOVE;
+}
+
+static void on_pl_changed(GObject *o, GParamSpec *ps, gpointer ud)
+{
+    (void)ps; (void)ud;
+    if (ui.pl_lock) return;
+    guint sel = gtk_drop_down_get_selected(GTK_DROP_DOWN(o));
+    if (sel < NPL) g_idle_add(pl_switch_idle, GINT_TO_POINTER(ui.pl_map[sel]));   /* après le signal (menu refait) */
+}
+
+/* Passe à la playlist i : sa liste de chaînes, son guide, son groupe et sa dernière chaîne. */
+void app_pl_switch(int i)
+{
+    if (i < 0 || i >= NPL || i == cfg.pl_cur) return;
+    cfg_set(&cfg.pl_url[cfg.pl_cur], cfg.playlist_url);
+    cfg_set(&cfg.pl_last[cfg.pl_cur], cfg.last_channel);
+    cfg_set(&cfg.pl_group[cfg.pl_cur], cfg.group);
+    cfg.pl_cur = i;
+    cfg_set(&cfg.playlist_url, cfg.pl_url[i]);
+    cfg_set(&cfg.last_channel, cfg.pl_last[i]);
+    cfg_set(&cfg.group, cfg.pl_group[i]);
+    cfg_save();
+    stop_main();
+    stop_pip();
+    /* les chaînes de l'autre playlist ne sont plus dans la liste */
+    playlist_free(&app.ch);
+    memset(&app.ch, 0, sizeof app.ch);
+    app.cur = app.last = -1;
+    rebuild_groups();
+    rebuild_visible();
+    fill_group_dd();
+    build_list();
+    fill_pl_dd();
+    app_reload_playlist();
+    app_refresh_guide(FALSE);
+    settings_playlist_changed(NULL);
+    char *t = pl_label(i);
+    app_flash(t);
+    g_free(t);
 }
 
 void app_options_changed(gboolean playlist_changed)
 {
     if (playlist_changed) {
-        guide_free(&app.guide);
-        app.guide_loaded_at = 0;
-        ui.guide_try_at = 0;
+        guide_clear();
         app_reload_playlist();
+        fill_pl_dd();
         return;
     }
     if (!cfg.show_guide) refresh_list_progs();
@@ -1052,6 +1227,14 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
 {
     (void)c; (void)code; (void)ud;
     if (menu_any_open()) return FALSE;
+    if ((st & GDK_CONTROL_MASK) && !(st & (GDK_ALT_MASK | GDK_SUPER_MASK)) &&
+        ((kv >= GDK_KEY_1 && kv <= GDK_KEY_5) || (kv >= GDK_KEY_KP_1 && kv <= GDK_KEY_KP_5) || (code >= 10 && code <= 14))) {
+        /* rangée des chiffres par sa position (clavier AZERTY : Ctrl+& …), ou pavé numérique */
+        int i = kv >= GDK_KEY_KP_1 && kv <= GDK_KEY_KP_5 ? (int)(kv - GDK_KEY_KP_1)
+              : kv >= GDK_KEY_1 && kv <= GDK_KEY_5 ? (int)(kv - GDK_KEY_1) : (int)code - 10;
+        if (*pl_url(i)) app_pl_switch(i);                 /* Ctrl+1…5 : playlist mémorisée */
+        return TRUE;
+    }
     if (st & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK)) return FALSE;
     guint k = gdk_keyval_to_lower(kv);
     if ((k >= GDK_KEY_0 && k <= GDK_KEY_9) || (k >= GDK_KEY_KP_0 && k <= GDK_KEY_KP_9)) {
@@ -1321,6 +1504,13 @@ static void build_ui(void)
     gtk_label_set_xalign(GTK_LABEL(ui.count_lbl), 1);
     gtk_box_append(GTK_BOX(hdr), ui.count_lbl);
     gtk_box_append(GTK_BOX(ui.side), hdr);
+    ui.pl_dd = gtk_drop_down_new(G_LIST_MODEL(gtk_string_list_new(NULL)), NULL);
+    gtk_widget_set_margin_start(ui.pl_dd, 8);
+    gtk_widget_set_margin_end(ui.pl_dd, 8);
+    gtk_widget_set_margin_bottom(ui.pl_dd, 6);
+    gtk_widget_set_tooltip_text(ui.pl_dd, "Ctrl+1…5");
+    g_signal_connect(ui.pl_dd, "notify::selected", G_CALLBACK(on_pl_changed), NULL);
+    gtk_box_append(GTK_BOX(ui.side), ui.pl_dd);
     ui.grp_dd = gtk_drop_down_new(G_LIST_MODEL(gtk_string_list_new(NULL)), NULL);
     gtk_widget_set_margin_start(ui.grp_dd, 8);
     gtk_widget_set_margin_end(ui.grp_dd, 8);

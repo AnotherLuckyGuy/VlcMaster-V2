@@ -23,7 +23,7 @@ static struct {
 
 static const GuideCh *row_ch(int r)
 {
-    return r >= 0 && r < app.ch.n ? guide_find(&app.guide, app.ch.v[r].num) : NULL;
+    return app_guide_ch(r);
 }
 
 static double tx(gint64 t) { return NAME_W + (double)(t - G.t0) / 60.0 * PX_MIN; }

@@ -364,6 +364,83 @@ static void test_iptv(void)
     CHECK(is_web_link("https://YOUTU.BE/abc") && is_web_link("http://dai.ly/x") && !is_web_link("http://192.168.1.90:5004/auto/v1"));
 }
 
+#include "xmltv_data.h"
+
+static void check_xml_guide(const char *what, char *x)
+{
+    Guide g;
+    long long now = xmltv_time("20261203203000 +0100");
+    CHECK(now == 1796326200LL);
+    int n = xmltv_parse(x, now, &g);
+    printf("  XMLTV (%s) : %d chaînes\n", what, n);
+    CHECK(n == 3 && g.xml == 1);
+    if (n != 3) { guide_free(&g); return; }
+    CHECKS(g.ch[0].id, "TF1.fr");
+    CHECKS(g.ch[0].key[0], "tf1");
+    CHECKS(g.ch[1].key[0], "canalplus");
+    CHECKS(g.ch[1].key[1], "canalplus");
+    CHECKS(g.ch[2].key[0], "tf1seriesfilms");
+    CHECK(g.ch[0].n == 2);                                  /* chevauchement retiré, programme de 2020 ignoré */
+    CHECKS(g.ch[0].p[0].title, "Journal & météo");
+    CHECKS(g.ch[0].p[0].episode, "Edition (S02E05)");
+    CHECKS(g.ch[0].p[0].synopsis, "Les <infos>");
+    CHECKS(g.ch[0].p[1].title, "Film");
+    CHECK(g.max_end == xmltv_time("20261203223000 +0100"));
+    const Prog *p = guide_at(&g.ch[0], now);
+    CHECK(p && !strcmp(p->title, "Journal & météo"));
+    ChannelList l;
+    CHECK(playlist_parse("#EXTM3U\n"
+                         "#EXTINF:-1 channel-number=\"1\",1 TF1\nhttp://h/auto/v1\n"
+                         "#EXTINF:-1,Canal+ HD\nhttp://h/x\n"
+                         "#EXTINF:-1 tvg-id=\"c+.FR\",Autre nom\nhttp://h/y\n"
+                         "#EXTINF:-1 channel-number=\"16\",16 TF1 Séries Fil\nhttp://h/auto/v16\n"
+                         "#EXTINF:-1,France 2\nhttp://h/z\n", &l) == 5);
+    CHECK(guide_link(&l, &g) == 4);
+    CHECK(l.v[0].gi == 0 && l.v[1].gi == 1 && l.v[2].gi == 1 && l.v[3].gi == 2 && l.v[4].gi == -1);
+    playlist_free(&l);
+    guide_free(&g);
+}
+
+static void test_xmltv(void)
+{
+    char k[48];
+    norm_key("Ça c'est l'Équipe 4K", k, sizeof k); CHECKS(k, "cacestlequipe");
+    norm_key("ARTE  FHD", k, sizeof k); CHECKS(k, "arte");
+    norm_key("HD", k, sizeof k); CHECKS(k, "hd");                 /* nom réduit au suffixe : gardé */
+    norm_key("Straße", k, sizeof k); CHECKS(k, "strasse");
+    CHECK(xmltv_time("20261203200000") == 1796328000LL);
+    CHECK(xmltv_time("202612032000 -0500") == 1796346000LL);       /* secondes absentes, fuseau négatif */
+    CHECK(xmltv_time("2026xx") == 0);
+
+    size_t n;
+    int err;
+    char *x = xml_unpack((const char *)XML_RAW, sizeof XML_RAW - 1, &n, &err);
+    CHECK(x && n == sizeof XML_RAW - 1 && !err);
+    if (x) { check_xml_guide("brut", x); free(x); }
+    x = xml_unpack((const char *)XML_GZ, sizeof XML_GZ, &n, &err);
+    CHECK(x && n == sizeof XML_RAW - 1);
+    if (x) { CHECK(!memcmp(x, XML_RAW, n)); check_xml_guide(".gz", x); free(x); }
+    x = xml_unpack((const char *)XML_ZIP, sizeof XML_ZIP, &n, &err);
+    CHECK(x && n == sizeof XML_RAW - 1);                           /* guide.xml choisi, pas readme.txt */
+    if (x) { CHECK(!memcmp(x, XML_RAW, n)); check_xml_guide(".zip", x); free(x); }
+    /* archive tronquée */
+    x = xml_unpack((const char *)XML_GZ, sizeof XML_GZ / 2, &n, &err);
+    CHECK(!x && (err == XMLTV_ERR_DAMAGED || err == XMLTV_ERR_TOOBIG));
+    free(x);
+    /* SiliconDust : par numéro (ou chiffres en tête du nom) */
+    Guide g = { 0 };
+    g.ch = calloc(2, sizeof *g.ch);
+    g.n = g.cap = 2;
+    g.ch[0].num = strdup("2");
+    g.ch[1].num = strdup("5.1");
+    ChannelList l;
+    CHECK(playlist_parse("#EXTM3U\n#EXTINF:-1,2 France 2\nhttp://h/auto/v2\n"
+                         "#EXTINF:-1 channel-number=\"5.1\",5.1 France 5\nhttp://h/auto/v5.1\n", &l) == 2);
+    CHECK(guide_link(&l, &g) == 2 && l.v[0].gi == 0 && l.v[1].gi == 1);
+    playlist_free(&l);
+    guide_free(&g);
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -390,6 +467,7 @@ int main(int argc, char **argv)
     test_discover();
     test_timefmt();
     test_iptv();
+    test_xmltv();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);

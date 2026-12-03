@@ -40,6 +40,7 @@
 extern gboolean hr_debug;                        /* HR_DEBUG=1 : messages de diagnostic */
 
 /* ---- config.c ---------------------------------------------------------- */
+#define NPL 5                                    /* playlists mémorisées (⚙ Paramètres, Ctrl+1…5) */
 typedef struct {
     char *playlist_url;
     gboolean resume, hw, show_guide, check_updates, panel, ac4;
@@ -51,11 +52,18 @@ typedef struct {
     char *group;                                 /* filtre de groupe (playlists IPTV) : "" = pas encore choisi, "*" = toutes,
                                                     ":none:" = sans groupe, sinon group-title */
     gboolean show_web;                           /* afficher les liens YouTube, Dailymotion et Twitch */
+    /* playlists mémorisées : playlist_url, last_channel et group sont ceux de la playlist pl_cur */
+    int pl_cur;
+    char *pl_name[NPL], *pl_url[NPL], *pl_epg[NPL], *pl_last[NPL], *pl_group[NPL];
 } Config;
 extern Config cfg;
 void cfg_load(void);
 void cfg_save(void);
 void cfg_set(char **field, const char *value);   /* remplace une chaîne de Config */
+const char *pl_url(int i);                       /* adresse de la playlist i ("" si vide) */
+int pl_count(void);                              /* playlists renseignées */
+char *pl_label(int i);                           /* « 2 · nom », sinon l'hôte ou le nom du fichier (g_free) */
+const char *pl_epg(void);                        /* guide XMLTV choisi pour la playlist en cours, "" si aucun */
 char *cfg_tuner_base(void);                      /* « http://hôte[:port] » ou NULL (g_free) */
 char *cfg_path(const char *name);                /* ~/.config/homerun-player/<name> (g_free) */
 char *cfg_rec_dir(void);                         /* dossier des enregistrements (g_free) */
@@ -119,7 +127,10 @@ void app_apply_deinterlace(libvlc_media_player_t *mp);
 libvlc_media_player_t *app_sound_player(void);
 const Prog *app_prog_at(int idx, gint64 t);
 gint64 now_s(void);
-const char *user_country(void);                 /* « FR » (locale), "" si inconnu */
+const char *user_country(void);
+void app_pl_switch(int i);                       /* passe à la playlist mémorisée i */
+void app_playlists_changed(void);                /* noms / adresses changés : menu des playlists refait */
+const GuideCh *app_guide_ch(int idx);            /* chaîne du guide reliée à la chaîne idx, ou NULL */                 /* « FR » (locale), "" si inconnu */
 char *hm(gint64 t);                              /* heure au format choisi : « 20:30 » ou « 8:30 PM » (g_free) */
 char *dm(gint64 t);                              /* jour / mois dans l'ordre du système : « 03/12 » ou « 12/03 » (g_free) */
 char *date_hm(gint64 t);                         /* date courte + heure (g_free) */

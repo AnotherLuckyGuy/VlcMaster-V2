@@ -7,6 +7,8 @@
 static struct {
     GtkWidget *win, *playlist, *resume, *cache, *hw, *deint, *aspect, *guide, *margin, *recdir, *lang, *upd, *upd_status;
     GtkWidget *timefmt;
+    GtkWidget *plsel, *plname, *epg;        /* playlists mémorisées, guide XMLTV de la playlist */
+    gboolean pl_lock;
     GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
     GtkWidget *ac4, *ac4_dl, *ac4_info;     /* son des chaînes ATSC 3.0 (ac4.c) */
     gboolean ac4_lock;
@@ -147,11 +149,105 @@ static void on_ac4_dl(GtkButton *b, gpointer ud)
     ac4_download();
 }
 
+/* ---- playlists mémorisées et guide XMLTV ------------------------------------------- */
+static void fill_plsel(void)
+{
+    S.pl_lock = TRUE;
+    GtkStringList *sl = gtk_string_list_new(NULL);
+    for (int i = 0; i < NPL; i++) {
+        char *t = pl_label(i);
+        gtk_string_list_append(sl, t);
+        g_free(t);
+    }
+    gtk_drop_down_set_model(GTK_DROP_DOWN(S.plsel), G_LIST_MODEL(sl));
+    g_object_unref(sl);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(S.plsel), (guint)cfg.pl_cur);
+    S.pl_lock = FALSE;
+}
+
+/* Champs de la playlist en cours → réglages ; TRUE si son adresse a changé. */
+static gboolean commit_source(gboolean *epg_changed)
+{
+    char *url = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(S.playlist))));
+    if (!*url && cfg.pl_cur == 0) cfg_set(&url, DEFAULT_PLAYLIST);     /* la première playlist n'est jamais vide */
+    gboolean pl_changed = strcmp(url, cfg.playlist_url) != 0;
+    if (pl_changed) cfg.playlist_user = TRUE;
+    cfg_set(&cfg.playlist_url, url);
+    g_free(url);
+    char *name = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(S.plname))));
+    cfg_set(&cfg.pl_name[cfg.pl_cur], name);
+    g_free(name);
+    char *epg = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(S.epg))));
+    if (epg_changed) *epg_changed = strcmp(epg, cfg.pl_epg[cfg.pl_cur]) != 0;
+    cfg_set(&cfg.pl_epg[cfg.pl_cur], epg);
+    g_free(epg);
+    return pl_changed;
+}
+
+static void source_fields(void)
+{
+    gtk_editable_set_text(GTK_EDITABLE(S.playlist), cfg.playlist_url);
+    gtk_editable_set_text(GTK_EDITABLE(S.plname), cfg.pl_name[cfg.pl_cur]);
+    gtk_editable_set_text(GTK_EDITABLE(S.epg), cfg.pl_epg[cfg.pl_cur]);
+}
+
+static gboolean pl_switch_idle(gpointer p)
+{
+    app_pl_switch((int)GPOINTER_TO_UINT(p));
+    return G_SOURCE_REMOVE;
+}
+
+/* Autre playlist choisie : la saisie de la playlist quittée est gardée, puis on passe à l'autre. */
+static void on_plsel(GObject *o, GParamSpec *ps, gpointer ud)
+{
+    (void)ps; (void)ud;
+    if (S.pl_lock) return;
+    guint sel = gtk_drop_down_get_selected(GTK_DROP_DOWN(o));
+    if (sel >= NPL || (int)sel == cfg.pl_cur) return;
+    gboolean epg_changed = FALSE;
+    commit_source(&epg_changed);
+    cfg_save();
+    /* après le signal du menu (qui sera rempli à nouveau) ; rappelle settings_playlist_changed */
+    g_idle_add(pl_switch_idle, GUINT_TO_POINTER(sel));
+}
+
+static void on_epg_chosen(GObject *src, GAsyncResult *res, gpointer ud)
+{
+    (void)ud;
+    GFile *f = gtk_file_dialog_open_finish(GTK_FILE_DIALOG(src), res, NULL);
+    if (f && S.epg) {
+        char *p = g_file_get_path(f);
+        if (p) gtk_editable_set_text(GTK_EDITABLE(S.epg), p);
+        g_free(p);
+    }
+    if (f) g_object_unref(f);
+}
+
+static void on_epg_browse(GtkButton *b, gpointer ud)
+{
+    (void)b; (void)ud;
+    GtkFileDialog *d = gtk_file_dialog_new();
+    gtk_file_dialog_set_title(d, T(S_xmltv_choose));
+    GtkFileFilter *ff = gtk_file_filter_new();
+    gtk_file_filter_set_name(ff, "XMLTV (*.xml, *.xml.gz, *.zip)");
+    gtk_file_filter_add_suffix(ff, "xml");
+    gtk_file_filter_add_suffix(ff, "gz");
+    gtk_file_filter_add_suffix(ff, "zip");
+    GListStore *fl = g_list_store_new(GTK_TYPE_FILE_FILTER);
+    g_list_store_append(fl, ff);
+    gtk_file_dialog_set_filters(d, G_LIST_MODEL(fl));
+    g_object_unref(fl);
+    g_object_unref(ff);
+    gtk_file_dialog_open(d, GTK_WINDOW(S.win), NULL, on_epg_chosen, NULL);
+    g_object_unref(d);
+}
+
 /* ---- détection du HDHomeRun ---------------------------------------------------- */
 void settings_playlist_changed(const char *status)
 {
     if (!S.win) return;
-    gtk_editable_set_text(GTK_EDITABLE(S.playlist), cfg.playlist_url);
+    fill_plsel();
+    source_fields();
     if (status) gtk_label_set_text(GTK_LABEL(S.disc_status), status);
 }
 
@@ -191,9 +287,8 @@ static void on_disc(GtkButton *b, gpointer ud)
 static gboolean on_close(GtkWindow *w, gpointer ud)
 {
     (void)w; (void)ud;
-    char *url = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(S.playlist))));
-    if (!*url) cfg_set(&url, DEFAULT_PLAYLIST);
-    gboolean pl_changed = strcmp(url, cfg.playlist_url) != 0;
+    gboolean epg_changed = FALSE;
+    gboolean pl_changed = commit_source(&epg_changed);
     const char *lang = dd_value(S.lang, A_lang);
     gboolean lang_changed = strcmp(lang, cfg.lang) != 0;
     int time_fmt = atoi(dd_value(S.timefmt, A_timefmt));
@@ -204,9 +299,6 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     const char *deint = dd_value(S.deint, A_deint), *aspect = dd_value(S.aspect, A_aspect);
     gboolean play_changed = caching != cfg.caching || hw != cfg.hw || strcmp(deint, cfg.deint) || strcmp(aspect, cfg.aspect) ||
                             guide != cfg.show_guide;
-    if (pl_changed) cfg.playlist_user = TRUE;
-    cfg_set(&cfg.playlist_url, url);
-    g_free(url);
     cfg.resume = gtk_switch_get_active(GTK_SWITCH(S.resume));
     cfg.caching = caching;
     cfg.hw = hw;
@@ -222,7 +314,9 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     cfg_save();
     if (lang_changed) ui_message(app.win, T(S_set_lang), T(S_set_lang_restart));
     if (time_changed) app_time_format_changed();
+    app_playlists_changed();
     if (pl_changed || play_changed) app_options_changed(pl_changed);
+    else if (epg_changed) app_refresh_guide(TRUE);
     memset(&S, 0, sizeof S);
     return FALSE;
 }
@@ -246,9 +340,31 @@ void settings_window_show(void)
     row_n = 0;
 
     add_title(grid, T(S_set_cat_play));
+    GtkWidget *pr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    S.plsel = gtk_drop_down_new(G_LIST_MODEL(gtk_string_list_new(NULL)), NULL);
+    gtk_widget_set_tooltip_text(S.plsel, "Ctrl+1…5");
+    gtk_box_append(GTK_BOX(pr), S.plsel);
+    GtkWidget *nl = gtk_label_new(T(S_pl_name));
+    gtk_box_append(GTK_BOX(pr), nl);
+    S.plname = gtk_entry_new();
+    gtk_entry_set_max_length(GTK_ENTRY(S.plname), 40);
+    gtk_widget_set_hexpand(S.plname, TRUE);
+    gtk_box_append(GTK_BOX(pr), S.plname);
+    add_row(grid, T(S_pl_playlist), pr, NULL);
     S.playlist = gtk_entry_new();
-    gtk_editable_set_text(GTK_EDITABLE(S.playlist), cfg.playlist_url);
     add_row(grid, T(S_set_playlist), S.playlist, T(S_set_playlist_help));
+    GtkWidget *er = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    S.epg = gtk_entry_new();
+    gtk_widget_set_hexpand(S.epg, TRUE);
+    gtk_box_append(GTK_BOX(er), S.epg);
+    GtkWidget *eb = gtk_button_new_with_label("…");
+    gtk_widget_set_tooltip_text(eb, T(S_xmltv_choose));
+    g_signal_connect(eb, "clicked", G_CALLBACK(on_epg_browse), NULL);
+    gtk_box_append(GTK_BOX(er), eb);
+    add_row(grid, "XMLTV", er, T(S_xmltv_label));
+    fill_plsel();
+    source_fields();
+    g_signal_connect(S.plsel, "notify::selected", G_CALLBACK(on_plsel), NULL);
     GtkWidget *drow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     S.disc = gtk_button_new_with_label(T(S_disc_button));
     gtk_widget_set_sensitive(S.disc, !discover_busy());

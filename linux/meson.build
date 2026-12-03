@@ -19,7 +19,7 @@ vlc  = dependency('libvlc', version : '>= 3.0')
 curl = dependency('libcurl')
 
 # logique sans interface (playlist, guide, JSON…), testée par tests/test_core.c
-core = static_library('hrcore', 'src/core.c', 'src/json.c')
+core = static_library('hrcore', 'src/core.c', 'src/json.c', 'src/xmltv.c')
 
 executable('homerun-player',
   'src/main.c', 'src/video.c', 'src/net.c', 'src/config.c', 'src/i18n.c', 'src/ui.c',

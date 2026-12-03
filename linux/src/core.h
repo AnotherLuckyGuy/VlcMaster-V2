@@ -19,6 +19,7 @@ typedef struct {
     char *group;          /* group-title (pays, thème…), "" si aucun */
     char *tvg_id, *tvg_name, *country;   /* tvg-id, tvg-name, tvg-country (« FR », « FR;BE »…) */
     int web;              /* lien de page web (YouTube, Dailymotion, Twitch) : souvent illisible par libVLC */
+    int gi;               /* chaîne du guide reliée (guide_link), -1 si aucune */
 } Channel;
 typedef struct {
     Channel *v; int n;
@@ -48,8 +49,13 @@ const char *group_for_country(const ChannelList *l, int show_web, const char *cc
 
 /* ---- Guide TV ---------------------------------------------------------- */
 typedef struct { long long start, end; char *title, *episode, *synopsis; } Prog;
-typedef struct { char *num, *name; Prog *p; int n, cap; } GuideCh;
-typedef struct { GuideCh *ch; int n, cap; long long max_end; } Guide;
+typedef struct {
+    char *num, *name;
+    char *id;             /* XMLTV : identifiant (NULL pour SiliconDust) */
+    char key[4][48];      /* XMLTV : noms normalisés (norm_key) */
+    Prog *p; int n, cap;
+} GuideCh;
+typedef struct { GuideCh *ch; int n, cap; long long max_end; int xml; } Guide;   /* xml : guide XMLTV */
 
 /* Fonction de téléchargement (bloquante) : texte alloué (free) ou NULL + *err (free). */
 typedef char *(*FetchFn)(const char *url, int timeout_ms, char **err, void *ud);
@@ -65,6 +71,22 @@ void guide_free(Guide *g);
 const GuideCh *guide_find(const Guide *g, const char *num);
 const Prog *guide_at(const GuideCh *c, long long t);     /* programme en cours à t */
 const Prog *guide_next(const GuideCh *c, long long t);   /* premier programme commençant après t */
+
+/* ---- Guide XMLTV (xmltv.c) ---------------------------------------------- */
+enum { XMLTV_ERR_TOOBIG = 1, XMLTV_ERR_NOMEM, XMLTV_ERR_DAMAGED, XMLTV_ERR_EMPTY_ZIP, XMLTV_ERR_METHOD };
+long long inflate_raw(const unsigned char *in, size_t inlen, unsigned char *out, size_t outlen);
+/* Contenu XML d'un tampon : brut, .gz ou .zip (premier .xml de l'archive) ; copie malloc terminée par 0,
+   ou NULL et *err = XMLTV_ERR_…. */
+char *xml_unpack(const char *buf, size_t len, size_t *outlen, int *err);
+long long xmltv_time(const char *s);                     /* « 20261203200000 +0100 » → secondes UTC, 0 si illisible */
+/* Clé de comparaison d'un nom : minuscules, sans accents ni ponctuation, « + » → « plus », suffixe HD/FHD/UHD/4K/SD
+   retiré (« TF1 HD » = « tf1 », « Canal+ » = « canalplus »). */
+void norm_key(const char *s, char *out, size_t cap);
+/* Analyse un document XMLTV (modifiable) : programmes de now − 6 h à now + 4 jours ; nombre de chaînes gardées. */
+int xmltv_parse(char *x, long long now, Guide *out);
+/* Relie chaque chaîne de la playlist au guide (Channel.gi) : SiliconDust par numéro ; XMLTV par tvg-id, puis nom
+   normalisé, puis début de nom (6 caractères au moins).  Renvoie le nombre de chaînes reliées. */
+int guide_link(ChannelList *l, const Guide *g);
 
 /* ---- Pistes audio / sous-titres ---------------------------------------- */
 /* « Track 1 - [French] » → « French » (copie dans out ; 0 si pas de crochets). */

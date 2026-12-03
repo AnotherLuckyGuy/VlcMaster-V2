@@ -148,6 +148,7 @@ int playlist_parse(const char *text, ChannelList *out)
             ch->tvg_name = xstrdup(tname);
             ch->country = xstrdup(cty);
             ch->web = is_web_link(line);
+            ch->gi = -1;
             grp[0] = tid[0] = tname[0] = cty[0] = 0;
             num[0] = name[0] = 0;
         }
@@ -269,6 +270,7 @@ void guide_free(Guide *g)
         free(c->p);
         free(c->num);
         free(c->name);
+        free(c->id);
     }
     free(g->ch);
     memset(g, 0, sizeof *g);
