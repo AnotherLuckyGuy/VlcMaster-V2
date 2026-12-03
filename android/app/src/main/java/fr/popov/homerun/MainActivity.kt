@@ -493,6 +493,8 @@ class MainActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------ playlist, guide, mises à jour
 
+    private var autoDetected = false
+
     private fun loadPlaylist() {
         val url = prefs.playlistUrl
         loadedUrl = url
@@ -510,6 +512,17 @@ class MainActivity : AppCompatActivity() {
                 refreshGuide(true)
                 checkFirmware()
             }.onFailure { e ->
+                // Adresse par défaut injoignable (le HDHomeRun a une autre IP) : détection automatique, une fois.
+                if (url == Prefs.DEFAULT_URL && !autoDetected) {
+                    autoDetected = true
+                    showStatus(getString(R.string.disc_searching))
+                    val found = withContext(Dispatchers.IO) { Discover.find() }
+                    if (found.isNotEmpty()) {
+                        hideStatus()
+                        DiscoverUi.show(this@MainActivity, found) { t -> flash(DiscoverUi.adopt(this@MainActivity, t)); loadPlaylist() }
+                        return@launch
+                    }
+                }
                 showStatus(getString(R.string.playlist_error, e.message ?: e.javaClass.simpleName))
                 showUi(false)
             }

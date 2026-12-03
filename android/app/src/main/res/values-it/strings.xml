@@ -150,6 +150,12 @@
     <string name="ac4_converting">Audio AC-4: conversione con ffmpeg…</string>
     <string name="ac4_unreadable">Audio AC-4 (ATSC 3.0) illeggibile da VLC: vedere ⚙ Impostazioni</string>
     <string name="ac4_unreadable_nobin">Audio AC-4 (ATSC 3.0) illeggibile da VLC: installate l\'APK delle release GitHub (con ffmpeg)</string>
+    <string name="disc_detect">Rileva l\'HDHomeRun</string>
+    <string name="disc_detect_help">Cerca i sintonizzatori HDHomeRun della rete locale e imposta l\'indirizzo della playlist</string>
+    <string name="disc_searching">Ricerca degli HDHomeRun sulla rete locale…</string>
+    <string name="disc_found">HDHomeRun trovato: %1$s (%2$s)</string>
+    <string name="disc_choose">Trovati diversi HDHomeRun</string>
+    <string name="disc_none">Nessun HDHomeRun trovato sulla rete locale.\n\nVerificate che il sintonizzatore sia acceso e che questo dispositivo sia collegato alla stessa rete (Wi-Fi o Ethernet), poi riprovate o inserite l\'indirizzo della playlist.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d registrazione in corso</item>
         <item quantity="other">%d registrazioni in corso</item>

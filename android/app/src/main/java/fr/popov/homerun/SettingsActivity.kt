@@ -31,6 +31,9 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("playlist_url")?.summaryProvider =
                 Preference.SummaryProvider<Preference> { Prefs.get(ctx).playlistUrl }
 
+            // Détection du HDHomeRun du réseau local (UDP 65001, Discover.kt)
+            findPreference<Preference>("detect")?.setOnPreferenceClickListener { p -> detect(p); true }
+
             // Langue de l'interface : sélecteur par appli (AppCompat).
             findPreference<ListPreference>("ui_lang")?.apply {
                 val tags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
@@ -80,6 +83,21 @@ class SettingsActivity : AppCompatActivity() {
                 .setPositiveButton(android.R.string.ok, null)
             if (withLicense) b.setNeutralButton(R.string.ac4_show_license) { _, _ -> showNotice("LICENSE.txt", false) }
             b.show()
+        }
+
+        private fun detect(p: Preference) {
+            p.isEnabled = false
+            p.summary = getString(R.string.disc_searching)
+            lifecycleScope.launch {
+                val found = withContext(Dispatchers.IO) { Discover.find() }
+                val ctx = context ?: return@launch
+                p.isEnabled = true
+                p.summary = ctx.getString(R.string.disc_detect_help)
+                DiscoverUi.show(ctx, found) { t ->
+                    p.summary = DiscoverUi.adopt(ctx, t)
+                    findPreference<androidx.preference.EditTextPreference>("playlist_url")?.text = t.playlist
+                }
+            }
         }
 
         private fun checkNow(p: Preference) {

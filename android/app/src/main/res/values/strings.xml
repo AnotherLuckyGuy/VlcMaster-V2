@@ -150,6 +150,12 @@
     <string name="ac4_converting">AC-4 sound: converting with ffmpeg…</string>
     <string name="ac4_unreadable">AC-4 sound (ATSC 3.0) cannot be played by VLC: see ⚙ Settings</string>
     <string name="ac4_unreadable_nobin">AC-4 sound (ATSC 3.0) cannot be played by VLC: install the APK from the GitHub releases (with ffmpeg)</string>
+    <string name="disc_detect">Detect HDHomeRun</string>
+    <string name="disc_detect_help">Looks for HDHomeRun tuners on the local network and sets the playlist address</string>
+    <string name="disc_searching">Looking for HDHomeRun tuners on the local network…</string>
+    <string name="disc_found">HDHomeRun found: %1$s (%2$s)</string>
+    <string name="disc_choose">Several HDHomeRun tuners found</string>
+    <string name="disc_none">No HDHomeRun found on the local network.\n\nCheck that the tuner is on and that this device is connected to the same network (Wi-Fi or Ethernet), then try again or enter the playlist address.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>
