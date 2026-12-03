@@ -100,10 +100,12 @@ object Guide {
         for (i in 0 until 8) {
             var url = "https://api.hdhomerun.com/api/guide.php?DeviceAuth=" + URLEncoder.encode(auth, "UTF-8")
             if (start > 0) url += "&Start=$start"
+            val txt = try { Net.get(url, 15000) } catch (e: Exception) { if (res.isEmpty()) firstError = e; break }
             val arr = try {
-                JSONArray(Net.get(url, 15000))
+                JSONArray(txt)
             } catch (e: Exception) {
-                if (res.isEmpty()) firstError = e
+                // réponse qui n'est pas un guide : son début, lisible à l'écran (au lieu de « JSON »)
+                if (res.isEmpty()) firstError = Exception(unexpected(txt))
                 break
             }
             val before = end
@@ -120,6 +122,15 @@ object Guide {
         channels = res
         maxEnd = end
         loadedAt = System.currentTimeMillis()
+    }
+
+    /** « réponse inattendue (123 octets) : <html>… » (↔ correctif Linux 3.12.1). */
+    fun unexpected(txt: String): String {
+        val n = txt.toByteArray().size
+        val head = txt.trim().replace(Regex("[\r\n\t]"), " ")
+        val prefix = (App.instanceOrNull()?.getString(R.string.guide_unexpected, n) ?: "réponse inattendue ($n octets) :") + " "
+        val room = (160 - prefix.length).coerceAtLeast(20)
+        return prefix + if (head.length > room) head.take(room) + "..." else head
     }
 
     /** Ajoute une page de programmes, sans doublons, triée par heure ; renvoie la fin la plus tardive. */

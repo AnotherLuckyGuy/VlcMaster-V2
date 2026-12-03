@@ -177,6 +177,7 @@
     <string name="ts_delay">Delay −%s   ·   Live ▶</string>
     <string name="ts_live">Back to live</string>
     <string name="ts_max">Maximum delay (30 min) reached: playback resumes</string>
+    <string name="guide_unexpected">unexpected response (%d bytes):</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>

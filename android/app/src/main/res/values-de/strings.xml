@@ -177,6 +177,7 @@
     <string name="ts_delay">Zeitversetzt −%s   ·   Live ▶</string>
     <string name="ts_live">Zurück zum Live-Bild</string>
     <string name="ts_max">Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter</string>
+    <string name="guide_unexpected">unerwartete Antwort (%d Byte):</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>

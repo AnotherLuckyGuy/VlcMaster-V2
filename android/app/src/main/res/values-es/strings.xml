@@ -177,6 +177,7 @@
     <string name="ts_delay">Diferido −%s   ·   Directo ▶</string>
     <string name="ts_live">Volver al directo</string>
     <string name="ts_max">Diferido máximo (30 min) alcanzado: la reproducción continúa</string>
+    <string name="guide_unexpected">respuesta inesperada (%d bytes):</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d grabación en curso</item>
         <item quantity="other">%d grabaciones en curso</item>

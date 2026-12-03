@@ -214,6 +214,7 @@ S = {
 "ts_delay": ["Différé −%s   ·   Direct ▶", "Delay −%s   ·   Live ▶", "Diferido −%s   ·   Directo ▶", "Zeitversetzt −%s   ·   Live ▶", "Differita −%s   ·   Diretta ▶", "Diferido −%s   ·   Direto ▶"],
 "ts_live": ["Retour au direct", "Back to live", "Volver al directo", "Zurück zum Live-Bild", "Torna alla diretta", "Voltar ao direto"],
 "ts_max": ["Différé maximal (30 min) atteint : la lecture reprend", "Maximum delay (30 min) reached: playback resumes", "Diferido máximo (30 min) alcanzado: la reproducción continúa", "Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter", "Differita massima (30 min) raggiunta: la riproduzione riprende", "Diferido máximo (30 min) atingido: a reprodução continua"],
+"guide_unexpected": ["réponse inattendue (%d octets) :", "unexpected response (%d bytes):", "respuesta inesperada (%d bytes):", "unerwartete Antwort (%d Byte):", "risposta inattesa (%d byte):", "resposta inesperada (%d bytes):"],
 }
 
 PLURALS = {

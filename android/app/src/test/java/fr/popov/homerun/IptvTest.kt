@@ -72,3 +72,13 @@ class IptvTest {
         assertEquals("https://one.xml", Iptv.pickTvg(" https://one.xml ", "JP"))
     }
 }
+
+/** Guide SiliconDust : réponse qui n'est pas un guide, affichée lisiblement (↔ correctif Linux 3.12.1). */
+class GuideUnexpectedTest {
+    @Test fun unexpected() {
+        val m = Guide.unexpected("\n<html>\r\n<body>Forbidden</body></html>")
+        assertTrue(m, m.startsWith("réponse inattendue (") && m.endsWith("<html>  <body>Forbidden</body></html>"))
+        val long = Guide.unexpected("x".repeat(500))
+        assertTrue(long.endsWith("...") && long.length < 170)
+    }
+}

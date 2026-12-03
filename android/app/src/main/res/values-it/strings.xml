@@ -177,6 +177,7 @@
     <string name="ts_delay">Differita −%s   ·   Diretta ▶</string>
     <string name="ts_live">Torna alla diretta</string>
     <string name="ts_max">Differita massima (30 min) raggiunta: la riproduzione riprende</string>
+    <string name="guide_unexpected">risposta inattesa (%d byte):</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d registrazione in corso</item>
         <item quantity="other">%d registrazioni in corso</item>
