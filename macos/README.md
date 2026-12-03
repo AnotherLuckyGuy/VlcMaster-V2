@@ -11,7 +11,8 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   quand la souris bouge), reprise de la dernière chaîne, nouvelle tentative automatique si le flux coupe
   (5 essais, puis message « tous les tuners sont peut-être occupés »).
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages enchaînées
-  avec `&Start=` jusqu'à ~24 h ; grille horaire (colonne des chaînes et heures fixes) ; une case → détails,
+  avec `&Start=` jusqu'à ~24 h ; grille horaire (colonne des chaînes et heures fixes) ; un clic sur une chaîne (colonne de gauche) la lance ;
+  une case → détails,
   Regarder, Enregistrer (émission en cours) ou Programmer l'enregistrement (émission à venir).
 - **Langues** (L = menu, V = audio suivant, U = sous-titres suivants) : VF, VO (`qaa`), audiodescription
   (`qad`), sous-titres DVB ; le choix est mémorisé et réappliqué sur les autres chaînes.
@@ -36,6 +37,9 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   en AC-3, et un petit serveur HTTP local (`127.0.0.1`, `/ac4/<génération>`) passe le résultat à VLC.
   ffmpeg est arrêté au zapping, à l'arrêt et à la fermeture ; journal : `$TMPDIR/HomeRunPlayer-ffmpeg.log`.
   Image principale seulement (pas l'encart PIP). Sans l'option : message « Son AC-4 (ATSC 3.0) illisible… ».
+- **Format de l'heure** (⚙ › Interface) : celui du système (par défaut, réglage 12/24 h de macOS), 24 heures (20:30)
+  ou 12 heures (8:30 PM), pour toutes les heures affichées (guide, liste, incrustation, enregistrements,
+  programmations) ; dates jour/mois dans l'ordre du système (mois d'abord aux États-Unis).
 - **6 langues** (fr, en, es, de, it, pt) : langue du système, ou forcée dans ⚙ (au prochain démarrage).
   Textes générés par `tools/gen_strings.py` (table reprise de `src/lang_table.h`, comme la version Android).
 

@@ -25,11 +25,8 @@ public struct GuideCh {
 
 public func nowEpoch() -> Int { Int(Date().timeIntervalSince1970) }
 
-public func hm(_ t: Int) -> String {
-    let f = DateFormatter()
-    f.dateFormat = "HH:mm"
-    return f.string(from: Date(timeIntervalSince1970: TimeInterval(t)))
-}
+/** Heure epoch au format choisi (TimeFormat.mode). */
+public func hm(_ t: Int) -> String { TimeFormat.time(epoch: t) }
 
 public enum GuideError: Error {
     case noTuner(String)     // discover.json illisible ou sans DeviceAuth

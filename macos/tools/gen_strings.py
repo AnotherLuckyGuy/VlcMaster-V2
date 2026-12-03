@@ -228,6 +228,11 @@ MAC = {
 "guide_now": ["Maintenant", "Now", "Ahora", "Jetzt", "Adesso", "Agora"],
 "guide_record_sched": ["Programmer l'enregistrement", "Schedule the recording", "Programar la grabación", "Aufnahme planen", "Programma la registrazione", "Agendar a gravação"],
 "rec_position": ["%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s", "%1$s / %2$s"],
+# Format de l'heure (TimeFormat.swift) — src/lang_table.h, « Windows » remplacé par « système »
+"set_timefmt": ["Format de l'heure", "Time format", "Formato de hora", "Zeitformat", "Formato dell'ora", "Formato da hora"],
+"timefmt_system": ["Celui du système (automatique)", "System setting (automatic)", "El del sistema (automático)", "Wie im System (automatisch)", "Quello del sistema (automatico)", "O do sistema (automático)"],
+"timefmt_24": ["24 heures (20:30)", "24-hour (20:30)", "24 horas (20:30)", "24 Stunden (20:30)", "24 ore (20:30)", "24 horas (20:30)"],
+"timefmt_12": ["12 heures (8:30 PM)", "12-hour (8:30 PM)", "12 horas (8:30 PM)", "12 Stunden (8:30 PM)", "12 ore (8:30 PM)", "12 horas (8:30 PM)"],
 # Son ATSC 3.0 (AC-4) — textes repris de src/lang_table.h (version Windows), adaptés au Mac
 "set_cat_ac4": ["Son ATSC 3.0 (AC-4)", "ATSC 3.0 sound (AC-4)", "Sonido ATSC 3.0 (AC-4)", "ATSC-3.0-Ton (AC-4)", "Audio ATSC 3.0 (AC-4)", "Som ATSC 3.0 (AC-4)"],
 "set_ac4": ["Son des chaînes ATSC 3.0 (AC-4, États-Unis) : conversion par ffmpeg", "ATSC 3.0 channel sound (AC-4, United States): conversion with ffmpeg", "Sonido de los canales ATSC 3.0 (AC-4, Estados Unidos): conversión con ffmpeg", "Ton der ATSC-3.0-Sender (AC-4, USA): Umwandlung mit ffmpeg", "Audio dei canali ATSC 3.0 (AC-4, Stati Uniti): conversione con ffmpeg", "Som dos canais ATSC 3.0 (AC-4, Estados Unidos): conversão com ffmpeg"],

@@ -32,6 +32,7 @@ enum L10n {
             lang = Bundle.main.preferredLocalizations.first ?? "en"
         }
         if lang.count > 2 { lang = String(lang.prefix(2)) }
+        TimeFormat.mode = Prefs.timeFormat
     }
 }
 
@@ -82,6 +83,11 @@ enum Prefs {
     static var spuPref: String { get { s("spu_pref", "") } set { d.set(newValue, forKey: "spu_pref") } }
     static var skippedVersion: String { get { s("skipped_version", "") } set { d.set(newValue, forKey: "skipped_version") } }
     static var uiLang: String { get { s("ui_lang", "") } set { d.set(newValue, forKey: "ui_lang") } }
+    /** Format de l'heure : 0 = celui du système, 1 = 24 h, 2 = 12 h (voir TimeFormat). */
+    static var timeFormat: Int {
+        get { min(2, max(0, i("time_format", 0))) }
+        set { d.set(newValue, forKey: "time_format"); TimeFormat.mode = newValue }
+    }
     /** Son ATSC 3.0 : chaînes AC-4 relues par ffmpeg (voir Ac4Support.swift). */
     static var ac4: Bool { get { b("ac4", false) } set { d.set(newValue, forKey: "ac4") } }
     /** Chaînes repérées comme AC-4 (adresses du flux). */

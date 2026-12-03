@@ -405,6 +405,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         showOSD(s)
     }
 
+    /** Format de l'heure changé : heures de la liste et du titre. */
+    func refreshTimes() {
+        table.reloadData()
+        selectCurrentRow()
+        updateTitle()
+    }
+
     private func updateTitle() {
         guard let ch = current else { window?.title = "HomeRun Player"; return }
         var t = "HomeRun Player — \(ch.label)"

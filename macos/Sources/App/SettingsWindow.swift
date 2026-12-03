@@ -12,6 +12,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let margin = NSPopUpButton()
     private let recDir = UI.label("", size: 12)
     private let lang = NSPopUpButton()
+    private let timeFmt = NSPopUpButton()
     private let updChk = NSButton(checkboxWithTitle: L("set_updchk"), target: nil, action: nil)
     private let ac4Chk = NSButton(checkboxWithTitle: L("set_ac4"), target: nil, action: nil)
     private let ac4Info = UI.label("", size: 11)
@@ -71,6 +72,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         aspect.addItems(withTitles: [L("aspect_default_0"), "16:9", "4:3", "16:10", "21:9", "2.35:1"])
         margin.addItems(withTitles: marginValues.map { "\($0) min" })
         lang.addItems(withTitles: [L("lang_system_0"), "Français", "English", "Español", "Deutsch", "Italiano", "Português"])
+        timeFmt.addItems(withTitles: [L("timefmt_system"), L("timefmt_24"), L("timefmt_12")])
         recDir.lineBreakMode = .byTruncatingMiddle
         recDir.widthAnchor.constraint(equalToConstant: 230).isActive = true
         let dirRow = NSStackView(views: [recDir, UI.button(L("set_choose"), self, #selector(chooseDir))])
@@ -100,6 +102,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             section(L("set_cat_ui")),
             row(L("set_lang"), lang),
             help(L("set_lang_restart")),
+            row(L("set_timefmt"), timeFmt),
             section(L("set_cat_ac4")),
             ac4Chk,
             ac4Info,
@@ -141,6 +144,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         chosenDir = nil
         recDir.stringValue = Prefs.recDir.path
         lang.selectItem(at: langValues.firstIndex(of: Prefs.uiLang) ?? 0)
+        timeFmt.selectItem(at: Prefs.timeFormat)
         updChk.state = Prefs.checkUpdates ? .on : .off
         ac4Refresh()
         showWindow(nil)
@@ -196,6 +200,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         Prefs.recMargin = marginValues[max(0, margin.indexOfSelectedItem)]
         if let d = chosenDir { Prefs.recDir = d }
         Prefs.uiLang = langValues[max(0, lang.indexOfSelectedItem)]
+        let tf = max(0, timeFmt.indexOfSelectedItem)
+        if tf != Prefs.timeFormat {
+            Prefs.timeFormat = tf
+            AppDelegate.shared.timeFormatChanged()
+        }
         Prefs.checkUpdates = updChk.state == .on
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         AppDelegate.shared.mainWC.settingsChanged(playlistChanged: oldURL != Prefs.playlistURL)

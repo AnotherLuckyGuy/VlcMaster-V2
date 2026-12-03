@@ -193,6 +193,10 @@
 "guide_now" = "Jetzt";
 "guide_record_sched" = "Aufnahme planen";
 "rec_position" = "%1$@ / %2$@";
+"set_timefmt" = "Zeitformat";
+"timefmt_system" = "Wie im System (automatisch)";
+"timefmt_24" = "24 Stunden (20:30)";
+"timefmt_12" = "12 Stunden (8:30 PM)";
 "set_cat_ac4" = "ATSC-3.0-Ton (AC-4)";
 "set_ac4" = "Ton der ATSC-3.0-Sender (AC-4, USA): Umwandlung mit ffmpeg";
 "ac4_download" = "ffmpeg AC-4 herunterladen und aktivieren";

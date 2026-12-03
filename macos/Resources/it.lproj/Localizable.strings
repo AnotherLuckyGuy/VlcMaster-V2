@@ -193,6 +193,10 @@
 "guide_now" = "Adesso";
 "guide_record_sched" = "Programma la registrazione";
 "rec_position" = "%1$@ / %2$@";
+"set_timefmt" = "Formato dell'ora";
+"timefmt_system" = "Quello del sistema (automatico)";
+"timefmt_24" = "24 ore (20:30)";
+"timefmt_12" = "12 ore (8:30 PM)";
 "set_cat_ac4" = "Audio ATSC 3.0 (AC-4)";
 "set_ac4" = "Audio dei canali ATSC 3.0 (AC-4, Stati Uniti): conversione con ffmpeg";
 "ac4_download" = "Scarica ffmpeg AC-4 e attiva";

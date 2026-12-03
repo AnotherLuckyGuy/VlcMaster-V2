@@ -64,6 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guideWC?.showAndLoad()
     }
 
+    /** Format de l'heure changé : liste, guide, enregistrements redessinés. */
+    func timeFormatChanged() {
+        mainWC.refreshTimes()
+        guideWC?.refreshTimes()
+        recsWC?.reload()
+    }
+
     func showRecordings() {
         if recsWC == nil { recsWC = RecordingsWindowController() }
         recsWC?.showAndReload()

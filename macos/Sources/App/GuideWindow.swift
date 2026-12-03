@@ -5,6 +5,8 @@ final class GuideGridView: NSView {
     var channels: [Channel] = []
     var guide = GuideData()
     var onPick: ((Channel, Prog) -> Void)?
+    /** Clic sur le numéro ou le nom d'une chaîne (colonne de gauche) : la regarder. */
+    var onPlay: ((Channel) -> Void)?
 
     let colW: CGFloat = 170
     let headerH: CGFloat = 28
@@ -79,7 +81,7 @@ final class GuideGridView: NSView {
         while t < t1 {
             let xx = x(of: t)
             if xx > vis.minX + colW - 60 && xx < vis.maxX {
-                draw(hm(t), in: NSRect(x: xx + 3, y: vis.minY + 7, width: 60, height: 16), font: small, color: .labelColor)
+                draw(hm(t), in: NSRect(x: xx + 3, y: vis.minY + 7, width: 80, height: 16), font: small, color: .labelColor)
                 NSColor.separatorColor.setFill()
                 NSRect(x: xx, y: vis.minY, width: 1, height: headerH).fill()
             }
@@ -100,14 +102,32 @@ final class GuideGridView: NSView {
         }
         NSColor.underPageBackgroundColor.setFill()
         NSRect(x: vis.minX, y: vis.minY, width: colW, height: headerH).fill()
+        // Jour affiché (coin) : « lundi 02/12 », jour/mois dans l'ordre du système
+        let day = Date(timeIntervalSince1970: TimeInterval(t0 + Int(vis.minX / pxPerMin * 60)))   // heure au bord gauche
+        let wd = DateFormatter()
+        wd.locale = Locale(identifier: L10n.lang)
+        wd.dateFormat = "EEEE"
+        draw(wd.string(from: day).capitalized + " " + TimeFormat.dayMonth(day),
+             in: NSRect(x: vis.minX + 8, y: vis.minY + 7, width: colW - 12, height: 16), font: bold, color: .labelColor)
+    }
+
+    override func resetCursorRects() {
+        // main sur la colonne des chaînes (un clic lance la chaîne)
+        let vis = visibleRect
+        let h = min(vis.maxY, headerH + CGFloat(channels.count) * rowH) - (vis.minY + headerH)
+        if h > 0 { addCursorRect(NSRect(x: vis.minX, y: vis.minY + headerH, width: colW, height: h), cursor: .pointingHand) }
     }
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         let vis = visibleRect
-        guard p.x > vis.minX + colW, p.y > vis.minY + headerH else { return }
+        guard p.y > vis.minY + headerH else { return }
         let row = Int((p.y - headerH) / rowH)
         guard row >= 0, row < channels.count else { return }
+        if p.x < vis.minX + colW {            // colonne des chaînes : regarder
+            onPlay?(channels[row])
+            return
+        }
         let t = t0 + Int((p.x - colW) / pxPerMin * 60)
         let ch = channels[row]
         if let prog = guide.channels[ch.num]?.progs.first(where: { t >= $0.start && t < $0.end }) {
@@ -157,6 +177,7 @@ final class GuideWindowController: NSWindowController {
             scroll.bottomAnchor.constraint(equalTo: cv.bottomAnchor),
         ])
         grid.onPick = { [weak self] ch, p in self?.pick(ch, p) }
+        grid.onPlay = { ch in AppDelegate.shared.mainWC.play(ch) }
         w.center()
     }
 
@@ -164,7 +185,13 @@ final class GuideWindowController: NSWindowController {
 
     private var mw: MainWindowController { AppDelegate.shared.mainWC }
 
-    @objc private func scrolled() { grid.needsDisplay = true }
+    @objc private func scrolled() {
+        grid.needsDisplay = true
+        window?.invalidateCursorRects(for: grid)
+    }
+
+    /** Format de l'heure changé. */
+    func refreshTimes() { grid.needsDisplay = true }
 
     func showAndLoad() {
         showWindow(nil)
@@ -205,7 +232,11 @@ final class GuideWindowController: NSWindowController {
     /** Détails d'un programme : Regarder, Enregistrer (en cours) ou programmer (à venir). */
     private func pick(_ ch: Channel, _ p: Prog) {
         let now = nowEpoch()
-        var info = "\(ch.label)\n\(hm(p.start)) – \(hm(p.end))"
+        let wd = DateFormatter()
+        wd.locale = Locale(identifier: L10n.lang)
+        wd.dateFormat = "EEE"
+        let d0 = Date(timeIntervalSince1970: TimeInterval(p.start))
+        var info = "\(ch.label)\n\(wd.string(from: d0)) \(TimeFormat.dayMonth(d0))   \(hm(p.start)) – \(hm(p.end))   (\((p.end - p.start) / 60) min)"
         if let e = p.episode { info += "\n\(e)" }
         if let s = p.synopsis { info += "\n\n\(s)" }
         let future = p.start > now
