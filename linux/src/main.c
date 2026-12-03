@@ -31,6 +31,14 @@ static struct {
     char digits[8];
     gint64 guide_try_at;
     gboolean guide_busy, playlist_busy;
+    /* filtre par groupe (playlists IPTV) : vis = index des chaînes affichées dans la liste */
+    int *vis, nvis;
+    const char **grp;         /* group-title (ou GRP_NONE) dans l'ordre d'apparition */
+    int *grp_cnt, ngrp;       /* ngrp = 0 : pas de filtre */
+    GtkWidget *grp_dd;
+    gboolean grp_lock;
+    /* chaîne IPTV muette : média ouvert (Opening) et chaîne jamais lue depuis qu'on l'a choisie */
+    gboolean media_up, ever_played;
 } ui;
 
 gint64 now_s(void) { return g_get_real_time() / G_USEC_PER_SEC; }
@@ -254,9 +262,94 @@ static void toggle_mute(void)
     app_flash(T(ui.muted ? S_muted : S_unmuted));
 }
 
+/* ---- liste affichée : filtre par groupe, liens web masqués (comme Windows 3.11) ---- */
+static int vis_pos(int idx)
+{
+    for (int k = 0; k < ui.nvis; k++)
+        if (ui.vis[k] == idx) return k;
+    return -1;
+}
+
+/* pays de l'utilisateur (« FR » de fr_FR.UTF-8), pour le premier choix de groupe et le guide XMLTV */
+const char *user_country(void)
+{
+    static char cc[3];
+    const char *l = setlocale(LC_MESSAGES, NULL);
+    if (!l || !strchr(l, '_')) l = g_getenv("LC_ALL");
+    if (!l || !strchr(l, '_')) l = g_getenv("LANG");
+    const char *u = l ? strchr(l, '_') : NULL;
+    if (u && g_ascii_isalpha(u[1]) && g_ascii_isalpha(u[2])) {
+        cc[0] = g_ascii_toupper(u[1]);
+        cc[1] = g_ascii_toupper(u[2]);
+        cc[2] = 0;
+        return cc;
+    }
+    return "";
+}
+
+static const char *cfg_group_key(void) { return !strcmp(cfg.group, ":none:") ? GRP_NONE : cfg.group; }
+
+static gboolean group_filter_on(void) { return ui.ngrp > 0 && *cfg.group && strcmp(cfg.group, "*") != 0; }
+
+/* Groupes de la playlist ; groupe retenu introuvable (ou premier chargement) → celui du pays de l'utilisateur. */
+static void rebuild_groups(void)
+{
+    free(ui.grp);
+    free(ui.grp_cnt);
+    ui.grp = NULL;
+    ui.grp_cnt = NULL;
+    ui.ngrp = playlist_groups(&app.ch, cfg.show_web, &ui.grp, &ui.grp_cnt);
+    if (!ui.ngrp || !strcmp(cfg.group, "*")) return;
+    const char *want = cfg_group_key();
+    for (int k = 0; *want && k < ui.ngrp; k++)
+        if (!strcmp(ui.grp[k], want)) return;
+    const char *g = group_for_country(&app.ch, cfg.show_web, user_country());
+    cfg_set(&cfg.group, g ? g : "");
+}
+
+static void rebuild_visible(void)
+{
+    g_free(ui.vis);
+    ui.vis = g_new(int, MAX(app.ch.n, 1));
+    ui.nvis = 0;
+    const char *want = group_filter_on() ? cfg_group_key() : NULL;
+    for (int i = 0; i < app.ch.n; i++) {
+        if (!ch_listed(&app.ch.v[i], cfg.show_web)) continue;
+        if (want && strcmp(ch_group_key(&app.ch.v[i]), want)) continue;
+        ui.vis[ui.nvis++] = i;
+    }
+}
+
+static void fill_group_dd(void)
+{
+    ui.grp_lock = TRUE;
+    GtkStringList *sl = gtk_string_list_new(NULL);
+    int total = 0, sel = 0;
+    for (int k = 0; k < ui.ngrp; k++) total += ui.grp_cnt[k];
+    char *s = TF(S_all_channels, total);
+    gtk_string_list_append(sl, s);
+    g_free(s);
+    const char *want = group_filter_on() ? cfg_group_key() : NULL;
+    for (int k = 0; k < ui.ngrp; k++) {
+        const char *name = strcmp(ui.grp[k], GRP_NONE) ? ui.grp[k] : T(S_no_group);
+        s = g_strdup_printf("%s (%d)", name, ui.grp_cnt[k]);
+        gtk_string_list_append(sl, s);
+        g_free(s);
+        if (want && !strcmp(ui.grp[k], want)) sel = k + 1;
+    }
+    gtk_drop_down_set_model(GTK_DROP_DOWN(ui.grp_dd), G_LIST_MODEL(sl));
+    g_object_unref(sl);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(ui.grp_dd), (guint)sel);
+    gtk_widget_set_visible(ui.grp_dd, ui.ngrp > 0);
+    ui.grp_lock = FALSE;
+}
+
+static void build_list(void);
+
 static void select_row(int idx)
 {
-    GtkListBoxRow *r = idx >= 0 ? gtk_list_box_get_row_at_index(GTK_LIST_BOX(ui.list), idx) : NULL;
+    int pos = idx >= 0 ? vis_pos(idx) : -1;
+    GtkListBoxRow *r = pos >= 0 ? gtk_list_box_get_row_at_index(GTK_LIST_BOX(ui.list), pos) : NULL;
     ui.selecting = TRUE;
     if (r) {
         gtk_list_box_select_row(GTK_LIST_BOX(ui.list), r);
@@ -294,8 +387,10 @@ static void play_ex(int idx, gboolean from_retry)
     if (idx < 0 || idx >= app.ch.n || !app.mp) return;
     if (!from_retry) {
         ui.retries = 0;
+        ui.ever_played = FALSE;
         if (app.cur != idx && app.cur >= 0) app.last = app.cur;
     }
+    ui.media_up = FALSE;
     app.cur = idx;
     app.live_paused = FALSE;
     if (ui.retry_id) { g_source_remove(ui.retry_id); ui.retry_id = 0; }
@@ -349,9 +444,10 @@ void app_play_url(const char *url)
 
 static void zap(int d)
 {
-    if (!app.ch.n) return;
-    int i = app.cur < 0 ? (d > 0 ? 0 : app.ch.n - 1) : (app.cur + d + app.ch.n) % app.ch.n;
-    app_play(i);
+    if (!ui.nvis) return;
+    int p = vis_pos(app.cur);
+    p = p < 0 ? (d > 0 ? 0 : ui.nvis - 1) : (p + d + ui.nvis) % ui.nvis;
+    app_play(ui.vis[p]);
 }
 
 static void stop_main(void)
@@ -386,9 +482,26 @@ static gboolean retry_cb(gpointer p)
 }
 
 /* Le flux a coupé : nouvelle tentative (délai croissant). */
+/* Flux d'un tuner (HDHomeRun : port 5004, ou même machine que la lineup) : on insiste, le tuner peut être
+   occupé un instant.  Chaîne IPTV jamais lue : son flux est arrêté ou réservé à un autre pays, inutile d'insister. */
+static gboolean tuner_stream(const char *url)
+{
+    if (strstr(url, ":5004/auto/")) return TRUE;
+    GUri *a = g_uri_parse(url, G_URI_FLAGS_NONE, NULL), *b = g_uri_parse(cfg.playlist_url, G_URI_FLAGS_NONE, NULL);
+    gboolean same = a && b && g_uri_get_host(a) && g_uri_get_host(b) && !g_ascii_strcasecmp(g_uri_get_host(a), g_uri_get_host(b));
+    if (a) g_uri_unref(a);
+    if (b) g_uri_unref(b);
+    return same;
+}
+
 static void schedule_retry(void)
 {
     if (ui.retry_id) return;
+    if (!ui.ever_played && app.cur >= 0 && !tuner_stream(app.ch.v[app.cur].url)) {
+        stop_main();
+        show_status(T(S_iptv_dead));
+        return;
+    }
     if (ui.retries >= 12) {
         char *s = TF(S_cannot_play, app.cur >= 0 ? app.ch.v[app.cur].name : "");
         show_status(s);
@@ -452,7 +565,15 @@ static gboolean on_vlc_event(gpointer p)
     if (!e->pip) {
         libvlc_state_t st = app.mp ? libvlc_media_player_get_state(app.mp) : libvlc_Stopped;
         switch (e->type) {
+        case libvlc_MediaPlayerOpening:
+            ui.media_up = TRUE;
+            break;
+        case libvlc_MediaPlayerStopped:
+            /* arrêt inattendu pendant la lecture (flux IPTV coupé par le serveur) : comme une erreur */
+            if (ui.playing && ui.media_up && st == libvlc_Stopped) { ui.media_up = FALSE; schedule_retry(); }
+            break;
         case libvlc_MediaPlayerPlaying:
+            ui.ever_played = TRUE;
             hide_status();
             if (ui.reset_id) g_source_remove(ui.reset_id);
             ui.reset_id = g_timeout_add_seconds(15, reset_retries, NULL);
@@ -508,7 +629,8 @@ static void vlc_event(const libvlc_event_t *ev, void *ud)
 static void attach_events(libvlc_media_player_t *mp, int pip)
 {
     libvlc_event_manager_t *em = libvlc_media_player_event_manager(mp);
-    const libvlc_event_type_t types[] = { libvlc_MediaPlayerPlaying, libvlc_MediaPlayerVout, libvlc_MediaPlayerESAdded,
+    const libvlc_event_type_t types[] = { libvlc_MediaPlayerOpening, libvlc_MediaPlayerPlaying, libvlc_MediaPlayerVout,
+                                          libvlc_MediaPlayerESAdded, libvlc_MediaPlayerStopped,
                                           libvlc_MediaPlayerEncounteredError, libvlc_MediaPlayerEndReached };
     for (size_t i = 0; i < G_N_ELEMENTS(types); i++) libvlc_event_attach(em, types[i], vlc_event, GINT_TO_POINTER(pip));
 }
@@ -591,7 +713,8 @@ static void on_pip_pick(gpointer p) { app_start_pip(GPOINTER_TO_INT(p) - 1); }
 static void channel_chooser(GtkWidget *anchor, MenuFn fn)
 {
     GtkWidget *m = menu_new(anchor);
-    for (int i = 0; i < app.ch.n; i++) {
+    for (int k = 0; k < ui.nvis; k++) {
+        int i = ui.vis[k];
         char *l = ch_label(i);
         menu_add(m, l, fn, GINT_TO_POINTER(i + 1), NULL);
         g_free(l);
@@ -643,9 +766,9 @@ static void refresh_list_progs(void)
 {
     if (!ui.row_prog) return;
     gint64 now = now_s();
-    for (guint i = 0; i < ui.row_prog->len && (int)i < app.ch.n; i++) {
+    for (guint i = 0; i < ui.row_prog->len && (int)i < ui.nvis; i++) {
         GtkWidget *l = g_ptr_array_index(ui.row_prog, i);
-        const Prog *p = app_prog_at((int)i, now);
+        const Prog *p = app_prog_at(ui.vis[i], now);
         gtk_label_set_text(GTK_LABEL(l), p ? p->title : "");
         gtk_widget_set_visible(l, p != NULL);
     }
@@ -656,7 +779,8 @@ static void build_list(void)
     gtk_list_box_remove_all(GTK_LIST_BOX(ui.list));
     if (ui.row_prog) g_ptr_array_free(ui.row_prog, TRUE);
     ui.row_prog = g_ptr_array_new();
-    for (int i = 0; i < app.ch.n; i++) {
+    for (int k = 0; k < ui.nvis; k++) {
+        int i = ui.vis[k];
         GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
         gtk_widget_add_css_class(box, "chrow");
         char *t = ch_label(i);
@@ -675,7 +799,7 @@ static void build_list(void)
         gtk_list_box_append(GTK_LIST_BOX(ui.list), box);
         g_ptr_array_add(ui.row_prog, l2);
     }
-    char *s = TF(S_channels_count, app.ch.n);
+    char *s = TF(S_channels_count, ui.nvis);
     gtk_label_set_text(GTK_LABEL(ui.count_lbl), s);
     g_free(s);
     refresh_list_progs();
@@ -711,8 +835,12 @@ static void pl_done(gpointer p)
         app.ch = l;
         app.cur = app.last = -1;
         app.pip_idx = -1;
+        rebuild_groups();
+        rebuild_visible();
+        fill_group_dd();
         build_list();
         g_message("playlist : %d chaînes (%s)", l.n, cfg.playlist_url);
+        if (ui.ngrp) g_message("groupes : %d, filtre « %s », %d chaînes affichées", ui.ngrp, cfg.group, ui.nvis);
         if (!l.n) show_status(T(S_playlist_empty));
         else {
             int i = cfg.resume ? playlist_find_url(&app.ch, cfg.last_channel) : -1;
@@ -893,7 +1021,10 @@ void app_show_keys(void) { ui_message(app.win, T(S_keys_title), T(S_keys_help));
 
 static void on_play_digits(void)
 {
-    int i = playlist_find_num(&app.ch, ui.digits);
+    int i = -1;
+    for (int k = 0; k < ui.nvis && i < 0; k++)
+        if (!strcmp(app.ch.v[ui.vis[k]].num, ui.digits)) i = ui.vis[k];
+    if (i < 0) i = playlist_find_num(&app.ch, ui.digits);
     if (i >= 0) app_play(i);
     else {
         char *s = TF(S_no_channel_num, ui.digits);
@@ -977,7 +1108,65 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
 static void on_row_activated(GtkListBox *b, GtkListBoxRow *r, gpointer ud)
 {
     (void)b; (void)ud;
-    if (!ui.selecting) app_play(gtk_list_box_row_get_index(r));
+    int k = gtk_list_box_row_get_index(r);
+    if (!ui.selecting && k >= 0 && k < ui.nvis) app_play(ui.vis[k]);
+}
+
+static void on_group_changed(GObject *o, GParamSpec *ps, gpointer ud)
+{
+    (void)ps; (void)ud;
+    if (ui.grp_lock) return;
+    guint sel = gtk_drop_down_get_selected(GTK_DROP_DOWN(o));
+    if (sel == GTK_INVALID_LIST_POSITION) return;
+    if (sel == 0 || (int)sel > ui.ngrp) cfg_set(&cfg.group, "*");
+    else cfg_set(&cfg.group, strcmp(ui.grp[sel - 1], GRP_NONE) ? ui.grp[sel - 1] : ":none:");
+    cfg_save();
+    rebuild_visible();
+    build_list();
+    select_row(app.cur);
+}
+
+static GtkWidget *ctx_row;
+static void ctx_play(gpointer p) { app_play(GPOINTER_TO_INT(p) - 1); }
+static void ctx_rec(gpointer p) { rec_menu(ctx_row ? ctx_row : ui.list, GPOINTER_TO_INT(p) - 1); }
+static void ctx_pip(gpointer p) { app_start_pip(GPOINTER_TO_INT(p) - 1); }
+static void ctx_web(gpointer p)
+{
+    (void)p;
+    cfg.show_web = !cfg.show_web;
+    cfg_save();
+    rebuild_groups();
+    rebuild_visible();
+    fill_group_dd();
+    build_list();
+    select_row(app.cur);
+}
+
+/* Clic droit sur une chaîne : Regarder, Enregistrer, Encart, liens web affichés ou non. */
+static void on_list_click(GtkGestureClick *g, int n, double x, double y, gpointer ud)
+{
+    (void)n; (void)ud;
+    GtkListBoxRow *r = gtk_list_box_get_row_at_y(GTK_LIST_BOX(ui.list), (int)y);
+    int k = r ? gtk_list_box_row_get_index(r) : -1;
+    gboolean web = FALSE;
+    for (int i = 0; i < app.ch.n && !web; i++) web = app.ch.v[i].web;
+    if ((k < 0 || k >= ui.nvis) && !web) return;
+    gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);
+    ctx_row = r ? GTK_WIDGET(r) : NULL;
+    GtkWidget *m = menu_new(ui.list);
+    if (k >= 0 && k < ui.nvis) {
+        gpointer d = GINT_TO_POINTER(ui.vis[k] + 1);
+        menu_add(m, T(S_ctx_play), ctx_play, d, NULL);
+        menu_add(m, T(S_ctx_rec), ctx_rec, d, NULL);
+        menu_add(m, T(S_ctx_pip), ctx_pip, d, NULL);
+    }
+    if (web) {
+        if (k >= 0 && k < ui.nvis) menu_add_separator(m);
+        char *l = g_strdup_printf("%s%s", cfg.show_web ? "✓ " : "", T(S_show_web));
+        menu_add(m, l, ctx_web, NULL, NULL);
+        g_free(l);
+    }
+    menu_popup_at(m, x, y);
 }
 
 static void on_vol(GtkRange *r, gpointer ud)
@@ -1132,6 +1321,13 @@ static void build_ui(void)
     gtk_label_set_xalign(GTK_LABEL(ui.count_lbl), 1);
     gtk_box_append(GTK_BOX(hdr), ui.count_lbl);
     gtk_box_append(GTK_BOX(ui.side), hdr);
+    ui.grp_dd = gtk_drop_down_new(G_LIST_MODEL(gtk_string_list_new(NULL)), NULL);
+    gtk_widget_set_margin_start(ui.grp_dd, 8);
+    gtk_widget_set_margin_end(ui.grp_dd, 8);
+    gtk_widget_set_margin_bottom(ui.grp_dd, 6);
+    gtk_widget_set_visible(ui.grp_dd, FALSE);
+    g_signal_connect(ui.grp_dd, "notify::selected", G_CALLBACK(on_group_changed), NULL);
+    gtk_box_append(GTK_BOX(ui.side), ui.grp_dd);
     GtkWidget *sw = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_widget_set_vexpand(sw, TRUE);
@@ -1140,6 +1336,10 @@ static void build_ui(void)
     gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(ui.list), TRUE);
     gtk_widget_add_css_class(ui.list, "navigation-sidebar");
     g_signal_connect(ui.list, "row-activated", G_CALLBACK(on_row_activated), NULL);
+    GtkGesture *lc = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(lc), GDK_BUTTON_SECONDARY);
+    g_signal_connect(lc, "pressed", G_CALLBACK(on_list_click), NULL);
+    gtk_widget_add_controller(ui.list, GTK_EVENT_CONTROLLER(lc));
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), ui.list);
     gtk_box_append(GTK_BOX(ui.side), sw);
     gtk_widget_set_size_request(ui.side, 200, -1);

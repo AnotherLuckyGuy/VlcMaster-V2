@@ -66,6 +66,8 @@ void cfg_load(void)
        vient forcément de lui (versions précédentes) */
     cfg.playlist_user = get_b(k, "playlist_user", strcmp(cfg.playlist_url, DEFAULT_PLAYLIST) != 0);
     cfg.last_channel = get_s(k, "last_channel", "");
+    cfg.group = get_s(k, "group", "");
+    cfg.show_web = get_b(k, "show_web", FALSE);
     cfg.volume = CLAMP(get_i(k, "volume", 100), 0, 150);
     cfg.audio_pref = get_s(k, "audio_pref", "");
     cfg.spu_pref = get_s(k, "spu_pref", "");
@@ -95,6 +97,8 @@ void cfg_save(void)
     g_key_file_set_integer(k, GROUP, "time_format", cfg.time_fmt);
     g_key_file_set_boolean(k, GROUP, "playlist_user", cfg.playlist_user);
     g_key_file_set_string(k, GROUP, "last_channel", cfg.last_channel);
+    g_key_file_set_string(k, GROUP, "group", cfg.group);
+    g_key_file_set_boolean(k, GROUP, "show_web", cfg.show_web);
     g_key_file_set_integer(k, GROUP, "volume", cfg.volume);
     g_key_file_set_string(k, GROUP, "audio_pref", cfg.audio_pref);
     g_key_file_set_string(k, GROUP, "spu_pref", cfg.spu_pref);

@@ -319,6 +319,51 @@ static void test_timefmt(void)
     fmt_hm(7, 9, 0, o, sizeof o);   CHECKS(o, "07:09");
 }
 
+static void test_iptv(void)
+{
+    const char *m3u =
+        "#EXTM3U x-tvg-url=\"https://g.example/epg_DE1.xml.gz,https://g.example/epg_FR1.xml.gz\"\n"
+        "#EXTINF:-1 tvg-id=\"TF1.fr\" tvg-country=\"FR\" group-title=\"France\",TF1\n"
+        "http://a.example/tf1.m3u8\n"
+        "#EXTINF:-1 tvg-name=\"ZDF\" tvg-country=\"DE;AT\" group-title=\"Germany, Austria\",ZDF, HD\n"
+        "http://a.example/zdf.m3u8\n"
+        "#EXTINF:-1 group-title=\"France\",Chaîne YouTube\n"
+        "https://www.youtube.com/watch?v=xyz\n"
+        "#EXTINF:-1,Sans groupe\n"
+        "http://a.example/x.ts\n";
+    ChannelList l;
+    CHECK(playlist_parse(m3u, &l) == 4);
+    CHECKS(l.v[0].group, "France");
+    CHECKS(l.v[0].tvg_id, "TF1.fr");
+    CHECKS(l.v[1].name, "ZDF, HD");                       /* virgule du nom gardée, celle du groupe ignorée */
+    CHECKS(l.v[1].group, "Germany, Austria");
+    CHECKS(l.v[1].country, "DE;AT");
+    CHECK(!l.v[0].web && l.v[2].web && !l.v[3].web);
+    CHECKS(l.v[3].group, "");
+    char t[256];
+    pick_tvg(l.tvg_list, "FR", t, sizeof t); CHECKS(t, "https://g.example/epg_FR1.xml.gz");
+    pick_tvg(l.tvg_list, "IT", t, sizeof t); CHECKS(t, "");
+    pick_tvg(" https://one.example/g.xml ", "IT", t, sizeof t); CHECKS(t, "https://one.example/g.xml");
+    const char **k; int *cnt;
+    int n = playlist_groups(&l, 0, &k, &cnt);              /* YouTube masqué */
+    CHECK(n == 3 && !strcmp(k[0], "France") && cnt[0] == 1 && !strcmp(k[2], GRP_NONE) && cnt[2] == 1);
+    free(k); free(cnt);
+    n = playlist_groups(&l, 1, &k, &cnt);                  /* YouTube affiché */
+    CHECK(n == 3 && cnt[0] == 2);
+    free(k); free(cnt);
+    CHECKS(group_for_country(&l, 0, "AT"), "Germany, Austria");
+    CHECKS(group_for_country(&l, 0, "fr"), "France");
+    CHECK(group_for_country(&l, 0, "IT") == NULL);
+    playlist_free(&l);
+    /* lineup HDHomeRun : aucun groupe, donc pas de filtre */
+    CHECK(playlist_parse("#EXTM3U\n#EXTINF:-1 channel-number=\"1\",1 TF1\nhttp://h/auto/v1\n"
+                         "#EXTINF:-1 channel-number=\"2\",2 F2\nhttp://h/auto/v2\n", &l) == 2);
+    CHECK(playlist_groups(&l, 0, &k, NULL) == 0 && k == NULL);
+    CHECKS(l.tvg_list, "");
+    playlist_free(&l);
+    CHECK(is_web_link("https://YOUTU.BE/abc") && is_web_link("http://dai.ly/x") && !is_web_link("http://192.168.1.90:5004/auto/v1"));
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -344,6 +389,7 @@ int main(int argc, char **argv)
     test_tar();
     test_discover();
     test_timefmt();
+    test_iptv();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);

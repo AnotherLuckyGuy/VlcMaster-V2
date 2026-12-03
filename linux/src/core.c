@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 static char *xstrdup(const char *s)
@@ -72,7 +73,8 @@ int playlist_parse(const char *text, ChannelList *out)
     out->n = 0;
     if (!text) return 0;
     int cap = 0;
-    char num[64] = "", name[512] = "";
+    char num[64] = "", name[512] = "", grp[256] = "", tid[128] = "", tname[256] = "", cty[64] = "";
+    out->tvg_list = NULL;
     const char *p = text;
     while (*p) {
         const char *e = p;
@@ -88,10 +90,24 @@ int playlist_parse(const char *text, ChannelList *out)
         if (!strncmp(line, "#EXTINF", 7) || !strncmp(line, "#extinf", 7)) {
             if (!m3u_attr(line, "channel-number", num, sizeof num) && !m3u_attr(line, "tvg-chno", num, sizeof num))
                 num[0] = 0;
-            const char *c = strrchr(line, ',');
+            /* nom : après la première virgule hors guillemets (les attributs peuvent contenir des virgules) */
+            int q = 0;
+            const char *c = line + 7;
+            for (; *c; c++) { if (*c == '"') q = !q; else if (*c == ',' && !q) break; }
             name[0] = 0;
-            if (c) { snprintf(name, sizeof name, "%s", c + 1); trim_inplace(name); }
-            if (!name[0]) m3u_attr(line, "tvg-name", name, sizeof name);
+            if (*c == ',') { snprintf(name, sizeof name, "%s", c + 1); trim_inplace(name); }
+            if (!m3u_attr(line, "tvg-name", tname, sizeof tname)) tname[0] = 0;
+            if (!name[0]) snprintf(name, sizeof name, "%s", tname);
+            if (!m3u_attr(line, "group-title", grp, sizeof grp)) grp[0] = 0;
+            if (!m3u_attr(line, "tvg-id", tid, sizeof tid)) tid[0] = 0;
+            if (!m3u_attr(line, "tvg-country", cty, sizeof cty)) cty[0] = 0;
+        } else if (!strncasecmp(line, "#EXTM3U", 7) && !out->tvg_list) {
+            char *lst = malloc(32768);
+            if (lst) {
+                if (!m3u_attr(line, "url-tvg", lst, 32768) && !m3u_attr(line, "x-tvg-url", lst, 32768)) lst[0] = 0;
+                out->tvg_list = xstrdup(lst);
+                free(lst);
+            }
         } else if (line[0] != '#') {
             if (!num[0]) {
                 /* « …/auto/v5.1 » → 5.1 */
@@ -127,10 +143,17 @@ int playlist_parse(const char *text, ChannelList *out)
             ch->num = xstrdup(num);
             ch->name = xstrdup(name);
             ch->url = xstrdup(line);
+            ch->group = xstrdup(grp);
+            ch->tvg_id = xstrdup(tid);
+            ch->tvg_name = xstrdup(tname);
+            ch->country = xstrdup(cty);
+            ch->web = is_web_link(line);
+            grp[0] = tid[0] = tname[0] = cty[0] = 0;
             num[0] = name[0] = 0;
         }
         free(line);
     }
+    if (!out->tvg_list) out->tvg_list = xstrdup("");
     return out->n;
 }
 
@@ -140,8 +163,14 @@ void playlist_free(ChannelList *l)
         free(l->v[i].num);
         free(l->v[i].name);
         free(l->v[i].url);
+        free(l->v[i].group);
+        free(l->v[i].tvg_id);
+        free(l->v[i].tvg_name);
+        free(l->v[i].country);
     }
     free(l->v);
+    free(l->tvg_list);
+    l->tvg_list = NULL;
     l->v = NULL;
     l->n = 0;
 }
@@ -588,4 +617,77 @@ void fmt_hm(int h, int m, int twelve, char *out, size_t cap)
 {
     if (twelve) snprintf(out, cap, "%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM");
     else snprintf(out, cap, "%02d:%02d", h, m);
+}
+
+/* ---- Playlists IPTV : liens web, groupes, pays ----------------------------- */
+int is_web_link(const char *url)
+{
+    static const char *hosts[] = { "youtube.com", "youtu.be", "dailymotion.com", "dai.ly", "twitch.tv" };
+    for (size_t k = 0; k < sizeof hosts / sizeof hosts[0]; k++)
+        if (ci_find(url ? url : "", hosts[k])) return 1;
+    return 0;
+}
+
+void pick_tvg(const char *lst, const char *cc, char *out, size_t cap)
+{
+    out[0] = 0;
+    if (!lst) return;
+    while (*lst == ' ') lst++;
+    if (!strchr(lst, ',')) { snprintf(out, cap, "%s", lst); trim_inplace(out); return; }
+    if (!cc || strlen(cc) < 2) return;
+    const char *p = lst;
+    while (*p) {
+        while (*p == ' ' || *p == ',') p++;
+        const char *e = p;
+        while (*e && *e != ',') e++;
+        const char *q = e;
+        while (q > p && q[-1] == ' ') q--;
+        for (const char *t = p; t + 3 <= q; t++)
+            if ((*t == '_' || *t == '-' || *t == '/') && !strncasecmp(t + 1, cc, 2) && !isalpha((unsigned char)t[3])) {
+                snprintf(out, cap, "%.*s", (int)(q - p), p);
+                return;
+            }
+        p = e;
+    }
+}
+
+int ch_listed(const Channel *c, int show_web) { return show_web || !c->web; }
+
+const char *ch_group_key(const Channel *c) { return c->group && c->group[0] ? c->group : GRP_NONE; }
+
+int playlist_groups(const ChannelList *l, int show_web, const char ***keys, int **counts)
+{
+    *keys = NULL;
+    if (counts) *counts = NULL;
+    if (!l->n) return 0;
+    const char **k = malloc(sizeof *k * (size_t)l->n);
+    int *cnt = calloc((size_t)l->n, sizeof *cnt);
+    int n = 0, named = 0;
+    for (int i = 0; k && cnt && i < l->n; i++) {
+        if (!ch_listed(&l->v[i], show_web)) continue;
+        const char *g = ch_group_key(&l->v[i]);
+        if (strcmp(g, GRP_NONE)) named = 1;
+        int j = 0;
+        while (j < n && strcmp(k[j], g)) j++;
+        if (j == n) k[n++] = g;
+        cnt[j]++;
+    }
+    if (!k || !cnt || !named || n < 2) { free(k); free(cnt); return 0; }
+    *keys = k;
+    if (counts) *counts = cnt; else free(cnt);
+    return n;
+}
+
+const char *group_for_country(const ChannelList *l, int show_web, const char *cc)
+{
+    if (!cc || strlen(cc) < 2) return NULL;
+    for (int i = 0; i < l->n; i++) {
+        const Channel *c = &l->v[i];
+        if (!ch_listed(c, show_web) || !c->group || !c->group[0] || !c->country) continue;
+        for (const char *t = c->country; *t; t++)
+            if ((t == c->country || t[-1] == ';' || t[-1] == ',' || t[-1] == ' ') && !strncasecmp(t, cc, 2) &&
+                !isalpha((unsigned char)t[2]))
+                return c->group;
+    }
+    return NULL;
 }

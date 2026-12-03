@@ -48,6 +48,9 @@ typedef struct {
     int time_fmt;                                /* 0 = celui du système, 1 = 24 h, 2 = 12 h */
     char *deint, *aspect, *rec_dir, *lang;
     char *last_channel, *audio_pref, *spu_pref, *skipped_version;
+    char *group;                                 /* filtre de groupe (playlists IPTV) : "" = pas encore choisi, "*" = toutes,
+                                                    ":none:" = sans groupe, sinon group-title */
+    gboolean show_web;                           /* afficher les liens YouTube, Dailymotion et Twitch */
 } Config;
 extern Config cfg;
 void cfg_load(void);
@@ -116,6 +119,7 @@ void app_apply_deinterlace(libvlc_media_player_t *mp);
 libvlc_media_player_t *app_sound_player(void);
 const Prog *app_prog_at(int idx, gint64 t);
 gint64 now_s(void);
+const char *user_country(void);                 /* « FR » (locale), "" si inconnu */
 char *hm(gint64 t);                              /* heure au format choisi : « 20:30 » ou « 8:30 PM » (g_free) */
 char *dm(gint64 t);                              /* jour / mois dans l'ordre du système : « 03/12 » ou « 12/03 » (g_free) */
 char *date_hm(gint64 t);                         /* date courte + heure (g_free) */

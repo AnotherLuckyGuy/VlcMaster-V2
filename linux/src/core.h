@@ -14,8 +14,16 @@
 #include "json.h"
 
 /* ---- Playlist ---------------------------------------------------------- */
-typedef struct { char *num, *name, *url; } Channel;
-typedef struct { Channel *v; int n; } ChannelList;
+typedef struct {
+    char *num, *name, *url;
+    char *group;          /* group-title (pays, thème…), "" si aucun */
+    char *tvg_id, *tvg_name, *country;   /* tvg-id, tvg-name, tvg-country (« FR », « FR;BE »…) */
+    int web;              /* lien de page web (YouTube, Dailymotion, Twitch) : souvent illisible par libVLC */
+} Channel;
+typedef struct {
+    Channel *v; int n;
+    char *tvg_list;       /* guide(s) XMLTV annoncé(s) par #EXTM3U url-tvg / x-tvg-url (liste brute), "" si aucun */
+} ChannelList;
 
 /* Analyse lineup.m3u (texte UTF-8) ; renvoie le nombre de chaînes. */
 int playlist_parse(const char *text, ChannelList *out);
@@ -24,6 +32,19 @@ void playlist_free(ChannelList *l);
 int playlist_find_url(const ChannelList *l, const char *url);
 /* Index de la chaîne de numéro num (-1 si absente). */
 int playlist_find_num(const ChannelList *l, const char *num);
+
+/* ---- Playlists IPTV : liens web, groupes, pays -------------------------- */
+int is_web_link(const char *url);                 /* youtube.com, youtu.be, dailymotion.com, dai.ly, twitch.tv */
+/* Guide parmi une liste url-tvg « a,b,c » : seule adresse, sinon celle du pays cc (« …_FR1.xml.gz »), sinon "". */
+void pick_tvg(const char *lst, const char *cc, char *out, size_t cap);
+#define GRP_NONE "\x01"                           /* clé des chaînes sans groupe */
+int ch_listed(const Channel *c, int show_web);    /* dans la liste (hors filtre de groupe) ? */
+const char *ch_group_key(const Channel *c);        /* group-title, ou GRP_NONE */
+/* Groupes de la playlist (ordre d'apparition), parmi les chaînes listées ; 0 groupe (pas de filtre) s'il y en a
+   moins de 2 ou aucun nommé.  keys : tableau de pointeurs vers les group-title (ou GRP_NONE), à libérer (free). */
+int playlist_groups(const ChannelList *l, int show_web, const char ***keys, int **counts);
+/* Premier chargement : groupe des chaînes du pays cc (tvg-country), ou NULL. */
+const char *group_for_country(const ChannelList *l, int show_web, const char *cc);
 
 /* ---- Guide TV ---------------------------------------------------------- */
 typedef struct { long long start, end; char *title, *episode, *synopsis; } Prog;
