@@ -160,6 +160,17 @@
     <string name="grp_none">No group</string>
     <string name="set_showweb">Show YouTube, Dailymotion and Twitch links (often unplayable)</string>
     <string name="iptv_dead">This channel is not responding: its stream may be down or limited to another country.\nChoose another channel.</string>
+    <string name="pl_empty">(empty)</string>
+    <string name="set_pl">Playlist</string>
+    <string name="set_pl_name">Name</string>
+    <string name="set_pl_epg">XMLTV TV guide for this playlist</string>
+    <string name="set_pl_epg_help">Address of an .xml, .xml.gz or .zip file. Empty = guide announced by the playlist, otherwise the HDHomeRun guide.</string>
+    <string name="set_pl_epg_auto">Automatic (guide announced by the playlist, otherwise HDHomeRun)</string>
+    <string name="set_pl_epg_file">Choose an XMLTV TV guide</string>
+    <string name="xmltv_linked">XMLTV guide: %d channels of the list matched</string>
+    <string name="xmltv_err_empty_zip">XMLTV guide: empty archive</string>
+    <string name="xmltv_err_not">this file is not an XMLTV guide</string>
+    <string name="xmltv_err_none">TV guide unavailable: the XMLTV guide has no programmes for the coming days</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>

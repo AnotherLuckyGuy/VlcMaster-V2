@@ -36,15 +36,22 @@ class GuideActivity : AppCompatActivity() {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     // chaînes affichées dans la liste (groupe choisi, liens web masqués)
-                    val all = Playlist.load(prefs.playlistUrl)
+                    val pl = Playlist.loadFull(prefs.playlistUrl)
+                    val all = pl.channels
                     val l = Iptv.visible(all, Iptv.groups(all), prefs.group, prefs.showWeb)
-                    if (force || Guide.stale()) Guide.load(prefs.tunerBase)
+                    val src = Guide.xmlSrc(prefs, pl.tvg)
+                    if (force || Guide.stale(Guide.keyFor(src, prefs.tunerBase))) Guide.load(prefs.tunerBase, src)
+                    Guide.map(all)
                     l
                 }
             }
             r.onSuccess { l ->
                 channels = l
                 info.visibility = View.GONE
+                // guide XMLTV : nombre de chaînes de la liste reliées, et jusqu'à quand
+                supportActionBar?.subtitle = if (Guide.xml != null)
+                    getString(R.string.xmltv_linked, Guide.linked) + " · " + TimeFmt.dayLabel(Guide.maxEnd) + " " + hm(Guide.maxEnd)
+                else null
                 grid.setData(l, intent.getStringExtra(EXTRA_CURRENT))
                 grid.requestFocus()
             }.onFailure { e ->

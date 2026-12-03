@@ -3,16 +3,37 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory app:title="@string/set_cat_play" app:iconSpaceReserved="false">
+        <!-- 5 playlists mémorisées : valeurs de la playlist choisie (écrites par SettingsActivity) -->
+        <ListPreference
+            app:key="pl_sel"
+            app:title="@string/set_pl"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            app:key="pl_name"
+            app:title="@string/set_pl_name"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
         <EditTextPreference
             app:key="playlist_url"
             app:title="@string/set_playlist"
             app:dialogMessage="@string/set_playlist_help"
-            app:defaultValue="http://192.168.1.90/lineup.m3u"
+            app:persistent="false"
             app:iconSpaceReserved="false" />
         <Preference
             app:key="detect"
             app:title="@string/disc_detect"
             app:summary="@string/disc_detect_help"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            app:key="pl_epg"
+            app:title="@string/set_pl_epg"
+            app:dialogMessage="@string/set_pl_epg_help"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="pl_epg_file"
+            app:title="@string/set_pl_epg_file"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="show_web"

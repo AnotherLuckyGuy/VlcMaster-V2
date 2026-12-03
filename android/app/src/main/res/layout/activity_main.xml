@@ -159,6 +159,20 @@
             android:textSize="18sp"
             android:textStyle="bold" />
 
+        <!-- 5 playlists mémorisées : choix de la playlist (montré s'il y en a au moins 2). -->
+        <Button
+            android:id="@+id/btnPlaylist"
+            style="@style/Widget.AppCompat.Button.Borderless"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
+            android:ellipsize="end"
+            android:gravity="start|center_vertical"
+            android:maxLines="1"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:visibility="gone" />
+
         <!-- Playlists IPTV : choix du groupe affiché (montré seulement si la playlist a au moins 2 groupes). -->
         <Button
             android:id="@+id/btnGroup"

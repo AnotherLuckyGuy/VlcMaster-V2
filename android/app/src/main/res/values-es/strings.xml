@@ -160,6 +160,17 @@
     <string name="grp_none">Sin grupo</string>
     <string name="set_showweb">Mostrar los enlaces de YouTube, Dailymotion y Twitch (a menudo ilegibles)</string>
     <string name="iptv_dead">Este canal no responde: su emisión puede estar caída o limitada a otro país.\nElija otro canal.</string>
+    <string name="pl_empty">(vacía)</string>
+    <string name="set_pl">Lista</string>
+    <string name="set_pl_name">Nombre</string>
+    <string name="set_pl_epg">Guía XMLTV de esta lista</string>
+    <string name="set_pl_epg_help">Dirección de un archivo .xml, .xml.gz o .zip. Vacío = guía anunciada por la lista, si no guía del HDHomeRun.</string>
+    <string name="set_pl_epg_auto">Automático (guía anunciada por la lista, si no HDHomeRun)</string>
+    <string name="set_pl_epg_file">Elegir una guía XMLTV</string>
+    <string name="xmltv_linked">Guía XMLTV: %d canales de la lista enlazados</string>
+    <string name="xmltv_err_empty_zip">guía XMLTV: archivo vacío</string>
+    <string name="xmltv_err_not">este archivo no es una guía XMLTV</string>
+    <string name="xmltv_err_none">Guía de TV no disponible: la guía XMLTV no contiene programas para los próximos días</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d grabación en curso</item>
         <item quantity="other">%d grabaciones en curso</item>

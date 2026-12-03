@@ -18,7 +18,8 @@ fun nowEpoch(): Long = System.currentTimeMillis() / 1000
 fun hm(t: Long): String = TimeFmt.time(t)
 
 /**
- * Guide TV — service guide de SiliconDust (api.hdhomerun.com), interrogé avec le
+ * Guide TV — guide XMLTV de la playlist (choisi dans Paramètres, sinon annoncé par la playlist : Xmltv.kt),
+ * sinon service guide de SiliconDust (api.hdhomerun.com), interrogé avec le
  * DeviceAuth publié par le tuner (http://<tuner>/discover.json).  Chaque requête
  * renvoie quelques heures de programmes ; on enchaîne (&Start=) jusqu'à ~24 h.
  */
@@ -32,7 +33,58 @@ object Guide {
 
     class GuideException(val kind: Int, msg: String) : Exception(msg)
 
-    /** Télécharge le guide (bloquant). Lève GuideException en cas d'échec. */
+    /** Source du guide chargé (« X:adresse » ou « H:tuner ») : une autre source invalide l'ancien guide. */
+    @Volatile var key = ""
+        private set
+    /** Guide XMLTV : chaînes du guide, et lien chaîne de la playlist (url) → chaîne du guide. */
+    @Volatile var xml: List<Xmltv.XCh>? = null
+        private set
+    @Volatile private var xmlMap: Map<String, GuideCh> = emptyMap()
+    /** Nombre de chaînes de la liste reliées au guide XMLTV (après [map]). */
+    @Volatile var linked = 0
+        private set
+
+    /** Guide XMLTV à utiliser : celui choisi pour la playlist, sinon celui qu'elle annonce (pays du système). */
+    fun xmlSrc(prefs: Prefs, playlistTvg: String): String =
+        prefs.plEpg(prefs.plCur).ifEmpty { Iptv.pickTvg(playlistTvg, java.util.Locale.getDefault().country) }
+
+    fun keyFor(xmlSrc: String, base: String) = if (xmlSrc.isNotEmpty()) "X:$xmlSrc" else "H:$base"
+
+    /** Vide le guide si la source change (autre playlist, autre guide). */
+    fun useKey(k: String) {
+        if (k == key) return
+        key = k
+        channels = emptyMap(); xml = null; xmlMap = emptyMap(); linked = 0; loadedAt = 0; maxEnd = 0
+    }
+
+    /** Télécharge le guide de la source choisie (bloquant).  Lève GuideException en cas d'échec. */
+    fun load(base: String, xmlSrc: String) {
+        useKey(keyFor(xmlSrc, base))
+        if (xmlSrc.isEmpty()) { load(base); return }
+        val k = key
+        val res = try {
+            Xmltv.unpack(Xmltv.open(xmlSrc)).use { Xmltv.parse(it) }
+        } catch (e: Exception) {
+            throw GuideException(R.string.guide_err_service, e.message ?: e.javaClass.simpleName)
+        }
+        if (res.isEmpty()) throw GuideException(R.string.xmltv_err_none, "")
+        if (k != key) return                                  // source changée pendant le chargement
+        xml = res
+        xmlMap = emptyMap()
+        maxEnd = res.maxOf { it.progs.last().end }
+        loadedAt = System.currentTimeMillis()
+    }
+
+    /** XMLTV : relie les chaînes de la playlist au guide (tvg-id, nom normalisé, début de nom). */
+    fun map(list: List<Channel>) {
+        val x = xml ?: return
+        val m = Xmltv.map(list, x)
+        val conv = HashMap<Xmltv.XCh, GuideCh>()
+        xmlMap = m.mapValues { (_, g) -> conv.getOrPut(g) { GuideCh("", g.name).also { it.progs.addAll(g.progs) } } }
+        linked = m.size
+    }
+
+    /** Télécharge le guide SiliconDust (bloquant). Lève GuideException en cas d'échec. */
     fun load(base: String) {
         val auth = try {
             JSONObject(Net.get("$base/discover.json")).optString("DeviceAuth", "")
@@ -64,6 +116,7 @@ object Guide {
             firstError?.let { throw GuideException(R.string.guide_err_service, it.message ?: "") }
             throw GuideException(R.string.guide_err_empty, "")
         }
+        if (key != "H:$base") return
         channels = res
         maxEnd = end
         loadedAt = System.currentTimeMillis()
@@ -94,13 +147,18 @@ object Guide {
         return maxE
     }
 
-    fun forChannel(ch: Channel): GuideCh? = channels[ch.num]
+    fun forChannel(ch: Channel): GuideCh? = if (xml != null) xmlMap[ch.url] else channels[ch.num]
 
     fun at(ch: Channel, t: Long = nowEpoch()): Prog? = forChannel(ch)?.progs?.firstOrNull { t >= it.start && t < it.end }
 
     fun next(ch: Channel, t: Long = nowEpoch()): Prog? = forChannel(ch)?.progs?.firstOrNull { it.start >= t }
 
-    /** Guide à rafraîchir (jamais chargé, plus de 3 h, ou fin proche). */
-    fun stale(): Boolean =
-        loadedAt == 0L || System.currentTimeMillis() - loadedAt > 3 * 3600_000L || maxEnd < nowEpoch() + 6 * 3600
+    /** Guide à rafraîchir pour la source [k] (autre source, jamais chargé, trop ancien ou fin proche) ;
+     *  un guide XMLTV n'est retéléchargé que toutes les 6 h au plus. */
+    fun stale(k: String = key): Boolean {
+        if (k != key || loadedAt == 0L) return true
+        val age = System.currentTimeMillis() - loadedAt
+        if (xml != null) return age > 6 * 3600_000L
+        return age > 3 * 3600_000L || maxEnd < nowEpoch() + 6 * 3600
+    }
 }

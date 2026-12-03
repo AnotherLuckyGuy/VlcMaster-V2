@@ -52,6 +52,7 @@ class App : Application() {
         const val CH_REC = "rec"
         lateinit var instance: App
             private set
+        fun instanceOrNull(): App? = if (::instance.isInitialized) instance else null
 
         private var vlc: LibVLC? = null
         private var vlcKey = ""
@@ -82,9 +83,40 @@ class App : Application() {
 
 /** Réglages (SharedPreferences par défaut, partagées avec l'écran Paramètres). */
 class Prefs(val sp: SharedPreferences) {
+    // ---- 5 playlists mémorisées (↔ C.plUrl / plName / plEpg / plLast / plGroup de la version Windows).
+    // La première garde les clés d'avant la 3.13 (playlist_url, last_channel, pl_group).
+    /** Playlist active (0 à 4). */
+    var plCur: Int
+        get() = sp.getInt("pl_cur", 0).coerceIn(0, NPL - 1)
+        set(v) = sp.edit().putInt("pl_cur", v.coerceIn(0, NPL - 1)).apply()
+    private fun k(base0: String, base: String, i: Int) = if (i == 0) base0 else "${base}_$i"
+    fun plUrl(i: Int): String = sp.getString(k("playlist_url", "pl_url", i), null)?.trim().orEmpty()
+        .ifEmpty { if (i == 0 && !sp.contains("playlist_url")) DEFAULT_URL else "" }
+    fun setPlUrl(i: Int, v: String) = sp.edit().putString(k("playlist_url", "pl_url", i), v.trim()).apply()
+    fun plName(i: Int): String = sp.getString("pl_name_$i", "")!!.trim()
+    fun setPlName(i: Int, v: String) = sp.edit().putString("pl_name_$i", v.trim()).apply()
+    /** Guide XMLTV de la playlist i (adresse ou fichier ; vide = annoncé par la playlist, sinon HDHomeRun). */
+    fun plEpg(i: Int): String = sp.getString("pl_epg_$i", "")!!.trim()
+    fun setPlEpg(i: Int, v: String) = sp.edit().putString("pl_epg_$i", v.trim()).apply()
+    /** Playlists remplies. */
+    val plCount: Int get() = (0 until NPL).count { plUrl(it).isNotEmpty() }
+
+    /** Libellé : « 2 · nom », à défaut l'hôte de son adresse, ou « (vide) ». */
+    fun plLabel(i: Int, empty: String): String {
+        val u = plUrl(i)
+        val n = plName(i).ifEmpty {
+            when {
+                u.isEmpty() -> empty
+                "://" in u -> u.substringAfter("://").takeWhile { it !in "/:?#" }
+                else -> u.substringAfterLast('/')
+            }
+        }
+        return "${i + 1} · $n"
+    }
+
     var playlistUrl: String
-        get() = sp.getString("playlist_url", null)?.trim().takeUnless { it.isNullOrEmpty() } ?: DEFAULT_URL
-        set(v) = sp.edit().putString("playlist_url", v).apply()
+        get() = plUrl(plCur).ifEmpty { if (plCur == 0) DEFAULT_URL else "" }
+        set(v) = setPlUrl(plCur, v)
     val caching: Int get() = sp.getString("caching", "1000")!!.toIntOrNull() ?: 1000
     val hwDecoding: Boolean get() = sp.getBoolean("hw_decoding", true)
     val deinterlace: String get() = sp.getString("deinterlace", "yadif")!!
@@ -98,12 +130,13 @@ class Prefs(val sp: SharedPreferences) {
     val showWeb: Boolean get() = sp.getBoolean("show_web", false)
     /** Groupe affiché de la playlist IPTV (« » = jamais choisi, « * » = toutes les chaînes). */
     var group: String
-        get() = sp.getString("pl_group", "")!!
-        set(v) = sp.edit().putString("pl_group", v).apply()
+        get() = sp.getString(k("pl_group", "pl_group", plCur), "")!!
+        set(v) = sp.edit().putString(k("pl_group", "pl_group", plCur), v).apply()
     val checkUpdates: Boolean get() = sp.getBoolean("check_updates", true)
+    /** Dernière chaîne de la playlist active. */
     var lastChannel: String
-        get() = sp.getString("last_channel", "")!!
-        set(v) = sp.edit().putString("last_channel", v).apply()
+        get() = sp.getString(k("last_channel", "pl_last", plCur), "")!!
+        set(v) = sp.edit().putString(k("last_channel", "pl_last", plCur), v).apply()
     var volume: Int
         get() = sp.getInt("volume", 100)
         set(v) = sp.edit().putInt("volume", v).apply()
@@ -123,6 +156,7 @@ class Prefs(val sp: SharedPreferences) {
 
     companion object {
         const val DEFAULT_URL = "http://192.168.1.90/lineup.m3u"
+        const val NPL = 5
         fun get(ctx: Context) = Prefs(PreferenceManager.getDefaultSharedPreferences(ctx))
         fun baseOf(url: String): String {
             val m = Regex("^(https?://[^/]+)", RegexOption.IGNORE_CASE).find(url.trim())

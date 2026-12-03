@@ -87,6 +87,9 @@ class MainActivity : AppCompatActivity() {
     /** Chaîne en cours (même si le filtre de groupe la masque de la liste). */
     private var curCh: Channel? = null
     private lateinit var btnGroup: Button
+    private lateinit var btnPlaylist: Button
+    /** Guide XMLTV annoncé par la playlist (#EXTM3U url-tvg / x-tvg-url). */
+    private var plTvg = ""
     private var pipCh: Channel? = null
     private var soundOnPip = false
     private var muted = false
@@ -128,6 +131,8 @@ class MainActivity : AppCompatActivity() {
         list = findViewById(R.id.list)
         btnGroup = findViewById(R.id.btnGroup)
         btnGroup.setOnClickListener { groupMenu() }
+        btnPlaylist = findViewById(R.id.btnPlaylist)
+        btnPlaylist.setOnClickListener { playlistMenu() }
         controls = findViewById(R.id.controls)
         updBanner = findViewById(R.id.updBanner)
         vol = findViewById(R.id.vol)
@@ -184,7 +189,8 @@ class MainActivity : AppCompatActivity() {
             curCh?.let { playCh(it) }
         }
         val scanAt = prefs.sp.getLong("scan_done_at", 0)
-        if (loadedUrl != null && (loadedUrl != prefs.playlistUrl || scanAt > scanSeen)) { scanSeen = scanAt; loadPlaylist() }
+        updatePlaylistButton()
+        if (loadedUrl != null && (loadedUrl != loadKey() || scanAt > scanSeen)) { scanSeen = scanAt; loadPlaylist() }
         else if (prefs.showWeb != shownWeb && all.isNotEmpty()) { applyFilter(); if (stoppedByLifecycle) curCh?.let { playCh(it) } }
         else if (stoppedByLifecycle) curCh?.let { playCh(it) }
         stoppedByLifecycle = false
@@ -528,14 +534,24 @@ class MainActivity : AppCompatActivity() {
 
     private var autoDetected = false
 
+    /** Playlist chargée : numéro et adresse (un changement dans Paramètres la recharge). */
+    private fun loadKey() = "${prefs.plCur}|${prefs.playlistUrl}"
+
     private fun loadPlaylist() {
         val url = prefs.playlistUrl
-        loadedUrl = url
+        loadedUrl = loadKey()
+        updatePlaylistButton()
+        if (url.isEmpty()) {             // emplacement vide choisi dans Paramètres
+            all = emptyList(); groups = emptyList(); curCh = null; applyFilter(false)
+            showStatus(getString(R.string.playlist_empty)); showUi(false); return
+        }
         showStatus(getString(R.string.loading_playlist))
         lifecycleScope.launch {
             val res = withContext(Dispatchers.IO) { runCatching { Playlist.loadFull(url) } }
             res.onSuccess { pl ->
+                if (loadedUrl != loadKey()) return@onSuccess        // autre playlist choisie entre-temps
                 all = pl.channels
+                plTvg = pl.tvg
                 groups = Iptv.groups(all)
                 curCh = null
                 applyFilter(false)
@@ -603,16 +619,56 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    // ---- 5 playlists mémorisées (↔ PlSwitch / PlFillCombo de src/vlcmaster.c)
+
+    /** Bouton des playlists au-dessus de la liste, montré s'il y en a au moins deux. */
+    private fun updatePlaylistButton() {
+        if (prefs.plCount < 2) { btnPlaylist.visibility = View.GONE; return }
+        btnPlaylist.visibility = View.VISIBLE
+        btnPlaylist.text = prefs.plLabel(prefs.plCur, getString(R.string.pl_empty)) + "  ▾"
+    }
+
+    private fun playlistMenu() {
+        val idx = (0 until Prefs.NPL).filter { prefs.plUrl(it).isNotEmpty() || it == prefs.plCur }
+        val empty = getString(R.string.pl_empty)
+        AlertDialog.Builder(this).setTitle(R.string.set_pl)
+            .setSingleChoiceItems(idx.map { prefs.plLabel(it, empty) }.toTypedArray(), idx.indexOf(prefs.plCur)) { d, w ->
+                d.dismiss()
+                switchPlaylist(idx[w])
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /** Passe à la playlist i : ses chaînes, son guide et sa dernière chaîne. */
+    private fun switchPlaylist(i: Int) {
+        if (i == prefs.plCur || i !in 0 until Prefs.NPL) return
+        stopPip()                       // les chaînes de l'autre playlist ne sont plus dans la liste
+        playing = false
+        h.removeCallbacks(retryRun)
+        mp?.stop()
+        Ac4.stop()
+        prefs.plCur = i
+        plTvg = ""
+        loadPlaylist()
+        flash(prefs.plLabel(i, getString(R.string.pl_empty)))
+    }
+
     private var guideLoading = false
     private fun refreshGuide(force: Boolean) {
-        if (!prefs.showGuide || guideLoading || channels.isEmpty()) return
-        if (!force && !Guide.stale()) return
-        guideLoading = true
+        if (!prefs.showGuide || guideLoading || all.isEmpty()) return
         val base = prefs.tunerBase
+        val src = Guide.xmlSrc(prefs, plTvg)
+        val key = Guide.keyFor(src, base)
+        if (!force && !Guide.stale(key)) { if (Guide.key == key) Guide.map(all); return }
+        guideLoading = true
+        val list = all
         lifecycleScope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Guide.load(base) } }
+            val r = withContext(Dispatchers.IO) { runCatching { Guide.load(base, src); Guide.map(list) } }
             guideLoading = false
-            if (r.isSuccess) { adapter.notifyDataSetChanged(); if (hud.visibility == View.VISIBLE) fillHud() }
+            if (r.isSuccess) {
+                adapter.notifyDataSetChanged(); if (hud.visibility == View.VISIBLE) fillHud()
+                if (Guide.xml != null) flash(getString(R.string.xmltv_linked, Guide.linked))
+            }
         }
     }
 
