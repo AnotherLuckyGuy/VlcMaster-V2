@@ -9,6 +9,7 @@ static struct {
     GtkWidget *timefmt;
     GtkWidget *plsel, *plname, *epg;        /* playlists mémorisées, guide XMLTV de la playlist */
     gboolean pl_lock;
+    GtkWidget *ts;                          /* pause en différé (timeshift.c) */
     GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
     GtkWidget *ac4, *ac4_dl, *ac4_info;     /* son des chaînes ATSC 3.0 (ac4.c) */
     gboolean ac4_lock;
@@ -297,8 +298,10 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     int caching = atoi(dd_value(S.cache, A_cache));
     gboolean hw = gtk_switch_get_active(GTK_SWITCH(S.hw)), guide = gtk_switch_get_active(GTK_SWITCH(S.guide));
     const char *deint = dd_value(S.deint, A_deint), *aspect = dd_value(S.aspect, A_aspect);
+    gboolean ts = gtk_switch_get_active(GTK_SWITCH(S.ts));
     gboolean play_changed = caching != cfg.caching || hw != cfg.hw || strcmp(deint, cfg.deint) || strcmp(aspect, cfg.aspect) ||
-                            guide != cfg.show_guide;
+                            guide != cfg.show_guide || ts != cfg.timeshift;
+    cfg.timeshift = ts;
     cfg.resume = gtk_switch_get_active(GTK_SWITCH(S.resume));
     cfg.caching = caching;
     cfg.hw = hw;
@@ -387,6 +390,8 @@ void settings_window_show(void)
     add_row(grid, T(S_set_deint), S.deint, NULL);
     S.aspect = dropdown(A_aspect, cfg.aspect, 0);
     add_row(grid, T(S_set_aspect), S.aspect, NULL);
+    S.ts = sw_new(cfg.timeshift);
+    add_row(grid, T(S_ts_option), S.ts, T(S_ts_help));
     S.ac4 = sw_new(FALSE);
     g_signal_connect(S.ac4, "notify::active", G_CALLBACK(on_ac4_toggled), NULL);
     add_row(grid, T(S_ac4_option), S.ac4, NULL);

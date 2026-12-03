@@ -7,6 +7,8 @@
 # via son serveur local et afficher les images du relais ; capture dans $OUT/ac4.png.
 # Enfin détection du HDHomeRun (discover.c) : sans adresse choisie, l'adresse par défaut ne répond pas →
 # l'appli diffuse la requête UDP 65001, le faux tuner (--udp) répond, sa lineup est adoptée et chargée.
+# Pour finir, pause en différé (timeshift.c) : libVLC lit le serveur local, qui copie le flux du tuner dans
+# des segments temporaires (~/.cache/homerun-player/timeshift) ; les images doivent s'afficher.
 #
 #   tests/smoke.sh <binaire> [dossier de sortie]      (nécessite xvfb-run, ffmpeg, python3)
 set -eu
@@ -106,3 +108,28 @@ grep -q "playlist : 6 chaînes (http://.*:$PORT/lineup.m3u)" "$OUT/disc.log" || 
 grep -q "^playlist_user=true" "$XDG_CONFIG_HOME/homerun-player/settings.ini" || { echo "ÉCHEC détection : adresse non enregistrée"; exit 1; }
 grep "^playlist_url=" "$XDG_CONFIG_HOME/homerun-player/settings.ini"
 echo "Essai de la détection réussi."
+
+# ---- pause en différé : lecture via le serveur local et les segments temporaires
+export XDG_CACHE_HOME="$OUT/cache"
+cat > "$XDG_CONFIG_HOME/homerun-player/settings.ini" <<EOF
+[main]
+playlist_url=http://127.0.0.1:$PORT/lineup.m3u
+last_channel=http://127.0.0.1:$PORT/stream/2.ts
+check_updates=false
+show_guide=false
+lang=fr
+timeshift=true
+EOF
+: > "$OUT/fake_tuner.log.ts"
+tail -f -n 0 "$OUT/fake_tuner.log" > "$OUT/fake_tuner.log.ts" &
+TAIL=$!
+run "$OUT/ts.log" "$OUT/ts.png" 15
+kill $TAIL 2>/dev/null || true
+cat "$OUT/ts.log"
+cat "$OUT/fake_tuner.log.ts"
+ls -la "$XDG_CACHE_HOME/homerun-player/timeshift" || true
+grep -q "différé : connexion de libVLC" "$OUT/ts.log" || { echo "ÉCHEC différé : libVLC n'a pas lu le serveur local"; exit 1; }
+grep -q "différé : premières données du tuner" "$OUT/ts.log" || { echo "ÉCHEC différé : flux du tuner non copié"; exit 1; }
+grep -q "/stream/2.ts pour HomeRunPlayer-Linux" "$OUT/fake_tuner.log.ts" || { echo "ÉCHEC différé : flux non demandé par le serveur local"; exit 1; }
+grep -q "images affichées" "$OUT/ts.log" || { echo "ÉCHEC différé : aucune image affichée"; exit 1; }
+echo "Essai de la pause en différé réussi."

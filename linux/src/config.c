@@ -68,6 +68,7 @@ void cfg_load(void)
     cfg.last_channel = get_s(k, "last_channel", "");
     cfg.group = get_s(k, "group", "");
     cfg.show_web = get_b(k, "show_web", FALSE);
+    cfg.timeshift = get_b(k, "timeshift", FALSE);
     cfg.pl_cur = CLAMP(get_i(k, "pl_cur", 0), 0, NPL - 1);
     for (int i = 0; i < NPL; i++) {
         char key[24];
@@ -117,6 +118,7 @@ void cfg_save(void)
     g_key_file_set_string(k, GROUP, "last_channel", cfg.last_channel);
     g_key_file_set_string(k, GROUP, "group", cfg.group);
     g_key_file_set_boolean(k, GROUP, "show_web", cfg.show_web);
+    g_key_file_set_boolean(k, GROUP, "timeshift", cfg.timeshift);
     cfg_set(&cfg.pl_url[cfg.pl_cur], cfg.playlist_url);
     cfg_set(&cfg.pl_last[cfg.pl_cur], cfg.last_channel);
     cfg_set(&cfg.pl_group[cfg.pl_cur], cfg.group);

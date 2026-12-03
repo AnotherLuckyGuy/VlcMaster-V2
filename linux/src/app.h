@@ -52,6 +52,7 @@ typedef struct {
     char *group;                                 /* filtre de groupe (playlists IPTV) : "" = pas encore choisi, "*" = toutes,
                                                     ":none:" = sans groupe, sinon group-title */
     gboolean show_web;                           /* afficher les liens YouTube, Dailymotion et Twitch */
+    gboolean timeshift;                          /* pause en différé (timeshift.c) */
     /* playlists mémorisées : playlist_url, last_channel et group sont ceux de la playlist pl_cur */
     int pl_cur;
     char *pl_name[NPL], *pl_url[NPL], *pl_epg[NPL], *pl_last[NPL], *pl_group[NPL];
@@ -128,6 +129,17 @@ libvlc_media_player_t *app_sound_player(void);
 const Prog *app_prog_at(int idx, gint64 t);
 gint64 now_s(void);
 const char *user_country(void);
+/* ---- timeshift.c : pause en différé ---- */
+char *ts_play_url(const char *url);              /* adresse locale (g_free) si l'option est active, sinon NULL ;
+                                                    remet le différé à zéro (nouvelle connexion = direct) */
+gboolean ts_active(void);                        /* l'image principale lit via le différé */
+gboolean ts_paused(void);
+gint64 ts_delay_ms(void);                        /* retard sur le direct */
+void ts_on_pause(gboolean pausing);              /* juste avant la pause / la reprise */
+gboolean ts_max_reached(void);                   /* 30 min de pause : TRUE une fois (reprendre la lecture) */
+void ts_reset(void);                             /* lecture arrêtée */
+char *ts_fmt(gint64 ms);                         /* « 05:12 » (g_free) */
+void ts_shutdown(void);
 void app_pl_switch(int i);                       /* passe à la playlist mémorisée i */
 void app_playlists_changed(void);                /* noms / adresses changés : menu des playlists refait */
 const GuideCh *app_guide_ch(int idx);            /* chaîne du guide reliée à la chaîne idx, ou NULL */                 /* « FR » (locale), "" si inconnu */

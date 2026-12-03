@@ -41,6 +41,9 @@ static struct {
     char *guide_key;          /* source du guide affiché : « X:adresse XMLTV », « H:tuner » ou "" */
     /* chaîne IPTV muette : média ouvert (Opening) et chaîne jamais lue depuis qu'on l'a choisie */
     gboolean media_up, ever_played;
+    gboolean paused;          /* image principale en pause (Espace) */
+    GtkWidget *ts_badge;      /* compteur du différé (cliquable : retour au direct) */
+    guint ts_id;
 } ui;
 
 gint64 now_s(void) { return g_get_real_time() / G_USEC_PER_SEC; }
@@ -354,6 +357,7 @@ static void fill_group_dd(void)
 }
 
 static void build_list(void);
+static void ts_badge_update(void);
 static void fill_pl_dd(void);
 
 static void select_row(int idx)
@@ -408,8 +412,12 @@ static void play_ex(int idx, gboolean from_retry)
     cfg_set(&cfg.last_channel, c->url);
     char *relay = ac4_play_url(c->url);            /* son AC-4 (ATSC 3.0) : relais ffmpeg */
     if (relay && hr_debug) g_message("relais AC-4 : %s → %s", c->name, relay);
-    libvlc_media_t *m = app_new_media(relay ? relay : c->url, FALSE);
+    char *tsu = ts_play_url(relay ? relay : c->url);   /* pause en différé : flux du tuner mis en mémoire */
+    libvlc_media_t *m = app_new_media(tsu ? tsu : relay ? relay : c->url, FALSE);
     g_free(relay);
+    g_free(tsu);
+    ui.paused = FALSE;
+    ts_badge_update();
     if (!m) return;
     libvlc_media_player_set_media(app.mp, m);
     video_set_media(ui.vo, m);
@@ -460,9 +468,69 @@ static void zap(int d)
     app_play(ui.vis[p]);
 }
 
+/* ---- pause (Espace) et pause en différé : compteur, retour au direct (D) ---- */
+static void ts_badge_update(void)
+{
+    if (!ui.ts_badge) return;
+    gint64 d = ts_delay_ms();
+    gboolean show = ts_active() && (ts_paused() || d >= 1000);
+    gtk_widget_set_visible(ui.ts_badge, show);
+    gtk_widget_set_margin_top(ui.rec_ind, show ? 60 : 14);         /* « ● ENR » sous le compteur */
+    if (!show) return;
+    char *t = ts_fmt(d);
+    char *s = TF(ts_paused() ? S_ts_badge_paused : S_ts_badge_live, t);
+    gtk_button_set_label(GTK_BUTTON(ui.ts_badge), s);
+    g_free(s);
+    g_free(t);
+    if (ts_paused()) gtk_widget_add_css_class(ui.ts_badge, "paused");
+    else gtk_widget_remove_css_class(ui.ts_badge, "paused");
+}
+
+/* Toutes les 500 ms pendant une pause ou un différé : compteur, limite de 30 min. */
+static gboolean ts_tick(gpointer p)
+{
+    (void)p;
+    if (!ts_active()) { ui.ts_id = 0; ts_badge_update(); return G_SOURCE_REMOVE; }
+    if (ts_max_reached()) {
+        ui.paused = FALSE;
+        if (app.mp) libvlc_media_player_set_pause(app.mp, 0);
+        app_flash(T(S_ts_max));
+    }
+    ts_badge_update();
+    if (!ts_paused() && ts_delay_ms() < 1000) { ui.ts_id = 0; return G_SOURCE_REMOVE; }
+    return G_SOURCE_CONTINUE;
+}
+
+/* Pause / reprise ; relance la lecture si elle était arrêtée. */
+static void toggle_pause(void)
+{
+    if (!app.mp || app.cur < 0 || app.live_paused) return;
+    if (!ui.playing) { app_play(app.cur); return; }
+    ui.paused = !ui.paused;
+    ts_on_pause(ui.paused);                     /* différé : début / fin de la pause */
+    libvlc_media_player_set_pause(app.mp, ui.paused);
+    app_flash(ui.paused ? T(S_paused) : "▶");
+    if (ts_active() && !ui.ts_id) ui.ts_id = g_timeout_add(500, ts_tick, NULL);
+    ts_badge_update();
+}
+
+/* Retour au direct : nouvelle connexion, donc nouveau flux et segments effacés. */
+static void ts_live(void)
+{
+    if (!ts_active() || (!ts_paused() && ts_delay_ms() < 1000)) return;
+    app_play_restart();
+    app_flash(T(S_ts_back_live));
+}
+
+static void on_ts_badge(GtkButton *b, gpointer ud) { (void)b; (void)ud; ts_live(); }
+static void act_live(gpointer p) { (void)p; ts_live(); }
+
 static void stop_main(void)
 {
     ui.playing = FALSE;
+    ui.paused = FALSE;
+    ts_reset();
+    ts_badge_update();
     if (ui.retry_id) { g_source_remove(ui.retry_id); ui.retry_id = 0; }
     if (app.mp) libvlc_media_player_stop(app.mp);
     ac4_stop();
@@ -1261,7 +1329,9 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         if (ui.ui_hidden) { ui.ui_hidden = FALSE; apply_visibility(); return TRUE; }
         return FALSE;
     case GDK_KEY_h: ui.ui_hidden = !ui.ui_hidden; ui.peek = FALSE; apply_visibility(); return TRUE;
-    case GDK_KEY_i: case GDK_KEY_space: show_hud(); return TRUE;
+    case GDK_KEY_i: show_hud(); return TRUE;
+    case GDK_KEY_space: case GDK_KEY_AudioPlay: case GDK_KEY_AudioPause: toggle_pause(); return TRUE;
+    case GDK_KEY_d: ts_live(); return TRUE;
     case GDK_KEY_g: guide_window_show(); return TRUE;
     case GDK_KEY_e: recordings_window_show(); return TRUE;
     case GDK_KEY_r: act_rec(NULL); return TRUE;
@@ -1364,6 +1434,7 @@ static void on_vol(GtkRange *r, gpointer ud)
 static void video_menu(double x, double y)
 {
     GtkWidget *m = menu_new(ui.overlay);
+    if (ts_active() && (ts_paused() || ts_delay_ms() >= 1000)) menu_add(m, T(S_ts_back_live), act_live, NULL, NULL);
     menu_add(m, T(S_btn_guide), act_guide, NULL, NULL);
     menu_add(m, T(S_btn_lang), act_lang, NULL, NULL);
     if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
@@ -1439,6 +1510,9 @@ static const char *CSS =
     ".hud .prog { font-size: 12pt; }\n"
     ".hud .next { font-size: 10pt; color: #c8c8c8; }\n"
     ".rec { color: white; background: #c62828; font-weight: bold; border-radius: 6px; padding: 4px 10px; }\n"
+    "button.tsbadge { color: #fafafc; background: rgba(150,70,0,0.92); background-image: none; border: none; box-shadow: none;"
+    " border-radius: 999px; padding: 5px 16px; font-weight: 600; }\n"
+    "button.tsbadge.paused { background: rgba(16,17,22,0.92); }\n"
     ".pip { border: 2px solid rgba(255,255,255,0.35); background: black; }\n"
     ".pip.active { border-color: #ffb300; }\n"
     ".pip .piplbl { color: white; background: rgba(0,0,0,0.6); padding: 2px 6px; font-size: 9pt; }\n"
@@ -1553,6 +1627,18 @@ static void build_ui(void)
     ui.status = overlay_label("status", GTK_ALIGN_CENTER, GTK_ALIGN_CENTER);
     ui.flash = overlay_label("flash", GTK_ALIGN_CENTER, GTK_ALIGN_END);
     gtk_widget_set_margin_bottom(ui.flash, 40);
+    ui.ts_badge = gtk_button_new_with_label("");
+    gtk_widget_add_css_class(ui.ts_badge, "tsbadge");
+    gtk_widget_set_halign(ui.ts_badge, GTK_ALIGN_END);
+    gtk_widget_set_valign(ui.ts_badge, GTK_ALIGN_START);
+    gtk_widget_set_margin_top(ui.ts_badge, 14);
+    gtk_widget_set_margin_end(ui.ts_badge, 14);
+    gtk_widget_set_focusable(ui.ts_badge, FALSE);
+    gtk_widget_set_cursor_from_name(ui.ts_badge, "pointer");
+    gtk_widget_set_tooltip_text(ui.ts_badge, T(S_ts_back_live));
+    gtk_widget_set_visible(ui.ts_badge, FALSE);
+    g_signal_connect(ui.ts_badge, "clicked", G_CALLBACK(on_ts_badge), NULL);
+    gtk_overlay_add_overlay(GTK_OVERLAY(ui.overlay), ui.ts_badge);
     ui.rec_ind = overlay_label("rec", GTK_ALIGN_END, GTK_ALIGN_START);
     gtk_widget_set_margin_top(ui.rec_ind, 14);
     gtk_widget_set_margin_end(ui.rec_ind, 14);
@@ -1750,6 +1836,7 @@ static void on_shutdown(GApplication *ga, gpointer ud)
     ac4_shutdown();
     if (app.mp) { libvlc_media_player_stop(app.mp); libvlc_media_player_release(app.mp); app.mp = NULL; }
     if (app.pip) { libvlc_media_player_stop(app.pip); libvlc_media_player_release(app.pip); app.pip = NULL; }
+    ts_shutdown();
     if (app.vlc) { libvlc_release(app.vlc); app.vlc = NULL; }
     cfg_save();
 }
