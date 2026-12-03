@@ -171,6 +171,12 @@
     <string name="xmltv_err_empty_zip">guida XMLTV: archivio vuoto</string>
     <string name="xmltv_err_not">questo file non è una guida XMLTV</string>
     <string name="xmltv_err_none">Guida TV non disponibile: la guida XMLTV non contiene programmi per i prossimi giorni</string>
+    <string name="set_timeshift">Pausa in differita: la pausa tiene in memoria la diretta (30 min al massimo)</string>
+    <string name="set_timeshift_help">Alla ripresa, il programma continua da dove l\'avevate fermato. Un contatore indica il ritardo sulla diretta; toccatelo (o tasto D) per tornare alla diretta. Memoria temporanea nella cache dell\'app, cancellata man mano e quando l\'app passa in secondo piano.</string>
+    <string name="ts_paused">In pausa  ·  differita −%s</string>
+    <string name="ts_delay">Differita −%s   ·   Diretta ▶</string>
+    <string name="ts_live">Torna alla diretta</string>
+    <string name="ts_max">Differita massima (30 min) raggiunta: la riproduzione riprende</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d registrazione in corso</item>
         <item quantity="other">%d registrazioni in corso</item>

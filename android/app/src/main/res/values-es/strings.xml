@@ -171,6 +171,12 @@
     <string name="xmltv_err_empty_zip">guía XMLTV: archivo vacío</string>
     <string name="xmltv_err_not">este archivo no es una guía XMLTV</string>
     <string name="xmltv_err_none">Guía de TV no disponible: la guía XMLTV no contiene programas para los próximos días</string>
+    <string name="set_timeshift">Pausa en diferido: la pausa guarda el directo en memoria (30 min como máximo)</string>
+    <string name="set_timeshift_help">Al reanudar, el programa continúa donde lo dejó. Un contador indica el retraso respecto al directo; tóquelo (o tecla D) para volver al directo. Almacenamiento temporal en la caché de la aplicación, borrado sobre la marcha y al pasar a segundo plano.</string>
+    <string name="ts_paused">En pausa  ·  diferido −%s</string>
+    <string name="ts_delay">Diferido −%s   ·   Directo ▶</string>
+    <string name="ts_live">Volver al directo</string>
+    <string name="ts_max">Diferido máximo (30 min) alcanzado: la reproducción continúa</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d grabación en curso</item>
         <item quantity="other">%d grabaciones en curso</item>

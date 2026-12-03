@@ -171,6 +171,12 @@
     <string name="xmltv_err_empty_zip">XMLTV-Programm: Archiv leer</string>
     <string name="xmltv_err_not">diese Datei ist kein XMLTV-Programm</string>
     <string name="xmltv_err_none">TV-Programm nicht verfügbar: das XMLTV-Programm enthält keine Sendungen für die nächsten Tage</string>
+    <string name="set_timeshift">Zeitversetzte Pause: Die Pause speichert das Live-Bild (höchstens 30 min)</string>
+    <string name="set_timeshift_help">Beim Fortsetzen läuft die Sendung dort weiter, wo Sie sie angehalten haben. Ein Zähler zeigt die Verzögerung zum Live-Bild; tippen Sie darauf (oder Taste D), um zum Live-Bild zurückzukehren. Zwischenspeicher im App-Cache, laufend gelöscht und wenn die App in den Hintergrund geht.</string>
+    <string name="ts_paused">Pause  ·  zeitversetzt −%s</string>
+    <string name="ts_delay">Zeitversetzt −%s   ·   Live ▶</string>
+    <string name="ts_live">Zurück zum Live-Bild</string>
+    <string name="ts_max">Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>

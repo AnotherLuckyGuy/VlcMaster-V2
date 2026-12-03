@@ -77,6 +77,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updBanner: TextView
     private lateinit var vol: SeekBar
     private lateinit var btnMute: Button
+    private lateinit var btnPause: Button
+    private lateinit var tsBadge: TextView
 
     private val h = Handler(Looper.getMainLooper())
     /** Toutes les chaînes de la playlist ; [channels] = celles affichées (groupe choisi, liens web masqués). */
@@ -137,6 +139,9 @@ class MainActivity : AppCompatActivity() {
         updBanner = findViewById(R.id.updBanner)
         vol = findViewById(R.id.vol)
         btnMute = findViewById(R.id.btnMute)
+        btnPause = findViewById(R.id.btnPause)
+        tsBadge = findViewById(R.id.tsBadge)
+        tsBadge.setOnClickListener { tsLive() }
 
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = adapter
@@ -207,6 +212,8 @@ class MainActivity : AppCompatActivity() {
             h.removeCallbacks(ac4Run)
             mp?.stop()
             Ac4.stop()
+            Timeshift.stop()            // arrière-plan : différé abandonné, segments effacés
+            tsReset()
             stopPip()
             if (viewsAttached) { mp?.detachViews(); viewsAttached = false }
             stoppedByLifecycle = true
@@ -217,6 +224,7 @@ class MainActivity : AppCompatActivity() {
         h.removeCallbacksAndMessages(null)
         releasePlayers()
         Ac4.stop()
+        Timeshift.stop()
         super.onDestroy()
     }
 
@@ -304,7 +312,12 @@ class MainActivity : AppCompatActivity() {
         // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
         val relay = Ac4.playUrl(this, ch.url)
         ac4Relay = relay != null
-        val m = newMedia(relay ?: ch.url)
+        // Pause en différé : lecture par le serveur local (pas avec le relais AC-4) ; nouvelle connexion = direct
+        tsBase = 0; tsPauseAt = 0
+        val ts = if (relay == null && prefs.timeshift) Timeshift.playUrl(this, ch.url) else null
+        tsOn = ts != null
+        tsUpdate()
+        val m = newMedia(relay ?: ts ?: ch.url)
         p.media = m
         m.release()
         val a = prefs.aspect
@@ -619,6 +632,60 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    // ---- pause en différé (↔ TsOnPause, TsTick, TsLive de src/timeshift.h)
+
+    private var tsOn = false
+    private var tsBase = 0L                 // différé cumulé (ms)
+    private var tsPauseAt = 0L              // début de la pause en cours (elapsedRealtime ; 0 = pas en pause)
+    private fun now() = android.os.SystemClock.elapsedRealtime()
+    private fun tsDelay(): Long = if (!tsOn) 0 else tsBase + if (tsPauseAt > 0) now() - tsPauseAt else 0
+
+    /** Pause / reprise de l'image principale (avec l'option : le direct est gardé, jusqu'à 30 min). */
+    private fun togglePause() {
+        val p = mp ?: return
+        if (!tsOn) { showHud(); return }
+        if (tsPauseAt > 0) {
+            tsBase = minOf(Timeshift.MAX_DELAY_MS, tsBase + now() - tsPauseAt); tsPauseAt = 0
+            p.play()
+        } else {
+            tsPauseAt = now()
+            p.pause()
+        }
+        tsUpdate()
+    }
+
+    /** Retour au direct : nouvelle connexion, donc nouveau flux et segments effacés. */
+    private fun tsLive() {
+        if (!tsOn || (tsPauseAt == 0L && tsDelay() < 1000)) return
+        curCh?.let { playCh(it) }
+        flash(getString(R.string.ts_live))
+    }
+
+    private fun tsReset() { tsOn = false; tsBase = 0; tsPauseAt = 0; tsUpdate() }
+
+    private val tsTick = Runnable { tsUpdate() }
+
+    /** Compteur, bouton pause, limite de 30 min ; toutes les 500 ms pendant une pause ou un différé. */
+    private fun tsUpdate() {
+        h.removeCallbacks(tsTick)
+        btnPause.visibility = if (prefs.timeshift) View.VISIBLE else View.GONE
+        val paused = tsPauseAt > 0
+        btnPause.text = getString(if (paused) R.string.btn_play else R.string.btn_pause)
+        if (paused && tsDelay() >= Timeshift.MAX_DELAY_MS) {
+            tsBase = Timeshift.MAX_DELAY_MS; tsPauseAt = 0
+            mp?.play()
+            flash(getString(R.string.ts_max))
+            btnPause.text = getString(R.string.btn_pause)
+        }
+        val d = tsDelay()
+        val show = tsOn && (tsPauseAt > 0 || d >= 1000) && !inSystemPip
+        if (!show) { tsBadge.visibility = View.GONE; return }
+        tsBadge.text = getString(if (tsPauseAt > 0) R.string.ts_paused else R.string.ts_delay, Timeshift.fmt(d))
+        tsBadge.setBackgroundColor(if (tsPauseAt > 0) 0xE6101116.toInt() else 0xE6964600.toInt())
+        tsBadge.visibility = View.VISIBLE
+        h.postDelayed(tsTick, 500)
+    }
+
     // ---- 5 playlists mémorisées (↔ PlSwitch / PlFillCombo de src/vlcmaster.c)
 
     /** Bouton des playlists au-dessus de la liste, montré s'il y en a au moins deux. */
@@ -714,6 +781,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnList).setOnClickListener { togglePanel() }
         findViewById<Button>(R.id.btnPrev).setOnClickListener { zap(-1) }
         findViewById<Button>(R.id.btnNext).setOnClickListener { zap(1) }
+        btnPause.setOnClickListener { togglePause(); bumpUi() }
         btnMute.setOnClickListener { muted = !muted; applyVolume(); flash(getString(if (muted) R.string.muted else R.string.unmuted)) }
         vol.progress = prefs.volume
         vol.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -738,7 +806,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Libellés courts des boutons (barre trop étroite, ex. téléphone en paysage). */
     private val compactLabels = mapOf(
-        R.id.btnList to "☰", R.id.btnLang to "♫", R.id.btnRec to "●",
+        R.id.btnList to "☰", R.id.btnPause to "❚❚", R.id.btnLang to "♫", R.id.btnRec to "●",
         R.id.btnRecs to "▤", R.id.btnFull to "⛶", R.id.btnSettings to "⚙",
     )
     private var compactUi: Boolean? = null
@@ -968,6 +1036,7 @@ class MainActivity : AppCompatActivity() {
         KeyEvent.KEYCODE_LAST_CHANNEL, KeyEvent.KEYCODE_G, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_U,
         KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
         KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_E,
+        KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_D,
     )
 
     private fun isHandledKey(k: Int) = k in ownKeys || isDigit(k) ||
@@ -1004,7 +1073,10 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
             KeyEvent.KEYCODE_E -> startActivity(Intent(this, RecordingsActivity::class.java))
             KeyEvent.KEYCODE_F -> toggleUi()
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> showHud()
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePause()
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> if (tsOn && tsPauseAt == 0L) togglePause() else showHud()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (tsPauseAt > 0) togglePause() else showHud()
+            KeyEvent.KEYCODE_D -> tsLive()
             else -> {
                 if (uiVisible) {
                     if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) { hideUi(); return true }

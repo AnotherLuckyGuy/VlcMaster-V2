@@ -171,6 +171,12 @@
     <string name="xmltv_err_empty_zip">guide XMLTV : archive vide</string>
     <string name="xmltv_err_not">ce fichier n\'est pas un guide XMLTV</string>
     <string name="xmltv_err_none">Guide TV indisponible : le guide XMLTV ne contient aucun programme pour les prochains jours</string>
+    <string name="set_timeshift">Pause en différé : la pause garde le direct en mémoire (30 min au plus)</string>
+    <string name="set_timeshift_help">À la reprise, l\'émission continue là où vous l\'aviez arrêtée. Un compteur indique le retard sur le direct ; touchez-le (ou touche D) pour revenir au direct. Stockage temporaire dans le cache de l\'appli, effacé au fur et à mesure et quand l\'appli passe en arrière-plan.</string>
+    <string name="ts_paused">En pause  ·  différé −%s</string>
+    <string name="ts_delay">Différé −%s   ·   Direct ▶</string>
+    <string name="ts_live">Retour au direct</string>
+    <string name="ts_max">Différé maximal (30 min) atteint : la lecture reprend</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d enregistrement en cours</item>
         <item quantity="other">%d enregistrements en cours</item>

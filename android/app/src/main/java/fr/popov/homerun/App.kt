@@ -122,6 +122,8 @@ class Prefs(val sp: SharedPreferences) {
     val deinterlace: String get() = sp.getString("deinterlace", "yadif")!!
     val aspect: String get() = sp.getString("aspect", "")!!
     val resume: Boolean get() = sp.getBoolean("resume", true)
+    /** Pause en différé (Timeshift.kt). */
+    val timeshift: Boolean get() = sp.getBoolean("timeshift", false)
     val showGuide: Boolean get() = sp.getBoolean("show_guide", true)
     val recMargin: Int get() = sp.getString("rec_margin", "10")!!.toIntOrNull() ?: 10
     /** Format de l'heure : 0 = celui du système, 1 = 24 h, 2 = 12 h (TimeFmt). */

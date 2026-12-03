@@ -46,6 +46,13 @@
             app:title="@string/set_resume"
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="timeshift"
+            app:title="@string/set_timeshift"
+            app:summary="@string/set_timeshift_help"
+            app:defaultValue="false"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
         <ListPreference
             app:key="caching"
             app:title="@string/set_cache"

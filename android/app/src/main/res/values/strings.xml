@@ -171,6 +171,12 @@
     <string name="xmltv_err_empty_zip">XMLTV guide: empty archive</string>
     <string name="xmltv_err_not">this file is not an XMLTV guide</string>
     <string name="xmltv_err_none">TV guide unavailable: the XMLTV guide has no programmes for the coming days</string>
+    <string name="set_timeshift">Time-shift pause: pausing keeps the live stream in memory (up to 30 min)</string>
+    <string name="set_timeshift_help">On resume, the programme continues where you stopped it. A counter shows the delay behind live; tap it (or press D) to go back to live. Temporary storage in the app cache, deleted as it is played and when the app goes to the background.</string>
+    <string name="ts_paused">Paused  ·  delay −%s</string>
+    <string name="ts_delay">Delay −%s   ·   Live ▶</string>
+    <string name="ts_live">Back to live</string>
+    <string name="ts_max">Maximum delay (30 min) reached: playback resumes</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>
