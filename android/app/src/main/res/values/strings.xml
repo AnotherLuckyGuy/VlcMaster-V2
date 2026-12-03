@@ -193,6 +193,9 @@
     <string name="ch_orig_btn">Original name</string>
     <string name="ch_showall">Hidden channels: show all</string>
     <string name="ch_hidden_n">%d hidden channel(s)</string>
+    <string name="set_audio_delay">Audio delay</string>
+    <string name="set_hud">HUD overlay (duration)</string>
+    <string name="set_pip_size">PiP size (% of the picture width)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>
@@ -236,6 +239,30 @@
         <item>Italiano</item>
         <item>Português</item>
     </string-array>
+    <string-array name="hud_labels">
+        <item>none (I key only)</item>
+        <item>3 s</item>
+        <item>5 s</item>
+        <item>8 s</item>
+        <item>10 s</item>
+    </string-array>
+    <string-array name="pip_labels">
+        <item>15 %</item>
+        <item>20 %</item>
+        <item>25 %</item>
+        <item>32 %</item>
+        <item>40 %</item>
+        <item>50 %</item>
+    </string-array>
+    <string-array name="audio_delay_labels">
+        <item>−500 ms</item>
+        <item>−250 ms</item>
+        <item>−100 ms</item>
+        <item>0</item>
+        <item>+100 ms</item>
+        <item>+250 ms</item>
+        <item>+500 ms</item>
+    </string-array>
     <string-array name="timefmt_labels">
         <item>System setting (automatic)</item>
         <item>24-hour (20:30)</item>
@@ -245,6 +272,30 @@
         <item>0</item>
         <item>1</item>
         <item>2</item>
+    </string-array>
+    <string-array name="hud_values" translatable="false">
+        <item>0</item>
+        <item>3</item>
+        <item>5</item>
+        <item>8</item>
+        <item>10</item>
+    </string-array>
+    <string-array name="pip_values" translatable="false">
+        <item>15</item>
+        <item>20</item>
+        <item>25</item>
+        <item>32</item>
+        <item>40</item>
+        <item>50</item>
+    </string-array>
+    <string-array name="audio_delay_values" translatable="false">
+        <item>-500</item>
+        <item>-250</item>
+        <item>-100</item>
+        <item>0</item>
+        <item>100</item>
+        <item>250</item>
+        <item>500</item>
     </string-array>
     <string-array name="cache_values" translatable="false">
         <item>300</item>

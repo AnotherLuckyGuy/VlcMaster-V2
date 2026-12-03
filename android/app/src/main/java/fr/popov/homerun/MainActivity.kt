@@ -206,6 +206,8 @@ class MainActivity : AppCompatActivity() {
         else if ((prefs.showWeb != shownWeb || prefs.sp.getLong("ch_edit_at", 0) > editSeen) && all.isNotEmpty()) { reapplyEdits(); if (stoppedByLifecycle) curCh?.let { playCh(it) } }
         else if (stoppedByLifecycle) curCh?.let { playCh(it) }
         stoppedByLifecycle = false
+        findViewById<View>(R.id.root).requestLayout()          // taille de l'encart PIP réglée
+        tsUpdate()                                               // option « pause en différé » changée
         adapter.notifyDataSetChanged()
         refreshGuide(false)
     }
@@ -348,6 +350,7 @@ class MainActivity : AppCompatActivity() {
             MediaPlayer.Event.Playing -> {
                 mediaUp = true
                 everPlayed = true
+                mp?.setAudioDelay(prefs.audioDelay * 1000L)          // synchro audio (µs)
                 hideStatus()
                 h.removeCallbacks(resetRetries)
                 h.postDelayed(resetRetries, 15_000)
@@ -432,7 +435,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun layoutPip() {
         findViewById<View>(R.id.root).addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val w = (v.width * 0.32f).toInt().coerceAtLeast(200)
+            val w = (v.width * prefs.pipPct / 100f).toInt().coerceAtLeast(160)
             val lp = pipBox.layoutParams as FrameLayout.LayoutParams
             val nh = w * 9 / 16
             val corner = prefs.sp.getInt("pip_corner", 3)
@@ -952,12 +955,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val hideHudRun = Runnable { hud.visibility = View.GONE }
-    private fun showHud() {
+    /** HUD : au zapping et aux actions pendant la durée réglée (0 = aucun) ; touche I : toujours. */
+    private fun showHud(force: Boolean = false) {
         if (inSystemPip || curCh == null || panel.visibility == View.VISIBLE) return
+        val secs = prefs.hudSecs.let { if (it <= 0 && force) 5 else it }
+        if (secs <= 0) return
         fillHud()
         hud.visibility = View.VISIBLE
         h.removeCallbacks(hideHudRun)
-        h.postDelayed(hideHudRun, 5000)
+        h.postDelayed(hideHudRun, secs * 1000L)
     }
 
     private fun fillHud() {
@@ -1067,7 +1073,7 @@ class MainActivity : AppCompatActivity() {
         KeyEvent.KEYCODE_LAST_CHANNEL, KeyEvent.KEYCODE_G, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_U,
         KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
         KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_E,
-        KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_D,
+        KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_INFO,
     )
 
     private fun isHandledKey(k: Int) = k in ownKeys || isDigit(k) ||
@@ -1108,6 +1114,7 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_MEDIA_PAUSE -> if (tsOn && tsPauseAt == 0L) togglePause() else showHud()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (tsPauseAt > 0) togglePause() else showHud()
             KeyEvent.KEYCODE_D -> tsLive()
+            KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_INFO -> showHud(true)
             else -> {
                 if (uiVisible) {
                     if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) { hideUi(); return true }

@@ -234,6 +234,11 @@ S = {
 "ch_orig_btn": ["Nom d'origine", "Original name", "Nombre original", "Originalname", "Nome originale", "Nome original"],
 "ch_showall": ["Chaînes masquées : tout afficher", "Hidden channels: show all", "Canales ocultos: mostrar todo", "Ausgeblendete Sender: alle anzeigen", "Canali nascosti: mostra tutto", "Canais ocultos: mostrar tudo"],
 "ch_hidden_n": ["%d chaîne(s) masquée(s)", "%d hidden channel(s)", "%d canal(es) oculto(s)", "%d ausgeblendete(r) Sender", "%d canale/i nascosto/i", "%d canal(is) oculto(s)"],
+
+# ---- HUD, PIP, synchro audio
+"set_audio_delay": ["Synchro audio", "Audio delay", "Retardo de audio", "Audio-Verzögerung", "Ritardo audio", "Atraso do áudio"],
+"set_hud": ["Incrustation HUD (durée)", "HUD overlay (duration)", "Superposición HUD (duración)", "HUD-Einblendung (Dauer)", "Sovrimpressione HUD (durata)", "Sobreposição HUD (duração)"],
+"set_pip_size": ["Taille du PIP (% de la largeur de l'image)", "PiP size (% of the picture width)", "Tamaño del PiP (% del ancho de la imagen)", "PiP-Größe (% der Bildbreite)", "Dimensione del PiP (% della larghezza dell'immagine)", "Tamanho do PiP (% da largura da imagem)"],
 }
 
 PLURALS = {
@@ -264,6 +269,9 @@ ARRAYS = {
 "lang_labels": [
     [d, "Français", "English", "Español", "Deutsch", "Italiano", "Português"] for d in
     ["Langue du système", "System language", "Idioma del sistema", "Systemsprache", "Lingua di sistema", "Idioma do sistema"]],
+"hud_labels": [[n, "3 s", "5 s", "8 s", "10 s"] for n in ['aucune (touche I seulement)', 'none (I key only)', 'ninguna (solo tecla I)', 'keine (nur Taste I)', 'nessuna (solo tasto I)', 'nenhuma (só tecla I)']],
+"pip_labels": [["15 %", "20 %", "25 %", "32 %", "40 %", "50 %"]] * 6,
+"audio_delay_labels": [["−500 ms", "−250 ms", "−100 ms", "0", "+100 ms", "+250 ms", "+500 ms"]] * 6,
 "timefmt_labels": [
     ["Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)"],
     ["System setting (automatic)", "24-hour (20:30)", "12-hour (8:30 PM)"],
@@ -274,6 +282,9 @@ ARRAYS = {
 }
 ARRAY_VALUES = {
 "timefmt_values": ["0", "1", "2"],
+"hud_values": ["0", "3", "5", "8", "10"],
+"pip_values": ["15", "20", "25", "32", "40", "50"],
+"audio_delay_values": ["-500", "-250", "-100", "0", "100", "250", "500"],
 "cache_values": ["300", "1000", "2000", "3000", "5000"],
 "deint_values": ["off", "yadif", "yadif2x", "bob", "linear", "blend"],
 "aspect_values": ["", "16:9", "4:3", "16:10", "21:9", "235:100"],

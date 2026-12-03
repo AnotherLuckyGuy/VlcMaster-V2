@@ -124,6 +124,12 @@ class Prefs(val sp: SharedPreferences) {
     val resume: Boolean get() = sp.getBoolean("resume", true)
     /** Pause en différé (Timeshift.kt). */
     val timeshift: Boolean get() = sp.getBoolean("timeshift", false)
+    /** Durée du HUD (s ; 0 = jamais au zapping, touche I seulement). */
+    val hudSecs: Int get() = sp.getString("hud_secs", "5")!!.toIntOrNull() ?: 5
+    /** Taille de l'encart PIP (% de la largeur de l'image, 15 à 50). */
+    val pipPct: Int get() = (sp.getString("pip_size", "32")!!.toIntOrNull() ?: 32).coerceIn(15, 50)
+    /** Synchro audio (ms, + = son retardé). */
+    val audioDelay: Int get() = sp.getString("audio_delay", "0")!!.toIntOrNull() ?: 0
     val showGuide: Boolean get() = sp.getBoolean("show_guide", true)
     val recMargin: Int get() = sp.getString("rec_margin", "10")!!.toIntOrNull() ?: 10
     /** Format de l'heure : 0 = celui du système, 1 = 24 h, 2 = 12 h (TimeFmt). */

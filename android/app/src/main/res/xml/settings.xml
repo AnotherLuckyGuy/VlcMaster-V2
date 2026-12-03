@@ -83,6 +83,14 @@
             app:defaultValue=""
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="audio_delay"
+            app:title="@string/set_audio_delay"
+            app:entries="@array/audio_delay_labels"
+            app:entryValues="@array/audio_delay_values"
+            app:defaultValue="0"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="ac4"
             app:title="@string/set_ac4"
@@ -126,6 +134,22 @@
             app:entryValues="@array/lang_values"
             app:defaultValue=""
             app:persistent="false"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="hud_secs"
+            app:title="@string/set_hud"
+            app:entries="@array/hud_labels"
+            app:entryValues="@array/hud_values"
+            app:defaultValue="5"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="pip_size"
+            app:title="@string/set_pip_size"
+            app:entries="@array/pip_labels"
+            app:entryValues="@array/pip_values"
+            app:defaultValue="32"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <Preference

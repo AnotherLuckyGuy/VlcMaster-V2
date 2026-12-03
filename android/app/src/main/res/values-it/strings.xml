@@ -193,6 +193,9 @@
     <string name="ch_orig_btn">Nome originale</string>
     <string name="ch_showall">Canali nascosti: mostra tutto</string>
     <string name="ch_hidden_n">%d canale/i nascosto/i</string>
+    <string name="set_audio_delay">Ritardo audio</string>
+    <string name="set_hud">Sovrimpressione HUD (durata)</string>
+    <string name="set_pip_size">Dimensione del PiP (% della larghezza dell\'immagine)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d registrazione in corso</item>
         <item quantity="other">%d registrazioni in corso</item>
@@ -235,6 +238,30 @@
         <item>Deutsch</item>
         <item>Italiano</item>
         <item>Português</item>
+    </string-array>
+    <string-array name="hud_labels">
+        <item>nessuna (solo tasto I)</item>
+        <item>3 s</item>
+        <item>5 s</item>
+        <item>8 s</item>
+        <item>10 s</item>
+    </string-array>
+    <string-array name="pip_labels">
+        <item>15 %</item>
+        <item>20 %</item>
+        <item>25 %</item>
+        <item>32 %</item>
+        <item>40 %</item>
+        <item>50 %</item>
+    </string-array>
+    <string-array name="audio_delay_labels">
+        <item>−500 ms</item>
+        <item>−250 ms</item>
+        <item>−100 ms</item>
+        <item>0</item>
+        <item>+100 ms</item>
+        <item>+250 ms</item>
+        <item>+500 ms</item>
     </string-array>
     <string-array name="timefmt_labels">
         <item>Quello di sistema (automatico)</item>
