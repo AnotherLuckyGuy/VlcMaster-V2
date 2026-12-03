@@ -82,3 +82,23 @@ class GuideUnexpectedTest {
         assertTrue(long.endsWith("...") && long.length < 170)
     }
 }
+
+/** Chaînes renommées, masquées, réordonnées (↔ onglet Chaînes de Windows). */
+class ChEditTest {
+    private val l = listOf(Channel("1", "A", "u1"), Channel("2", "B", "u2"), Channel("3", "C", "u3"), Channel("4", "D", "u4"))
+
+    @Test fun applyEdits() {
+        val r = ChEdit.apply(l, ChEdit.Edits(mapOf("u2" to "Bé"), setOf("u3"), listOf("u4", "u2")))
+        assertEquals(listOf("u4", "u2", "u1", "u3"), r.map { it.url })
+        assertEquals("Bé", r[1].name); assertEquals("B", r[1].orig)
+        assertTrue(r[3].hidden)
+        assertEquals(listOf("u4", "u2", "u1"), r.filter { Iptv.listed(it, false) }.map { it.url })
+    }
+
+    @Test fun moveInShownList() {
+        val all = ChEdit.apply(l, ChEdit.Edits(hidden = setOf("u2")))
+        val shown = all.filter { Iptv.listed(it, false) }          // u1 u3 u4
+        assertEquals(listOf("u3", "u2", "u1", "u4"), ChEdit.move(all, shown, shown[1], -1))
+        assertEquals(null, ChEdit.move(all, shown, shown[0], -1))
+    }
+}

@@ -37,7 +37,7 @@ class GuideActivity : AppCompatActivity() {
                 runCatching {
                     // chaînes affichées dans la liste (groupe choisi, liens web masqués)
                     val pl = Playlist.loadFull(prefs.playlistUrl)
-                    val all = pl.channels
+                    val all = ChEdit.apply(pl.channels, ChEdit.load(this@GuideActivity))
                     val l = Iptv.visible(all, Iptv.groups(all), prefs.group, prefs.showWeb)
                     val src = Guide.xmlSrc(prefs, pl.tvg)
                     if (force || Guide.stale(Guide.keyFor(src, prefs.tunerBase))) Guide.load(prefs.tunerBase, src)

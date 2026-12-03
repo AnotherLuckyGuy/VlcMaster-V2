@@ -185,6 +185,14 @@
     <string name="sched_ended">Este programa ha terminado</string>
     <string name="sched_missed">Grabación programada perdida (¿dispositivo apagado?): %s</string>
     <string name="sched_line">Programado · %1$s</string>
+    <string name="ch_rename">Cambiar nombre…</string>
+    <string name="ch_hide">Ocultar de la lista</string>
+    <string name="ch_up">▲ Subir</string>
+    <string name="ch_down">▼ Bajar</string>
+    <string name="ch_orig">Nombre original: %s</string>
+    <string name="ch_orig_btn">Nombre original</string>
+    <string name="ch_showall">Canales ocultos: mostrar todo</string>
+    <string name="ch_hidden_n">%d canal(es) oculto(s)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d grabación en curso</item>
         <item quantity="other">%d grabaciones en curso</item>

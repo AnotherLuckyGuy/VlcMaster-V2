@@ -43,7 +43,9 @@ object Net {
 
 /** Une chaîne de la playlist (group-title, tvg-id, tvg-name, tvg-country pour les playlists IPTV). */
 data class Channel(val num: String, val name: String, val url: String, val group: String = "",
-                   val tvgId: String = "", val tvgName: String = "", val country: String = "") {
+                   val tvgId: String = "", val tvgName: String = "", val country: String = "",
+                   /** nom donné par la playlist (avant renommage) ; chaîne masquée de la liste */
+                   val orig: String = name, val hidden: Boolean = false) {
     val label: String get() = if (num.isNotEmpty()) "$num  $name" else name
     /** Lien vers une page YouTube / Dailymotion / Twitch (pas un flux : souvent illisible). */
     val web: Boolean get() = Iptv.isWebLink(url)

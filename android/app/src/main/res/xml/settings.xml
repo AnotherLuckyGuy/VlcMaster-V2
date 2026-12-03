@@ -128,6 +128,10 @@
             app:persistent="false"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
+        <Preference
+            app:key="ch_showall"
+            app:title="@string/ch_showall"
+            app:iconSpaceReserved="false" />
         <ListPreference
             app:key="time_fmt"
             app:title="@string/set_timefmt"

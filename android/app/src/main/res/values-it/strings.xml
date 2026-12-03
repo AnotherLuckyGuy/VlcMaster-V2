@@ -185,6 +185,14 @@
     <string name="sched_ended">Questo programma è terminato</string>
     <string name="sched_missed">Registrazione programmata persa (dispositivo spento?): %s</string>
     <string name="sched_line">Programmato · %1$s</string>
+    <string name="ch_rename">Rinomina…</string>
+    <string name="ch_hide">Nascondi dall\'elenco</string>
+    <string name="ch_up">▲ Su</string>
+    <string name="ch_down">▼ Giù</string>
+    <string name="ch_orig">Nome originale: %s</string>
+    <string name="ch_orig_btn">Nome originale</string>
+    <string name="ch_showall">Canali nascosti: mostra tutto</string>
+    <string name="ch_hidden_n">%d canale/i nascosto/i</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d registrazione in corso</item>
         <item quantity="other">%d registrazioni in corso</item>

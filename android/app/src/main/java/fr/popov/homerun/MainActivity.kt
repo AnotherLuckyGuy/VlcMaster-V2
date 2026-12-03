@@ -83,6 +83,8 @@ class MainActivity : AppCompatActivity() {
     private val h = Handler(Looper.getMainLooper())
     /** Toutes les chaînes de la playlist ; [channels] = celles affichées (groupe choisi, liens web masqués). */
     private var all: List<Channel> = emptyList()
+    /** Chaînes telles que la playlist les donne (avant noms, masquage et ordre de ChEdit). */
+    private var rawAll: List<Channel> = emptyList()
     private var groups: List<String> = emptyList()
     private var channels: List<Channel> = emptyList()
     private var cur = -1
@@ -201,7 +203,7 @@ class MainActivity : AppCompatActivity() {
         val scanAt = prefs.sp.getLong("scan_done_at", 0)
         updatePlaylistButton()
         if (loadedUrl != null && (loadedUrl != loadKey() || scanAt > scanSeen)) { scanSeen = scanAt; loadPlaylist() }
-        else if (prefs.showWeb != shownWeb && all.isNotEmpty()) { applyFilter(); if (stoppedByLifecycle) curCh?.let { playCh(it) } }
+        else if ((prefs.showWeb != shownWeb || prefs.sp.getLong("ch_edit_at", 0) > editSeen) && all.isNotEmpty()) { reapplyEdits(); if (stoppedByLifecycle) curCh?.let { playCh(it) } }
         else if (stoppedByLifecycle) curCh?.let { playCh(it) }
         stoppedByLifecycle = false
         adapter.notifyDataSetChanged()
@@ -560,7 +562,7 @@ class MainActivity : AppCompatActivity() {
         loadedUrl = loadKey()
         updatePlaylistButton()
         if (url.isEmpty()) {             // emplacement vide choisi dans Paramètres
-            all = emptyList(); groups = emptyList(); curCh = null; applyFilter(false)
+            rawAll = emptyList(); all = emptyList(); groups = emptyList(); curCh = null; applyFilter(false)
             showStatus(getString(R.string.playlist_empty)); showUi(false); return
         }
         showStatus(getString(R.string.loading_playlist))
@@ -568,7 +570,8 @@ class MainActivity : AppCompatActivity() {
             val res = withContext(Dispatchers.IO) { runCatching { Playlist.loadFull(url) } }
             res.onSuccess { pl ->
                 if (loadedUrl != loadKey()) return@onSuccess        // autre playlist choisie entre-temps
-                all = pl.channels
+                rawAll = pl.channels
+                all = ChEdit.apply(rawAll, ChEdit.load(this@MainActivity))
                 plTvg = pl.tvg
                 groups = Iptv.groups(all)
                 curCh = null
@@ -602,6 +605,7 @@ class MainActivity : AppCompatActivity() {
     /** Recalcule la liste affichée (groupe choisi, liens web) ; garde la chaîne en cours. */
     private fun applyFilter(playIfNone: Boolean = true) {
         shownWeb = prefs.showWeb
+        curCh = curCh?.let { c -> all.firstOrNull { it.url == c.url } ?: c }
         val g = Iptv.pick(all, groups, prefs.group, java.util.Locale.getDefault().country, shownWeb)
         if (g != prefs.group && groups.isNotEmpty()) prefs.group = g
         channels = Iptv.visible(all, groups, g, shownWeb)
@@ -614,6 +618,28 @@ class MainActivity : AppCompatActivity() {
         adapter.setCurrent(cur)
         adapter.notifyDataSetChanged()
         if (playIfNone && curCh == null) channels.firstOrNull()?.let { playCh(it) }
+    }
+
+    // ---- chaînes renommées, masquées, réordonnées (ChEdit.kt)
+
+    private var editSeen = System.currentTimeMillis()
+
+    private fun reapplyEdits() {
+        editSeen = System.currentTimeMillis()
+        all = ChEdit.apply(rawAll, ChEdit.load(this))
+        groups = Iptv.groups(all)
+        applyFilter(false)
+        Guide.map(all)
+    }
+
+    private fun renameChannel(ch: Channel) {
+        val ed = android.widget.EditText(this).apply { setText(ch.name); setSelectAllOnFocus(true); isSingleLine = true }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(ed) }
+        AlertDialog.Builder(this).setTitle(R.string.ch_rename).setMessage(getString(R.string.ch_orig, ch.orig)).setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ -> ChEdit.rename(this, ch, ed.text.toString()); reapplyEdits() }
+            .setNeutralButton(R.string.ch_orig_btn) { _, _ -> ChEdit.rename(this, ch, ""); reapplyEdits() }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun groupLabel(g: String): String {
@@ -1143,11 +1169,17 @@ class MainActivity : AppCompatActivity() {
             }
             vh.itemView.setOnLongClickListener {
                 AlertDialog.Builder(this@MainActivity).setTitle(ch.label)
-                    .setItems(arrayOf(getString(R.string.ctx_play), getString(R.string.ctx_pip), getString(R.string.ctx_rec))) { _, w ->
+                    .setItems(arrayOf(getString(R.string.ctx_play), getString(R.string.ctx_pip), getString(R.string.ctx_rec),
+                        getString(R.string.ch_rename), getString(R.string.ch_hide), getString(R.string.ch_up), getString(R.string.ch_down))) { _, w ->
                         when (w) {
                             0 -> play(pos)
                             1 -> startPip(ch)
                             2 -> { play(pos); recMenu() }
+                            3 -> renameChannel(ch)
+                            4 -> { ChEdit.hide(this@MainActivity, ch.url, true); reapplyEdits() }
+                            5, 6 -> ChEdit.move(all, channels, ch, if (w == 5) -1 else 1)?.let {
+                                ChEdit.setOrder(this@MainActivity, it); reapplyEdits(); showUi(true)
+                            }
                         }
                     }.show()
                 true

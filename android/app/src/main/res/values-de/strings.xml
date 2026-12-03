@@ -185,6 +185,14 @@
     <string name="sched_ended">Diese Sendung ist vorbei</string>
     <string name="sched_missed">Geplante Aufnahme verpasst (Gerät ausgeschaltet?): %s</string>
     <string name="sched_line">Geplant · %1$s</string>
+    <string name="ch_rename">Umbenennen…</string>
+    <string name="ch_hide">Aus der Liste ausblenden</string>
+    <string name="ch_up">▲ Nach oben</string>
+    <string name="ch_down">▼ Nach unten</string>
+    <string name="ch_orig">Originalname: %s</string>
+    <string name="ch_orig_btn">Originalname</string>
+    <string name="ch_showall">Ausgeblendete Sender: alle anzeigen</string>
+    <string name="ch_hidden_n">%d ausgeblendete(r) Sender</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>

@@ -185,6 +185,14 @@
     <string name="sched_ended">This programme has ended</string>
     <string name="sched_missed">Scheduled recording missed (device switched off?): %s</string>
     <string name="sched_line">Scheduled · %1$s</string>
+    <string name="ch_rename">Rename…</string>
+    <string name="ch_hide">Hide from the list</string>
+    <string name="ch_up">▲ Move up</string>
+    <string name="ch_down">▼ Move down</string>
+    <string name="ch_orig">Original name: %s</string>
+    <string name="ch_orig_btn">Original name</string>
+    <string name="ch_showall">Hidden channels: show all</string>
+    <string name="ch_hidden_n">%d hidden channel(s)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>

@@ -30,6 +30,17 @@ class SettingsActivity : AppCompatActivity() {
             val ctx = requireContext()
 
             setupPlaylists()
+            // chaînes masquées : tout afficher
+            findPreference<Preference>("ch_showall")?.apply {
+                val n = ChEdit.load(ctx).hidden.size
+                summary = getString(R.string.ch_hidden_n, n)
+                isEnabled = n > 0
+                setOnPreferenceClickListener {
+                    ChEdit.showAll(ctx)
+                    Prefs.get(ctx).sp.edit().putLong("ch_edit_at", System.currentTimeMillis()).apply()
+                    summary = getString(R.string.ch_hidden_n, 0); isEnabled = false; true
+                }
+            }
 
             // Détection du HDHomeRun du réseau local (UDP 65001, Discover.kt)
             findPreference<Preference>("detect")?.setOnPreferenceClickListener { p -> detect(p); true }

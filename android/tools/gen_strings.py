@@ -224,6 +224,16 @@ S = {
 "sched_ended": ["Cette émission est terminée", "This programme has ended", "Este programa ha terminado", "Diese Sendung ist vorbei", "Questo programma è terminato", "Este programa já terminou"],
 "sched_missed": ["Enregistrement programmé manqué (appareil éteint ?) : %s", "Scheduled recording missed (device switched off?): %s", "Grabación programada perdida (¿dispositivo apagado?): %s", "Geplante Aufnahme verpasst (Gerät ausgeschaltet?): %s", "Registrazione programmata persa (dispositivo spento?): %s", "Gravação agendada perdida (dispositivo desligado?): %s"],
 "sched_line": ["Programmé · %1$s", "Scheduled · %1$s", "Programado · %1$s", "Geplant · %1$s", "Programmato · %1$s", "Agendado · %1$s"],
+
+# ---- chaînes renommées / masquées / réordonnées (ChEdit.kt)
+"ch_rename": ["Renommer…", "Rename…", "Cambiar nombre…", "Umbenennen…", "Rinomina…", "Mudar o nome…"],
+"ch_hide": ["Masquer de la liste", "Hide from the list", "Ocultar de la lista", "Aus der Liste ausblenden", "Nascondi dall'elenco", "Ocultar da lista"],
+"ch_up": ["▲ Monter", "▲ Move up", "▲ Subir", "▲ Nach oben", "▲ Su", "▲ Subir"],
+"ch_down": ["▼ Descendre", "▼ Move down", "▼ Bajar", "▼ Nach unten", "▼ Giù", "▼ Descer"],
+"ch_orig": ["Nom d'origine : %s", "Original name: %s", "Nombre original: %s", "Originalname: %s", "Nome originale: %s", "Nome original: %s"],
+"ch_orig_btn": ["Nom d'origine", "Original name", "Nombre original", "Originalname", "Nome originale", "Nome original"],
+"ch_showall": ["Chaînes masquées : tout afficher", "Hidden channels: show all", "Canales ocultos: mostrar todo", "Ausgeblendete Sender: alle anzeigen", "Canali nascosti: mostra tutto", "Canais ocultos: mostrar tudo"],
+"ch_hidden_n": ["%d chaîne(s) masquée(s)", "%d hidden channel(s)", "%d canal(es) oculto(s)", "%d ausgeblendete(r) Sender", "%d canale/i nascosto/i", "%d canal(is) oculto(s)"],
 }
 
 PLURALS = {

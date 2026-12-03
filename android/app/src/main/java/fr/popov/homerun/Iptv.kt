@@ -22,7 +22,7 @@ object Iptv {
     fun key(c: Channel): String = c.group.ifEmpty { NONE }
 
     /** Chaîne listée (hors filtre de groupe) : liens web masqués sauf demande. */
-    fun listed(c: Channel, showWeb: Boolean): Boolean = showWeb || !c.web
+    fun listed(c: Channel, showWeb: Boolean): Boolean = !c.hidden && (showWeb || !c.web)
 
     /** Groupes de la playlist dans l'ordre d'apparition ; vide si moins de 2 groupes ou aucun nommé. */
     fun groups(all: List<Channel>): List<String> {

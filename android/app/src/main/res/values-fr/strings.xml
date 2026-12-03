@@ -185,6 +185,14 @@
     <string name="sched_ended">Cette émission est terminée</string>
     <string name="sched_missed">Enregistrement programmé manqué (appareil éteint ?) : %s</string>
     <string name="sched_line">Programmé · %1$s</string>
+    <string name="ch_rename">Renommer…</string>
+    <string name="ch_hide">Masquer de la liste</string>
+    <string name="ch_up">▲ Monter</string>
+    <string name="ch_down">▼ Descendre</string>
+    <string name="ch_orig">Nom d\'origine : %s</string>
+    <string name="ch_orig_btn">Nom d\'origine</string>
+    <string name="ch_showall">Chaînes masquées : tout afficher</string>
+    <string name="ch_hidden_n">%d chaîne(s) masquée(s)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d enregistrement en cours</item>
         <item quantity="other">%d enregistrements en cours</item>
