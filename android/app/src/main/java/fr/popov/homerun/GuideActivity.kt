@@ -35,7 +35,9 @@ class GuideActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    val l = Playlist.load(prefs.playlistUrl)
+                    // chaînes affichées dans la liste (groupe choisi, liens web masqués)
+                    val all = Playlist.load(prefs.playlistUrl)
+                    val l = Iptv.visible(all, Iptv.groups(all), prefs.group, prefs.showWeb)
                     if (force || Guide.stale()) Guide.load(prefs.tunerBase)
                     l
                 }

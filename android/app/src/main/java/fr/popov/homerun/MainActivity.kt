@@ -79,9 +79,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMute: Button
 
     private val h = Handler(Looper.getMainLooper())
+    /** Toutes les chaînes de la playlist ; [channels] = celles affichées (groupe choisi, liens web masqués). */
+    private var all: List<Channel> = emptyList()
+    private var groups: List<String> = emptyList()
     private var channels: List<Channel> = emptyList()
     private var cur = -1
-    private var pipIdx = -1
+    /** Chaîne en cours (même si le filtre de groupe la masque de la liste). */
+    private var curCh: Channel? = null
+    private lateinit var btnGroup: Button
+    private var pipCh: Channel? = null
     private var soundOnPip = false
     private var muted = false
     private var retries = 0
@@ -120,6 +126,8 @@ class MainActivity : AppCompatActivity() {
         recIndicator = findViewById(R.id.recIndicator)
         panel = findViewById(R.id.panel)
         list = findViewById(R.id.list)
+        btnGroup = findViewById(R.id.btnGroup)
+        btnGroup.setOnClickListener { groupMenu() }
         controls = findViewById(R.id.controls)
         updBanner = findViewById(R.id.updBanner)
         vol = findViewById(R.id.vol)
@@ -160,8 +168,8 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(i: Intent?) {
         val url = i?.getStringExtra(EXTRA_PLAY) ?: return
         i.removeExtra(EXTRA_PLAY)
-        val idx = channels.indexOfFirst { it.url == url }
-        if (idx >= 0) play(idx) else prefs.lastChannel = url
+        val ch = all.firstOrNull { it.url == url }
+        if (ch != null) playCh(ch) else prefs.lastChannel = url
     }
 
     override fun onStart() {
@@ -173,11 +181,12 @@ class MainActivity : AppCompatActivity() {
         if (App.libVLC(this) !== libVLC) {
             releasePlayers()
             createPlayers()
-            if (cur >= 0) play(cur)
+            curCh?.let { playCh(it) }
         }
         val scanAt = prefs.sp.getLong("scan_done_at", 0)
         if (loadedUrl != null && (loadedUrl != prefs.playlistUrl || scanAt > scanSeen)) { scanSeen = scanAt; loadPlaylist() }
-        else if (stoppedByLifecycle && cur >= 0) play(cur)
+        else if (prefs.showWeb != shownWeb && all.isNotEmpty()) { applyFilter(); if (stoppedByLifecycle) curCh?.let { playCh(it) } }
+        else if (stoppedByLifecycle) curCh?.let { playCh(it) }
         stoppedByLifecycle = false
         adapter.notifyDataSetChanged()
         refreshGuide(false)
@@ -269,15 +278,22 @@ class MainActivity : AppCompatActivity() {
         return m
     }
 
-    /** Lit la chaîne idx sur l'image principale. */
+    /** Lit la chaîne idx (de la liste affichée) sur l'image principale. */
     private fun play(idx: Int, fromRetry: Boolean = false) {
         if (idx !in channels.indices) return
+        playCh(channels[idx], fromRetry)
+    }
+
+    /** Lit une chaîne (affichée ou non dans la liste) sur l'image principale. */
+    private fun playCh(ch: Channel, fromRetry: Boolean = false) {
         val p = mp ?: return
-        cur = idx
-        if (!fromRetry) retries = 0
+        cur = channels.indexOf(ch)
+        curCh = ch
+        if (!fromRetry) { retries = 0; everPlayed = false }
+        mediaUp = false                     // l'arrêt de l'ancien média qui va suivre est voulu
+        failStop = false
         h.removeCallbacks(retryRun)
         h.removeCallbacks(ac4Run)
-        val ch = channels[idx]
         prefs.lastChannel = ch.url
         // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
         val relay = Ac4.playUrl(this, ch.url)
@@ -290,7 +306,7 @@ class MainActivity : AppCompatActivity() {
         p.play()
         playing = true
         if (!fromRetry) showStatus(getString(R.string.opening, ch.name))
-        adapter.setCurrent(idx)
+        adapter.setCurrent(cur)
         showHud()
     }
 
@@ -302,7 +318,10 @@ class MainActivity : AppCompatActivity() {
                 " spu=" + mp?.spuTracks?.joinToString { "${it.id}:${it.name}" } + " cur=" + mp?.audioTrack + "/" + mp?.spuTrack)
         }
         when (ev.type) {
+            MediaPlayer.Event.Opening -> mediaUp = true
             MediaPlayer.Event.Playing -> {
+                mediaUp = true
+                everPlayed = true
                 hideStatus()
                 h.removeCallbacks(resetRetries)
                 h.postDelayed(resetRetries, 15_000)
@@ -310,9 +329,12 @@ class MainActivity : AppCompatActivity() {
                 h.removeCallbacks(ac4Run)
                 if (!ac4Relay) h.postDelayed(ac4Run, 4000)
             }
-            MediaPlayer.Event.Vout -> if (ev.voutCount > 0) hideStatus()
+            MediaPlayer.Event.Vout -> if (ev.voutCount > 0) { everPlayed = true; hideStatus() }
             MediaPlayer.Event.ESAdded -> scheduleTracks()
-            MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> if (playing) scheduleRetry()
+            MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> if (playing) { mediaUp = false; scheduleRetry() }
+            // Arrêt que personne n'a demandé (flux IPTV injoignable : libVLC abandonne sans signaler
+            // d'erreur) : traité comme une erreur, donc nouvelle tentative puis message.
+            MediaPlayer.Event.Stopped -> if (playing && mediaUp && !failStop) { mediaUp = false; scheduleRetry() }
         }
     }
 
@@ -325,24 +347,36 @@ class MainActivity : AppCompatActivity() {
     /** Quelques secondes après le début de la lecture : image sans aucun son lisible par VLC → AC-4 ? */
     private fun ac4Check() {
         val p = mp ?: return
-        if (!playing || ac4Relay || cur !in channels.indices || !p.isPlaying) return
+        val ch = curCh ?: return
+        if (!playing || ac4Relay || !p.isPlaying) return
         val m = p.media ?: return
         val ac4 = try { Ac4.looksLikeAc4(m) } finally { m.release() }
         if (!ac4) return
-        val ch = channels[cur]
         Ac4.remember(this, ch.url)
         if (Ac4.enabled(this) && Ac4.binary(this) != null) {
             flash(getString(R.string.ac4_converting))
-            play(cur, true)
+            playCh(ch, true)
         } else flash(getString(if (Ac4.binary(this) == null) R.string.ac4_unreadable_nobin else R.string.ac4_unreadable), 8000)
     }
-    private val retryRun = Runnable { if (playing && cur >= 0) play(cur, true) }
+    private val retryRun = Runnable { if (playing) curCh?.let { playCh(it, true) } }
+
+    /** Image reçue depuis le zapping ; média ouvert (un arrêt inattendu est alors une panne) ; arrêt voulu après échec. */
+    private var everPlayed = false
+    private var mediaUp = false
+    private var failStop = false
+
+    /** Chaîne IPTV (pas un tuner HDHomeRun) qui n'a encore donné aucune image : flux sans doute mort ou géo-bloqué. */
+    private fun deadIptv() = !everPlayed && curCh?.let { !Iptv.isTuner(it.url) } == true
 
     /** Le flux a coupé : nouvelle tentative (délai croissant). */
     private fun scheduleRetry() {
         h.removeCallbacks(retryRun)
-        if (retries >= 12) {
-            showStatus(getString(R.string.cannot_play, channels.getOrNull(cur)?.name ?: ""))
+        val dead = deadIptv()
+        if (retries >= (if (dead) 0 else 12)) {
+            // lecteur arrêté : plus d'image figée sous le message
+            failStop = true
+            mp?.stop()
+            showStatus(if (dead) getString(R.string.iptv_dead) else getString(R.string.cannot_play, curCh?.name ?: ""))
             return
         }
         retries++
@@ -399,8 +433,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startPip(idx: Int) {
-        if (idx !in channels.indices) return
+    private fun startPip(ch: Channel) {
         val lib = libVLC ?: return
         var p = pip
         if (p == null) {
@@ -414,20 +447,20 @@ class MainActivity : AppCompatActivity() {
                     MediaPlayer.Event.Playing -> pipRetries = 0
                     MediaPlayer.Event.ESAdded -> if (soundOnPip) scheduleTracks()
                     MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached ->
-                        if (pip != null && pipRetries++ < 8) h.postDelayed({ if (pip != null) startPip(pipIdx) }, 2000)
+                        if (pip != null && pipRetries++ < 8) h.postDelayed({ if (pip != null) pipCh?.let { c -> startPip(c) } }, 2000)
                 }
             }
             pip = p
         }
-        pipIdx = idx
-        val m = newMedia(channels[idx].url)
+        pipCh = ch
+        val m = newMedia(ch.url)
         // petite image : on allège le décodage (filtre anti-blocs sauté)
         m.addOption(":avcodec-skiploopfilter=4")
         p.media = m
         m.release()
         p.play()
         pipBox.visibility = View.VISIBLE
-        pipLabel.text = channels[idx].label
+        pipLabel.text = ch.label
         applyVolume()
         updatePipBorder()
     }
@@ -439,7 +472,7 @@ class MainActivity : AppCompatActivity() {
         p.stop()
         p.detachViews()
         p.release()
-        pipIdx = -1
+        pipCh = null
         if (soundOnPip) { soundOnPip = false; applyVolume() }
         pipBox.visibility = View.GONE
     }
@@ -459,16 +492,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun swapPip() {
-        if (pip == null || cur < 0) return
-        val a = cur
-        val b = pipIdx
-        play(b)
+        if (pip == null) return
+        val a = curCh ?: return
+        val b = pipCh ?: return
+        playCh(b)
         startPip(a)
     }
 
     private fun pipMenu() {
         if (channels.isEmpty()) return
-        if (pip == null) { chooseChannel(getString(R.string.pip_choose)) { startPip(it) }; return }
+        if (pip == null) { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) }; return }
         val items = arrayOf(
             getString(R.string.pip_change), getString(R.string.pip_swap),
             getString(if (soundOnPip) R.string.pip_sound_to_main else R.string.pip_sound_to_pip),
@@ -476,7 +509,7 @@ class MainActivity : AppCompatActivity() {
         )
         AlertDialog.Builder(this).setTitle(R.string.pip_title).setItems(items) { _, w ->
             when (w) {
-                0 -> chooseChannel(getString(R.string.pip_choose)) { startPip(it) }
+                0 -> chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) }
                 1 -> swapPip()
                 2 -> setSound(!soundOnPip)
                 3 -> { prefs.sp.edit().putInt("pip_corner", (prefs.sp.getInt("pip_corner", 3) + 1) % 4).apply(); findViewById<View>(R.id.root).requestLayout() }
@@ -500,15 +533,16 @@ class MainActivity : AppCompatActivity() {
         loadedUrl = url
         showStatus(getString(R.string.loading_playlist))
         lifecycleScope.launch {
-            val res = withContext(Dispatchers.IO) { runCatching { Playlist.load(url) } }
-            res.onSuccess { l ->
-                channels = l
-                adapter.notifyDataSetChanged()
-                if (l.isEmpty()) { showStatus(getString(R.string.playlist_empty)); showUi(true); return@onSuccess }
+            val res = withContext(Dispatchers.IO) { runCatching { Playlist.loadFull(url) } }
+            res.onSuccess { pl ->
+                all = pl.channels
+                groups = Iptv.groups(all)
+                curCh = null
+                applyFilter(false)
+                if (all.isEmpty()) { showStatus(getString(R.string.playlist_empty)); showUi(true); return@onSuccess }
                 hideStatus()
-                var idx = if (prefs.resume) l.indexOfFirst { it.url == prefs.lastChannel } else -1
-                if (idx < 0) idx = 0
-                play(idx)
+                val last = if (prefs.resume) all.firstOrNull { it.url == prefs.lastChannel } else null
+                playCh(last ?: channels.firstOrNull() ?: all.first())
                 refreshGuide(true)
                 checkFirmware()
             }.onFailure { e ->
@@ -527,6 +561,46 @@ class MainActivity : AppCompatActivity() {
                 showUi(false)
             }
         }
+    }
+
+    private var shownWeb = false
+
+    /** Recalcule la liste affichée (groupe choisi, liens web) ; garde la chaîne en cours. */
+    private fun applyFilter(playIfNone: Boolean = true) {
+        shownWeb = prefs.showWeb
+        val g = Iptv.pick(all, groups, prefs.group, java.util.Locale.getDefault().country, shownWeb)
+        if (g != prefs.group && groups.isNotEmpty()) prefs.group = g
+        channels = Iptv.visible(all, groups, g, shownWeb)
+        cur = curCh?.let { channels.indexOf(it) } ?: -1
+        if (groups.isEmpty()) btnGroup.visibility = View.GONE
+        else {
+            btnGroup.visibility = View.VISIBLE
+            btnGroup.text = groupLabel(g) + "  ▾"
+        }
+        adapter.setCurrent(cur)
+        adapter.notifyDataSetChanged()
+        if (playIfNone && curCh == null) channels.firstOrNull()?.let { playCh(it) }
+    }
+
+    private fun groupLabel(g: String): String {
+        val (cnt, n) = Iptv.counts(all, prefs.showWeb)
+        return if (g.isEmpty() || g == Iptv.ALL) getString(R.string.grp_all, n)
+        else "${if (g == Iptv.NONE) getString(R.string.grp_none) else g} (${cnt[g] ?: 0})"
+    }
+
+    /** Menu des groupes (« Toutes les chaînes (2190) », « France (33) »…) ; choix mémorisé. */
+    private fun groupMenu() {
+        if (groups.isEmpty()) return
+        val keys = listOf(Iptv.ALL) + groups
+        val sel = keys.indexOf(prefs.group.ifEmpty { Iptv.ALL }).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle(R.string.channels)
+            .setSingleChoiceItems(keys.map { groupLabel(it) }.toTypedArray(), sel) { d, w ->
+                prefs.group = keys[w]
+                applyFilter()
+                d.dismiss()
+                showUi(true)
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private var guideLoading = false
@@ -682,7 +756,7 @@ class MainActivity : AppCompatActivity() {
     private fun zap(d: Int) {
         if (channels.isEmpty()) return
         val n = channels.size
-        play(((if (cur < 0) 0 else cur) + d + n) % n)
+        play(if (cur < 0) (if (d > 0) 0 else n - 1) else (cur + d + n) % n)
     }
 
     private var uiVisible = false
@@ -724,7 +798,7 @@ class MainActivity : AppCompatActivity() {
 
     private val hideHudRun = Runnable { hud.visibility = View.GONE }
     private fun showHud() {
-        if (inSystemPip || cur !in channels.indices || panel.visibility == View.VISIBLE) return
+        if (inSystemPip || curCh == null || panel.visibility == View.VISIBLE) return
         fillHud()
         hud.visibility = View.VISIBLE
         h.removeCallbacks(hideHudRun)
@@ -732,7 +806,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fillHud() {
-        val ch = channels.getOrNull(cur) ?: return
+        val ch = curCh ?: return
         hudTitle.text = if (digits.isNotEmpty()) "${digits}_" else ch.label
         val p = Guide.at(ch)
         if (p != null) {
@@ -763,7 +837,7 @@ class MainActivity : AppCompatActivity() {
     private fun hideStatus() { status.visibility = View.GONE }
 
     private fun openGuide() {
-        startActivity(Intent(this, GuideActivity::class.java).putExtra(GuideActivity.EXTRA_CURRENT, channels.getOrNull(cur)?.url))
+        startActivity(Intent(this, GuideActivity::class.java).putExtra(GuideActivity.EXTRA_CURRENT, curCh?.url))
     }
 
     private fun langMenu() {
@@ -773,7 +847,7 @@ class MainActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ enregistrement
 
     private fun recMenu() {
-        val ch = channels.getOrNull(cur) ?: return
+        val ch = curCh ?: return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -818,9 +892,9 @@ class MainActivity : AppCompatActivity() {
         val d = digits
         digits = ""
         if (d.isEmpty()) return
-        var idx = channels.indexOfFirst { it.num == d }
-        if (idx < 0) idx = channels.indexOfFirst { it.num.startsWith(d) }
-        if (idx >= 0) play(idx) else { flash(getString(R.string.no_channel_num, d)); fillHud() }
+        val ch = channels.firstOrNull { it.num == d } ?: channels.firstOrNull { it.num.startsWith(d) }
+            ?: all.firstOrNull { it.num == d && Iptv.listed(it, prefs.showWeb) }
+        if (ch != null) playCh(ch) else { flash(getString(R.string.no_channel_num, d)); fillHud() }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -846,7 +920,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun isDigit(k: Int) = k in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 || k in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9
 
-    private var lastCh = -1
+    private var lastCh: Channel? = null
     private fun handleKey(k: Int, e: KeyEvent): Boolean {
         if (isDigit(k)) {
             val d = if (k >= KeyEvent.KEYCODE_NUMPAD_0) k - KeyEvent.KEYCODE_NUMPAD_0 else k - KeyEvent.KEYCODE_0
@@ -859,11 +933,11 @@ class MainActivity : AppCompatActivity() {
             h.postDelayed(digitsRun, if (digits.length >= 3) 200 else 1500)
             return true
         }
-        val prev = cur
+        val prev = curCh
         when (k) {
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> zap(1)
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> zap(-1)
-            KeyEvent.KEYCODE_LAST_CHANNEL -> if (lastCh >= 0) play(lastCh)
+            KeyEvent.KEYCODE_LAST_CHANNEL -> lastCh?.let { playCh(it) }
             KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_G, KeyEvent.KEYCODE_PROG_BLUE -> openGuide()
             KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_U -> flash(Tracks.cycleSpu(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_V -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
@@ -890,7 +964,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (cur != prev && prev >= 0) lastCh = prev
+        if (curCh != prev && prev != null) lastCh = prev
         return true
     }
 
@@ -931,7 +1005,7 @@ class MainActivity : AppCompatActivity() {
                 vh.progress.visibility = View.GONE
             }
             vh.itemView.setOnClickListener {
-                if (pos != cur) { lastCh = cur; play(pos) }
+                if (pos != cur) { lastCh = curCh; play(pos) }
                 bumpUi()
             }
             vh.itemView.setOnLongClickListener {
@@ -939,7 +1013,7 @@ class MainActivity : AppCompatActivity() {
                     .setItems(arrayOf(getString(R.string.ctx_play), getString(R.string.ctx_pip), getString(R.string.ctx_rec))) { _, w ->
                         when (w) {
                             0 -> play(pos)
-                            1 -> startPip(pos)
+                            1 -> startPip(ch)
                             2 -> { play(pos); recMenu() }
                         }
                     }.show()

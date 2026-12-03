@@ -156,6 +156,10 @@
     <string name="disc_found">HDHomeRun found: %1$s (%2$s)</string>
     <string name="disc_choose">Several HDHomeRun tuners found</string>
     <string name="disc_none">No HDHomeRun found on the local network.\n\nCheck that the tuner is on and that this device is connected to the same network (Wi-Fi or Ethernet), then try again or enter the playlist address.</string>
+    <string name="grp_all">All channels (%d)</string>
+    <string name="grp_none">No group</string>
+    <string name="set_showweb">Show YouTube, Dailymotion and Twitch links (often unplayable)</string>
+    <string name="iptv_dead">This channel is not responding: its stream may be down or limited to another country.\nChoose another channel.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>

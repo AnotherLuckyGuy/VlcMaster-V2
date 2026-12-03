@@ -156,6 +156,10 @@
     <string name="disc_found">HDHomeRun trovato: %1$s (%2$s)</string>
     <string name="disc_choose">Trovati diversi HDHomeRun</string>
     <string name="disc_none">Nessun HDHomeRun trovato sulla rete locale.\n\nVerificate che il sintonizzatore sia acceso e che questo dispositivo sia collegato alla stessa rete (Wi-Fi o Ethernet), poi riprovate o inserite l\'indirizzo della playlist.</string>
+    <string name="grp_all">Tutti i canali (%d)</string>
+    <string name="grp_none">Senza gruppo</string>
+    <string name="set_showweb">Mostra i link YouTube, Dailymotion e Twitch (spesso illeggibili)</string>
+    <string name="iptv_dead">Questo canale non risponde: il suo flusso potrebbe essere spento o riservato a un altro paese.\nScegliete un altro canale.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d registrazione in corso</item>
         <item quantity="other">%d registrazioni in corso</item>

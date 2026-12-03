@@ -156,6 +156,10 @@
     <string name="disc_found">HDHomeRun gefunden: %1$s (%2$s)</string>
     <string name="disc_choose">Mehrere HDHomeRun gefunden</string>
     <string name="disc_none">Kein HDHomeRun im lokalen Netzwerk gefunden.\n\nPrüfen Sie, ob der Tuner eingeschaltet und dieses Gerät mit demselben Netzwerk (WLAN oder Ethernet) verbunden ist, und versuchen Sie es erneut oder geben Sie die Playlist-Adresse ein.</string>
+    <string name="grp_all">Alle Sender (%d)</string>
+    <string name="grp_none">Ohne Gruppe</string>
+    <string name="set_showweb">YouTube-, Dailymotion- und Twitch-Links anzeigen (oft nicht abspielbar)</string>
+    <string name="iptv_dead">Dieser Sender antwortet nicht: Sein Stream ist vielleicht abgeschaltet oder auf ein anderes Land beschränkt.\nWählen Sie einen anderen Sender.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>

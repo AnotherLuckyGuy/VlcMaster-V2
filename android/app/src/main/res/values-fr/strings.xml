@@ -156,6 +156,10 @@
     <string name="disc_found">HDHomeRun trouvé : %1$s (%2$s)</string>
     <string name="disc_choose">Plusieurs HDHomeRun trouvés</string>
     <string name="disc_none">Aucun HDHomeRun trouvé sur le réseau local.\n\nVérifiez que le tuner est allumé et que l\'appareil est connecté au même réseau (Wi-Fi ou Ethernet) que lui, puis réessayez ou saisissez l\'adresse de la playlist.</string>
+    <string name="grp_all">Toutes les chaînes (%d)</string>
+    <string name="grp_none">Sans groupe</string>
+    <string name="set_showweb">Afficher les liens YouTube, Dailymotion et Twitch (souvent illisibles)</string>
+    <string name="iptv_dead">Cette chaîne ne répond pas : son flux est peut-être arrêté ou réservé à un autre pays.\nChoisissez une autre chaîne.</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d enregistrement en cours</item>
         <item quantity="other">%d enregistrements en cours</item>
