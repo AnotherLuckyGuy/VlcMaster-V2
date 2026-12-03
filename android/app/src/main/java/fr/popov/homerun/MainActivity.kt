@@ -163,6 +163,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         createPlayers()
+        // enregistrements programmés : alarmes reposées, programmations manquées signalées
+        val missed = Sched.rearm(this).map { "${it.chName} — ${it.title}" } +
+            prefs.sp.getString("sched_missed", "")!!.lines().filter { it.isNotBlank() }
+        prefs.sp.edit().remove("sched_missed").apply()
+        if (missed.isNotEmpty()) h.postDelayed({ flash(getString(R.string.sched_missed, missed.joinToString(" · ")), 8000) }, 1500)
         loadPlaylist()
         if (prefs.checkUpdates) checkUpdate()
         h.postDelayed(minuteTick, 60_000)

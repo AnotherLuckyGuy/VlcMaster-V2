@@ -178,6 +178,13 @@
     <string name="ts_live">Back to live</string>
     <string name="ts_max">Maximum delay (30 min) reached: playback resumes</string>
     <string name="guide_unexpected">unexpected response (%d bytes):</string>
+    <string name="sched_add">● Schedule the recording</string>
+    <string name="sched_cancel">✕ Cancel the scheduled recording</string>
+    <string name="sched_cancel_q">Cancel the scheduled recording?\n\n%1$s — %2$s\n%3$s</string>
+    <string name="sched_done">Recording scheduled: %1$s — %2$s, %3$s</string>
+    <string name="sched_ended">This programme has ended</string>
+    <string name="sched_missed">Scheduled recording missed (device switched off?): %s</string>
+    <string name="sched_line">Scheduled · %1$s</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>

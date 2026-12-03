@@ -83,10 +83,31 @@ class GuideActivity : AppCompatActivity() {
                     info.visibility = View.VISIBLE
                     info.text = getString(R.string.rec_started_until, ch.name, hm(end))
                 }
+            } else if (p.start > now) {
+                // émission à venir : programmer / annuler l'enregistrement (↔ SchedToggle de src/sched.h)
+                val s = Sched.find(this, ch.url, p.start)
+                b.setNeutralButton(if (s != null) R.string.sched_cancel else R.string.sched_add) { _, _ -> schedToggle(ch, p) }
             }
         }
         b.setPositiveButton(R.string.guide_watch) { _, _ -> watch(ch) }
         b.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /** Programme l'enregistrement de l'émission, ou l'annule (après confirmation). */
+    private fun schedToggle(ch: Channel, p: Prog) {
+        val s = Sched.find(this, ch.url, p.start)
+        if (s != null) {
+            AlertDialog.Builder(this)
+                .setMessage(getString(R.string.sched_cancel_q, ch.name, p.title, TimeFmt.dayLabel(p.start) + "  " + p.timeRange()))
+                .setPositiveButton(android.R.string.ok) { _, _ -> Sched.remove(this, s); grid.refreshMarks() }
+                .setNegativeButton(android.R.string.cancel, null).show()
+            return
+        }
+        info.visibility = View.VISIBLE
+        info.text = if (Sched.add(this, ch, p))
+            getString(R.string.sched_done, ch.name, p.title, TimeFmt.dayLabel(p.start) + "  " + p.timeRange())
+        else getString(R.string.sched_ended)
+        grid.refreshMarks()
     }
 
     /** Regarder la chaîne (bouton « Regarder », ou toucher / OK sur la colonne des chaînes). */

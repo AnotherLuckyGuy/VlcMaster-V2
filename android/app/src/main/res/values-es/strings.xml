@@ -178,6 +178,13 @@
     <string name="ts_live">Volver al directo</string>
     <string name="ts_max">Diferido máximo (30 min) alcanzado: la reproducción continúa</string>
     <string name="guide_unexpected">respuesta inesperada (%d bytes):</string>
+    <string name="sched_add">● Programar la grabación</string>
+    <string name="sched_cancel">✕ Cancelar la grabación programada</string>
+    <string name="sched_cancel_q">¿Cancelar la grabación programada?\n\n%1$s — %2$s\n%3$s</string>
+    <string name="sched_done">Grabación programada: %1$s — %2$s, %3$s</string>
+    <string name="sched_ended">Este programa ha terminado</string>
+    <string name="sched_missed">Grabación programada perdida (¿dispositivo apagado?): %s</string>
+    <string name="sched_line">Programado · %1$s</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d grabación en curso</item>
         <item quantity="other">%d grabaciones en curso</item>

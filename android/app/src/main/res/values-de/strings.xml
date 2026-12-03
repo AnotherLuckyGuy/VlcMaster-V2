@@ -178,6 +178,13 @@
     <string name="ts_live">Zurück zum Live-Bild</string>
     <string name="ts_max">Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter</string>
     <string name="guide_unexpected">unerwartete Antwort (%d Byte):</string>
+    <string name="sched_add">● Aufnahme planen</string>
+    <string name="sched_cancel">✕ Geplante Aufnahme abbrechen</string>
+    <string name="sched_cancel_q">Geplante Aufnahme abbrechen?\n\n%1$s — %2$s\n%3$s</string>
+    <string name="sched_done">Aufnahme geplant: %1$s — %2$s, %3$s</string>
+    <string name="sched_ended">Diese Sendung ist vorbei</string>
+    <string name="sched_missed">Geplante Aufnahme verpasst (Gerät ausgeschaltet?): %s</string>
+    <string name="sched_line">Geplant · %1$s</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>

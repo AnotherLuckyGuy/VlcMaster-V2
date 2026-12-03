@@ -207,9 +207,9 @@ object Xmltv {
      */
     fun map(list: List<Channel>, guide: List<XCh>): Map<String, XCh> {
         val byId = HashMap<String, XCh>()
-        for (g in guide) byId.putIfAbsent(g.id.lowercase(), g)
+        for (g in guide) byId.getOrPut(g.id.lowercase()) { g }
         val byKey = HashMap<String, XCh>()
-        for (g in guide) for (k in g.keys) byKey.putIfAbsent(k, g)
+        for (g in guide) for (k in g.keys) byKey.getOrPut(k) { g }
         val res = HashMap<String, XCh>()
         for (c in list) {
             var g = if (c.tvgId.isNotEmpty()) byId[c.tvgId.lowercase()] else null

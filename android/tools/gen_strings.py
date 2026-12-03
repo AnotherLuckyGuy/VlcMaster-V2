@@ -215,6 +215,15 @@ S = {
 "ts_live": ["Retour au direct", "Back to live", "Volver al directo", "Zurück zum Live-Bild", "Torna alla diretta", "Voltar ao direto"],
 "ts_max": ["Différé maximal (30 min) atteint : la lecture reprend", "Maximum delay (30 min) reached: playback resumes", "Diferido máximo (30 min) alcanzado: la reproducción continúa", "Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter", "Differita massima (30 min) raggiunta: la riproduzione riprende", "Diferido máximo (30 min) atingido: a reprodução continua"],
 "guide_unexpected": ["réponse inattendue (%d octets) :", "unexpected response (%d bytes):", "respuesta inesperada (%d bytes):", "unerwartete Antwort (%d Byte):", "risposta inattesa (%d byte):", "resposta inesperada (%d bytes):"],
+
+# ---- enregistrements programmés (Sched.kt)
+"sched_add": ["● Programmer l'enregistrement", "● Schedule the recording", "● Programar la grabación", "● Aufnahme planen", "● Programma la registrazione", "● Agendar a gravação"],
+"sched_cancel": ["✕ Annuler l'enregistrement programmé", "✕ Cancel the scheduled recording", "✕ Cancelar la grabación programada", "✕ Geplante Aufnahme abbrechen", "✕ Annulla la registrazione programmata", "✕ Cancelar a gravação agendada"],
+"sched_cancel_q": ["Annuler l'enregistrement programmé ?\n\n%1$s — %2$s\n%3$s", "Cancel the scheduled recording?\n\n%1$s — %2$s\n%3$s", "¿Cancelar la grabación programada?\n\n%1$s — %2$s\n%3$s", "Geplante Aufnahme abbrechen?\n\n%1$s — %2$s\n%3$s", "Annullare la registrazione programmata?\n\n%1$s — %2$s\n%3$s", "Cancelar a gravação agendada?\n\n%1$s — %2$s\n%3$s"],
+"sched_done": ["Enregistrement programmé : %1$s — %2$s, %3$s", "Recording scheduled: %1$s — %2$s, %3$s", "Grabación programada: %1$s — %2$s, %3$s", "Aufnahme geplant: %1$s — %2$s, %3$s", "Registrazione programmata: %1$s — %2$s, %3$s", "Gravação agendada: %1$s — %2$s, %3$s"],
+"sched_ended": ["Cette émission est terminée", "This programme has ended", "Este programa ha terminado", "Diese Sendung ist vorbei", "Questo programma è terminato", "Este programa já terminou"],
+"sched_missed": ["Enregistrement programmé manqué (appareil éteint ?) : %s", "Scheduled recording missed (device switched off?): %s", "Grabación programada perdida (¿dispositivo apagado?): %s", "Geplante Aufnahme verpasst (Gerät ausgeschaltet?): %s", "Registrazione programmata persa (dispositivo spento?): %s", "Gravação agendada perdida (dispositivo desligado?): %s"],
+"sched_line": ["Programmé · %1$s", "Scheduled · %1$s", "Programado · %1$s", "Geplant · %1$s", "Programmato · %1$s", "Agendado · %1$s"],
 }
 
 PLURALS = {

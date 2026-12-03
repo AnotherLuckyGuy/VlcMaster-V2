@@ -18,6 +18,7 @@ import java.io.File
 /** Liste des enregistrements : en cours (arrêter) et terminés (lire, supprimer). */
 class RecordingsActivity : AppCompatActivity() {
     private sealed class Item {
+        class Planned(val s: Sched.Item) : Item()
         class Live(val r: RecordService.Rec) : Item()
         class Done(val f: File) : Item()
     }
@@ -48,7 +49,7 @@ class RecordingsActivity : AppCompatActivity() {
         val liveFiles = live.map { it.file.absolutePath }.toSet()
         val files = RecordService.dir(this).listFiles { f -> f.isFile && f.name.endsWith(".ts", true) }.orEmpty()
             .filter { it.absolutePath !in liveFiles }.sortedByDescending { it.lastModified() }
-        items = live.map { Item.Live(it) } + files.map { Item.Done(it) }
+        items = Sched.list(this).map { Item.Planned(it) } + live.map { Item.Live(it) } + files.map { Item.Done(it) }
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
     }
@@ -77,6 +78,19 @@ class RecordingsActivity : AppCompatActivity() {
         override fun onBindViewHolder(vh: VH, pos: Int) {
             val ctx = this@RecordingsActivity
             when (val it = items[pos]) {
+                is Item.Planned -> {
+                    // programmation en attente (en tête de liste) : toucher = annuler
+                    val s = it.s
+                    vh.t1.text = "◷ ${s.chName} — ${s.title}"
+                    vh.t2.text = getString(R.string.sched_line, TimeFmt.dayLabel(s.start) + "  " + hm(s.start) + " – " + hm(s.end))
+                    vh.itemView.setOnClickListener {
+                        AlertDialog.Builder(ctx)
+                            .setMessage(getString(R.string.sched_cancel_q, s.chName, s.title, TimeFmt.dayLabel(s.start) + "  " + hm(s.start)))
+                            .setPositiveButton(android.R.string.ok) { _, _ -> Sched.remove(ctx, s); refresh() }
+                            .setNegativeButton(android.R.string.cancel, null).show()
+                    }
+                    vh.itemView.setOnLongClickListener(null)
+                }
                 is Item.Live -> {
                     val r = it.r
                     vh.t1.text = "● " + r.file.nameWithoutExtension

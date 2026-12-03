@@ -72,7 +72,7 @@ object Playlist {
         var tvg = ""
         var name = ""; var num = ""; var grp = ""; var tid = ""; var tnm = ""; var cty = ""
         for (raw in text.lineSequence()) {
-            val line = raw.trim().removePrefix("﻿").trim()
+            val line = raw.trim().removePrefix("\uFEFF").trim()
             if (line.isEmpty()) continue
             if (line.startsWith("#EXTM3U", true)) {
                 if (tvg.isEmpty()) tvg = attr(line, "url-tvg").ifEmpty { attr(line, "x-tvg-url") }

@@ -55,6 +55,15 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     private val txt2 = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA8B0B8.toInt(); textSize = 12 * d }
     private val curCh = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(ctx, R.color.accent_light); textSize = 15 * d; isFakeBoldText = true }
     private val r = RectF()
+    /** Émissions programmées (« url|début ») : encadrées en rouge. */
+    private var scheduled: Set<String> = emptySet()
+    private val schedFrame = Paint().apply { color = 0xFFE53935.toInt(); style = Paint.Style.STROKE; strokeWidth = 3 * d }
+
+    /** Relit les programmations (après en avoir ajouté ou annulé une). */
+    fun refreshMarks() {
+        scheduled = Sched.list(context).map { it.url + "|" + it.start }.toSet()
+        invalidate()
+    }
     private var currentUrl: String? = null
 
     private val scroller = OverScroller(ctx)
@@ -67,6 +76,7 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     fun setData(list: List<Channel>, current: String?) {
         channels = list
         currentUrl = current
+        scheduled = Sched.list(context).map { it.url + "|" + it.start }.toSet()
         val now = nowEpoch()
         t0 = now - now % 1800 - 1800
         t1 = max(Guide.maxEnd, now + 3 * 3600)
@@ -106,6 +116,7 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 r.set(x0 + d, y + d, x1 - d, y + rowH - d)
                 val isSel = hasFocus() && !onChCol && i == selRow && selTime >= p.start && selTime < p.end
                 c.drawRect(r, if (isSel) cellSel else if (now >= p.start && now < p.end) cellNow else cell)
+                if (p.start > now && scheduled.contains(channels[i].url + "|" + p.start)) c.drawRect(r, schedFrame)
                 val tx = max(x0, chW) + 8 * d
                 val avail = x1 - tx - 6 * d
                 if (avail > 12 * d) {
@@ -215,6 +226,7 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 }
                 selTime = max(t0, pr?.start ?: (selTime - 1800))
             }
+            KeyEvent.KEYCODE_MOVE_HOME -> selTime = nowEpoch()          // Début = maintenant
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> selRow = max(0, selRow - 8)
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> selRow = min(channels.size - 1, selRow + 8)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
