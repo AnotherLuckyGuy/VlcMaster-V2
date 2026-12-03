@@ -4,6 +4,7 @@
  * nouvelle tentative si le flux coupe, reprise de la dernière chaîne.
  *                                          (↔ src/vlcmaster.c, src/pip.h, MainActivity.kt)
  */
+#include <langinfo.h>
 #include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,12 +35,73 @@ static struct {
 
 gint64 now_s(void) { return g_get_real_time() / G_USEC_PER_SEC; }
 
+/* ---- format de l'heure (⚙ Paramètres › Interface) ---------------------------
+   Automatique : réglage 12/24 h de GNOME (org.gnome.desktop.interface clock-format) s'il existe,
+   sinon format d'heure de la locale (nl_langinfo(T_FMT) : %I, %l ou %r = 12 h). */
+gboolean time_12h(void)
+{
+    if (cfg.time_fmt == 1) return FALSE;
+    if (cfg.time_fmt == 2) return TRUE;
+    static gboolean checked;
+    static GSettings *gnome;
+    if (!checked) {
+        checked = TRUE;
+        GSettingsSchemaSource *src = g_settings_schema_source_get_default();
+        GSettingsSchema *sc = src ? g_settings_schema_source_lookup(src, "org.gnome.desktop.interface", TRUE) : NULL;
+        if (sc) {
+            if (g_settings_schema_has_key(sc, "clock-format")) gnome = g_settings_new("org.gnome.desktop.interface");
+            g_settings_schema_unref(sc);
+        }
+    }
+    if (gnome) {
+        char *v = g_settings_get_string(gnome, "clock-format");
+        gboolean r = !g_strcmp0(v, "12h");
+        g_free(v);
+        return r;
+    }
+    return timefmt_is_12h(nl_langinfo(T_FMT));
+}
+
+static gboolean month_first(void) { return datefmt_month_first(nl_langinfo(D_FMT)); }
+
 char *hm(gint64 t)
 {
     GDateTime *d = g_date_time_new_from_unix_local(t);
-    char *s = d ? g_date_time_format(d, "%H:%M") : g_strdup("--:--");
-    if (d) g_date_time_unref(d);
+    if (!d) return g_strdup("--:--");
+    char o[16];
+    fmt_hm(g_date_time_get_hour(d), g_date_time_get_minute(d), time_12h(), o, sizeof o);
+    g_date_time_unref(d);
+    return g_strdup(o);
+}
+
+char *dm(gint64 t)
+{
+    GDateTime *d = g_date_time_new_from_unix_local(t);
+    if (!d) return g_strdup("");
+    int a = g_date_time_get_day_of_month(d), b = g_date_time_get_month(d);
+    char *s = month_first() ? g_strdup_printf("%02d/%02d", b, a) : g_strdup_printf("%02d/%02d", a, b);
+    g_date_time_unref(d);
     return s;
+}
+
+char *date_hm(gint64 t)
+{
+    GDateTime *d = g_date_time_new_from_unix_local(t);
+    if (!d) return g_strdup("");
+    char *x = g_date_time_format(d, "%x"), *h = hm(t);   /* date courte de la locale */
+    char *s = g_strdup_printf("%s  %s", x ? x : "", h);
+    g_free(x);
+    g_free(h);
+    g_date_time_unref(d);
+    return s;
+}
+
+const char *day_name(gint64 t, gboolean abbr)
+{
+    GDateTime *d = g_date_time_new_from_unix_local(t);
+    int w = d ? g_date_time_get_day_of_week(d) % 7 : 0;   /* 0 = dimanche */
+    if (d) g_date_time_unref(d);
+    return TA(abbr ? A_days_short : A_days)[w];
 }
 
 const Prog *app_prog_at(int idx, gint64 t)
@@ -262,6 +324,17 @@ static void play_ex(int idx, gboolean from_retry)
 }
 
 void app_play(int idx) { play_ex(idx, FALSE); }
+
+static void refresh_list_progs(void);
+
+/* Format de l'heure changé : toutes les heures affichées sont refaites. */
+void app_time_format_changed(void)
+{
+    refresh_list_progs();
+    update_hud();
+    guide_window_refresh();
+    recordings_window_refresh();
+}
 
 void app_play_restart(void)
 {

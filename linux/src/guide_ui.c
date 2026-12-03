@@ -150,6 +150,14 @@ static void draw(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer ud)
     set_rgb(cr, 0x111114);
     cairo_rectangle(cr, sx, sy, NAME_W, HDR_H);
     cairo_fill(cr);
+    {   /* jour affiché (bord gauche de la grille), dans l'ordre jour / mois du système */
+        gint64 tl = G.t0 + (gint64)((left - NAME_W) / PX_MIN * 60);
+        char *d = dm(MAX(tl, G.t0)), *s = g_strdup_printf("%s %s", day_name(MAX(tl, G.t0), FALSE), d);
+        pango_layout_set_font_description(l, fb);
+        text(cr, l, s, sx + 10, sy + 5, NAME_W - 16, 0xdddddd);
+        g_free(s);
+        g_free(d);
+    }
 
     pango_font_description_free(fd);
     pango_font_description_free(fb);
@@ -191,6 +199,18 @@ static void select_cell(int row, gint64 t)
 }
 
 static void details(void);
+
+/* Curseur « main » sur la colonne des chaînes : un clic lance la chaîne. */
+static void on_motion(GtkEventControllerMotion *c, double x, double y, gpointer ud)
+{
+    (void)c; (void)ud;
+    GtkAdjustment *ha = gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(G.sw));
+    GtkAdjustment *va = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(G.sw));
+    int row = (int)((y - HDR_H) / ROW_H);
+    gboolean hand = x < gtk_adjustment_get_value(ha) + NAME_W && y >= gtk_adjustment_get_value(va) + HDR_H &&
+                    row >= 0 && row < app.ch.n;
+    gtk_widget_set_cursor_from_name(G.area, hand ? "pointer" : NULL);
+}
 
 static void on_click(GtkGestureClick *g, int n, double x, double y, gpointer ud)
 {
@@ -307,7 +327,10 @@ static void details(void)
     gtk_box_append(GTK_BOX(box), t);
     char *a = hm(p->start), *b = hm(p->end);
     const Channel *c = &app.ch.v[d->row];
-    char *info = g_strdup_printf("%s %s  ·  %s – %s", c->num, c->name, a, b);
+    char *dd = dm(p->start);
+    char *info = g_strdup_printf("%s %s  ·  %s %s  ·  %s – %s  (%d min)", c->num, c->name, day_name(p->start, TRUE), dd, a, b,
+                                 (int)((p->end - p->start) / 60));
+    g_free(dd);
     GtkWidget *li = gtk_label_new(info);
     gtk_label_set_xalign(GTK_LABEL(li), 0);
     gtk_widget_add_css_class(li, "dim-label");
@@ -412,6 +435,9 @@ void guide_window_show(void)
 
     GtkGesture *g = gtk_gesture_click_new();
     g_signal_connect(g, "pressed", G_CALLBACK(on_click), NULL);
+    GtkEventController *mo = gtk_event_controller_motion_new();   /* main sur la colonne des chaînes */
+    g_signal_connect(mo, "motion", G_CALLBACK(on_motion), NULL);
+    gtk_widget_add_controller(G.area, mo);
     gtk_widget_add_controller(G.area, GTK_EVENT_CONTROLLER(g));
     GtkEventController *k = gtk_event_controller_key_new();
     g_signal_connect(k, "key-pressed", G_CALLBACK(on_key), NULL);

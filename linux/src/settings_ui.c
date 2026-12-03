@@ -6,6 +6,7 @@
 
 static struct {
     GtkWidget *win, *playlist, *resume, *cache, *hw, *deint, *aspect, *guide, *margin, *recdir, *lang, *upd, *upd_status;
+    GtkWidget *timefmt;
     GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
     GtkWidget *ac4, *ac4_dl, *ac4_info;     /* son des chaînes ATSC 3.0 (ac4.c) */
     gboolean ac4_lock;
@@ -195,6 +196,9 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     gboolean pl_changed = strcmp(url, cfg.playlist_url) != 0;
     const char *lang = dd_value(S.lang, A_lang);
     gboolean lang_changed = strcmp(lang, cfg.lang) != 0;
+    int time_fmt = atoi(dd_value(S.timefmt, A_timefmt));
+    gboolean time_changed = time_fmt != cfg.time_fmt;
+    cfg.time_fmt = time_fmt;
     int caching = atoi(dd_value(S.cache, A_cache));
     gboolean hw = gtk_switch_get_active(GTK_SWITCH(S.hw)), guide = gtk_switch_get_active(GTK_SWITCH(S.guide));
     const char *deint = dd_value(S.deint, A_deint), *aspect = dd_value(S.aspect, A_aspect);
@@ -217,6 +221,7 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     cfg.check_updates = gtk_switch_get_active(GTK_SWITCH(S.upd));
     cfg_save();
     if (lang_changed) ui_message(app.win, T(S_set_lang), T(S_set_lang_restart));
+    if (time_changed) app_time_format_changed();
     if (pl_changed || play_changed) app_options_changed(pl_changed);
     memset(&S, 0, sizeof S);
     return FALSE;
@@ -301,6 +306,10 @@ void settings_window_show(void)
     add_title(grid, T(S_set_cat_ui));
     S.lang = dropdown(A_lang, cfg.lang, 0);
     add_row(grid, T(S_set_lang), S.lang, NULL);
+    char tf[4];
+    g_snprintf(tf, sizeof tf, "%d", cfg.time_fmt);
+    S.timefmt = dropdown(A_timefmt, tf, 0);
+    add_row(grid, T(S_set_timefmt), S.timefmt, NULL);
     GtkWidget *kb = gtk_button_new_with_label(T(S_keys_title));
     gtk_widget_set_halign(kb, GTK_ALIGN_START);
     g_signal_connect(kb, "clicked", G_CALLBACK(on_keys), NULL);

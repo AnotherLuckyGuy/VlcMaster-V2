@@ -175,6 +175,7 @@ static const char *const STRINGS[S_COUNT][6] = {
     { "Recherche des HDHomeRun sur le réseau local…", "Looking for HDHomeRun tuners on the local network…", "Buscando HDHomeRun en la red local…", "Suche nach HDHomeRun im lokalen Netzwerk…", "Ricerca degli HDHomeRun sulla rete locale…", "A procurar HDHomeRun na rede local…" },   /* disc_searching */
     { "HDHomeRun trouvé : %s (%s)", "HDHomeRun found: %s (%s)", "HDHomeRun encontrado: %s (%s)", "HDHomeRun gefunden: %s (%s)", "HDHomeRun trovato: %s (%s)", "HDHomeRun encontrado: %s (%s)" },   /* disc_found */
     { "Aucun HDHomeRun trouvé sur le réseau local.\n\nVérifiez que le tuner est allumé et branché sur le même réseau que cet ordinateur, et que le pare-feu laisse entrer les réponses UDP venant du port 65001 (ufw : sudo ufw allow proto udp from any port 65001 ; firewalld : sudo firewall-cmd --add-source-port=65001/udp).\nVous pouvez aussi saisir l'adresse http://<IP du tuner>/lineup.m3u.", "No HDHomeRun found on the local network.\n\nCheck that the tuner is on and connected to the same network as this computer, and that the firewall lets in UDP replies coming from port 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nYou can also enter the address http://<tuner IP>/lineup.m3u.", "No se encontró ningún HDHomeRun en la red local.\n\nCompruebe que el sintonizador está encendido y conectado a la misma red que este ordenador, y que el cortafuegos deja entrar las respuestas UDP del puerto 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nTambién puede escribir la dirección http://<IP del sintonizador>/lineup.m3u.", "Kein HDHomeRun im lokalen Netzwerk gefunden.\n\nPrüfen Sie, ob der Tuner eingeschaltet und mit demselben Netzwerk wie dieser Computer verbunden ist und ob die Firewall UDP-Antworten von Port 65001 durchlässt (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nSie können auch die Adresse http://<IP des Tuners>/lineup.m3u eingeben.", "Nessun HDHomeRun trovato sulla rete locale.\n\nVerificate che il sintonizzatore sia acceso e collegato alla stessa rete di questo computer, e che il firewall lasci entrare le risposte UDP dalla porta 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nPotete anche inserire l'indirizzo http://<IP del sintonizzatore>/lineup.m3u.", "Nenhum HDHomeRun encontrado na rede local.\n\nVerifique se o sintonizador está ligado e na mesma rede que este computador, e se a firewall deixa entrar as respostas UDP vindas da porta 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nTambém pode escrever o endereço http://<IP do sintonizador>/lineup.m3u." },   /* disc_none_desk */
+    { "Format de l'heure", "Time format", "Formato de hora", "Zeitformat", "Formato dell'ora", "Formato da hora" },   /* set_timefmt */
     { "Raccourcis clavier", "Keyboard shortcuts", "Atajos de teclado", "Tastenkürzel", "Scorciatoie da tastiera", "Atalhos de teclado" },   /* keys_title */
     { "← → ou Page ↑ ↓ : chaîne précédente / suivante\n0–9 : numéro de chaîne    Retour arrière : chaîne d'avant\n↑ ↓ ou molette : volume    M : muet\nF11, F ou double-clic : plein écran    Échap : sortir du plein écran\nH : masquer / afficher l'interface    I : informations\nG : guide TV    E : enregistrements    R : enregistrer\nL : langue    V : piste audio suivante    U : sous-titres\nP : image dans l'image    Tab : son de l'image principale / de l'encart\nS : paramètres    T : tuner HDHomeRun", "← → or Page ↑ ↓: previous / next channel\n0–9: channel number    Backspace: last channel\n↑ ↓ or mouse wheel: volume    M: mute\nF11, F or double-click: full screen    Esc: leave full screen\nH: hide / show the interface    I: information\nG: TV guide    E: recordings    R: record\nL: language    V: next audio track    U: subtitles\nP: picture-in-picture    Tab: sound from main picture / inset\nS: settings    T: HDHomeRun tuner", "← → o Re Pág / Av Pág: canal anterior / siguiente\n0–9: número de canal    Retroceso: último canal\n↑ ↓ o rueda: volumen    M: silencio\nF11, F o doble clic: pantalla completa    Esc: salir de pantalla completa\nH: ocultar / mostrar la interfaz    I: información\nG: guía de TV    E: grabaciones    R: grabar\nL: idioma    V: pista de audio siguiente    U: subtítulos\nP: imagen en imagen    Tab: sonido de la imagen principal / del recuadro\nS: ajustes    T: sintonizador HDHomeRun", "← → oder Bild ↑ ↓: vorheriger / nächster Sender\n0–9: Sendernummer    Rücktaste: letzter Sender\n↑ ↓ oder Mausrad: Lautstärke    M: stumm\nF11, F oder Doppelklick: Vollbild    Esc: Vollbild verlassen\nH: Oberfläche aus- / einblenden    I: Informationen\nG: TV-Programm    E: Aufnahmen    R: aufnehmen\nL: Sprache    V: nächste Tonspur    U: Untertitel\nP: Bild im Bild    Tab: Ton vom Hauptbild / Bild-im-Bild\nS: Einstellungen    T: HDHomeRun-Tuner", "← → o Pag ↑ ↓: canale precedente / successivo\n0–9: numero del canale    Backspace: ultimo canale\n↑ ↓ o rotellina: volume    M: muto\nF11, F o doppio clic: schermo intero    Esc: esci dallo schermo intero\nH: nascondi / mostra l'interfaccia    I: informazioni\nG: guida TV    E: registrazioni    R: registra\nL: lingua    V: traccia audio successiva    U: sottotitoli\nP: picture-in-picture    Tab: audio dell'immagine principale / del riquadro\nS: impostazioni    T: sintonizzatore HDHomeRun", "← → ou Page ↑ ↓: canal anterior / seguinte\n0–9: número do canal    Retrocesso: último canal\n↑ ↓ ou roda do rato: volume    M: sem som\nF11, F ou duplo clique: ecrã inteiro    Esc: sair do ecrã inteiro\nH: ocultar / mostrar a interface    I: informações\nG: guia de TV    E: gravações    R: gravar\nL: idioma    V: faixa de áudio seguinte    U: legendas\nP: imagem na imagem    Tab: som da imagem principal / do recorte\nS: definições    T: sintonizador HDHomeRun" },   /* keys_help */
 };
@@ -216,6 +217,30 @@ static const char *const ARRAYS_T[A_COUNT][6][8] = {
         { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
         { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
     },
+    {   /* timefmt_labels */
+        { "Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)", NULL },
+        { "System setting (automatic)", "24-hour (20:30)", "12-hour (8:30 PM)", NULL },
+        { "El del sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)", NULL },
+        { "Wie im System (automatisch)", "24 Stunden (20:30)", "12 Stunden (8:30 PM)", NULL },
+        { "Quello del sistema (automatico)", "24 ore (20:30)", "12 ore (8:30 PM)", NULL },
+        { "O do sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)", NULL },
+    },
+    {   /* days_labels */
+        { "Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", NULL },
+        { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", NULL },
+        { "Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", NULL },
+        { "Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", NULL },
+        { "Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", NULL },
+        { "Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", NULL },
+    },
+    {   /* days_short_labels */
+        { "dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", NULL },
+        { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", NULL },
+        { "dom.", "lun.", "mar.", "mié.", "jue.", "vie.", "sáb.", NULL },
+        { "So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", NULL },
+        { "dom", "lun", "mar", "mer", "gio", "ven", "sab", NULL },
+        { "dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb.", NULL },
+    },
     {   /* lang_labels */
         { "Langue du système", "Français", "English", "Español", "Deutsch", "Italiano", "Português", NULL },
         { "System language", "Français", "English", "Español", "Deutsch", "Italiano", "Português", NULL },
@@ -231,5 +256,8 @@ static const char *const VALUES_T[A_COUNT][8] = {
     { "off", "yadif", "yadif2x", "bob", "linear", "blend", NULL },   /* deint_labels */
     { "", "16:9", "4:3", "16:10", "21:9", "235:100", NULL },   /* aspect_labels */
     { "0", "5", "10", "15", "30", NULL },   /* margin_labels */
+    { "0", "1", "2", NULL },   /* timefmt_labels */
+    { "0", "1", "2", "3", "4", "5", "6", NULL },   /* days_labels */
+    { "0", "1", "2", "3", "4", "5", "6", NULL },   /* days_short_labels */
     { "", "fr", "en", "es", "de", "it", "pt", NULL },   /* lang_labels */
 };

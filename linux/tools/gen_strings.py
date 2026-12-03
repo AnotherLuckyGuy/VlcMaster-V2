@@ -196,6 +196,27 @@ ARRAYS = {
     [d, "16:9", "4:3", "16:10", "21:9", "2.35:1"] for d in ["Par défaut", "Default", "Predeterminado", "Standard", "Predefinito", "Predefinido"]],
 "margin_labels": [
     ["0 min", "5 min", "10 min", "15 min", "30 min"]] * 6,
+"timefmt_labels": [
+    ["Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)"],
+    ["System setting (automatic)", "24-hour (20:30)", "12-hour (8:30 PM)"],
+    ["El del sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)"],
+    ["Wie im System (automatisch)", "24 Stunden (20:30)", "12 Stunden (8:30 PM)"],
+    ["Quello del sistema (automatico)", "24 ore (20:30)", "12 ore (8:30 PM)"],
+    ["O do sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)"]],
+"days_labels": [
+    ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"],
+    ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"],
+    ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"],
+    ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"],
+    ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"]],
+"days_short_labels": [
+    ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."],
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    ["dom.", "lun.", "mar.", "mié.", "jue.", "vie.", "sáb."],
+    ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."],
+    ["dom", "lun", "mar", "mer", "gio", "ven", "sab"],
+    ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."]],
 "lang_labels": [
     [d, "Français", "English", "Español", "Deutsch", "Italiano", "Português"] for d in
     ["Langue du système", "System language", "Idioma del sistema", "Systemsprache", "Lingua di sistema", "Idioma do sistema"]],
@@ -206,6 +227,9 @@ ARRAY_VALUES = {
 "aspect_values": ["", "16:9", "4:3", "16:10", "21:9", "235:100"],
 "margin_values": ["0", "5", "10", "15", "30"],
 "lang_values": ["", "fr", "en", "es", "de", "it", "pt"],
+"timefmt_values": ["0", "1", "2"],
+"days_values": ["0", "1", "2", "3", "4", "5", "6"],
+"days_short_values": ["0", "1", "2", "3", "4", "5", "6"],
 }
 
 
@@ -248,6 +272,7 @@ LINUX = {
 "disc_searching": ["Recherche des HDHomeRun sur le réseau local…", "Looking for HDHomeRun tuners on the local network…", "Buscando HDHomeRun en la red local…", "Suche nach HDHomeRun im lokalen Netzwerk…", "Ricerca degli HDHomeRun sulla rete locale…", "A procurar HDHomeRun na rede local…"],
 "disc_found": ["HDHomeRun trouvé : %s (%s)", "HDHomeRun found: %s (%s)", "HDHomeRun encontrado: %s (%s)", "HDHomeRun gefunden: %s (%s)", "HDHomeRun trovato: %s (%s)", "HDHomeRun encontrado: %s (%s)"],
 "disc_none_desk": ["Aucun HDHomeRun trouvé sur le réseau local.\n\nVérifiez que le tuner est allumé et branché sur le même réseau que cet ordinateur, et que le pare-feu laisse entrer les réponses UDP venant du port 65001 (ufw : sudo ufw allow proto udp from any port 65001 ; firewalld : sudo firewall-cmd --add-source-port=65001/udp).\nVous pouvez aussi saisir l'adresse http://<IP du tuner>/lineup.m3u.", "No HDHomeRun found on the local network.\n\nCheck that the tuner is on and connected to the same network as this computer, and that the firewall lets in UDP replies coming from port 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nYou can also enter the address http://<tuner IP>/lineup.m3u.", "No se encontró ningún HDHomeRun en la red local.\n\nCompruebe que el sintonizador está encendido y conectado a la misma red que este ordenador, y que el cortafuegos deja entrar las respuestas UDP del puerto 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nTambién puede escribir la dirección http://<IP del sintonizador>/lineup.m3u.", "Kein HDHomeRun im lokalen Netzwerk gefunden.\n\nPrüfen Sie, ob der Tuner eingeschaltet und mit demselben Netzwerk wie dieser Computer verbunden ist und ob die Firewall UDP-Antworten von Port 65001 durchlässt (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nSie können auch die Adresse http://<IP des Tuners>/lineup.m3u eingeben.", "Nessun HDHomeRun trovato sulla rete locale.\n\nVerificate che il sintonizzatore sia acceso e collegato alla stessa rete di questo computer, e che il firewall lasci entrare le risposte UDP dalla porta 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nPotete anche inserire l'indirizzo http://<IP del sintonizzatore>/lineup.m3u.", "Nenhum HDHomeRun encontrado na rede local.\n\nVerifique se o sintonizador está ligado e na mesma rede que este computador, e se a firewall deixa entrar as respostas UDP vindas da porta 65001 (ufw: sudo ufw allow proto udp from any port 65001; firewalld: sudo firewall-cmd --add-source-port=65001/udp).\nTambém pode escrever o endereço http://<IP do sintonizador>/lineup.m3u."],
+"set_timefmt": ["Format de l'heure", "Time format", "Formato de hora", "Zeitformat", "Formato dell'ora", "Formato da hora"],
 "keys_title": ["Raccourcis clavier", "Keyboard shortcuts", "Atajos de teclado", "Tastenkürzel", "Scorciatoie da tastiera", "Atalhos de teclado"],
 "keys_help": [
  "← → ou Page ↑ ↓ : chaîne précédente / suivante\n0–9 : numéro de chaîne    Retour arrière : chaîne d'avant\n↑ ↓ ou molette : volume    M : muet\nF11, F ou double-clic : plein écran    Échap : sortir du plein écran\nH : masquer / afficher l'interface    I : informations\nG : guide TV    E : enregistrements    R : enregistrer\nL : langue    V : piste audio suivante    U : sous-titres\nP : image dans l'image    Tab : son de l'image principale / de l'encart\nS : paramètres    T : tuner HDHomeRun",

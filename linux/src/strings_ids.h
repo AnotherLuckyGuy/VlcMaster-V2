@@ -176,6 +176,7 @@ enum {
     S_disc_searching,
     S_disc_found,
     S_disc_none_desk,
+    S_set_timefmt,
     S_keys_title,
     S_keys_help,
     S_COUNT
@@ -191,6 +192,9 @@ enum {
     A_deint,
     A_aspect,
     A_margin,
+    A_timefmt,
+    A_days,
+    A_days_short,
     A_lang,
     A_COUNT
 };

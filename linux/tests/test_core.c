@@ -296,6 +296,29 @@ static void test_discover(void)
     CHECK(disc_reply_parse(m, 14, &port) && port == 80);
 }
 
+static void test_timefmt(void)
+{
+    CHECK(timefmt_is_12h("%r"));                 /* en_US : %r = %I:%M:%S %p */
+    CHECK(timefmt_is_12h("%I:%M:%S %p"));
+    CHECK(timefmt_is_12h("%l:%M %p"));
+    CHECK(!timefmt_is_12h("%T"));                /* fr_FR, de_DE */
+    CHECK(!timefmt_is_12h("%H:%M:%S"));
+    CHECK(!timefmt_is_12h(""));
+    CHECK(!timefmt_is_12h(NULL));
+    CHECK(datefmt_month_first("%m/%d/%Y"));      /* en_US */
+    CHECK(datefmt_month_first("%D"));
+    CHECK(!datefmt_month_first("%d/%m/%Y"));     /* fr_FR */
+    CHECK(!datefmt_month_first("%d.%m.%Y"));     /* de_DE */
+    CHECK(datefmt_month_first("%Y-%m-%d"));      /* ISO : mois avant jour */
+    CHECK(!datefmt_month_first("%e %b %Y"));
+    char o[16];
+    fmt_hm(20, 30, 0, o, sizeof o); CHECKS(o, "20:30");
+    fmt_hm(20, 30, 1, o, sizeof o); CHECKS(o, "8:30 PM");
+    fmt_hm(0, 5, 1, o, sizeof o);   CHECKS(o, "12:05 AM");
+    fmt_hm(12, 0, 1, o, sizeof o);  CHECKS(o, "12:00 PM");
+    fmt_hm(7, 9, 0, o, sizeof o);   CHECKS(o, "07:09");
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -320,6 +343,7 @@ int main(int argc, char **argv)
     test_misc();
     test_tar();
     test_discover();
+    test_timefmt();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);

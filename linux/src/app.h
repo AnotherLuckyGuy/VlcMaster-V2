@@ -45,6 +45,7 @@ typedef struct {
     gboolean resume, hw, show_guide, check_updates, panel, ac4;
     gboolean playlist_user;                      /* adresse choisie par l'utilisateur (sinon : détection au démarrage) */
     int caching, rec_margin, volume, pip_corner, win_w, win_h;
+    int time_fmt;                                /* 0 = celui du système, 1 = 24 h, 2 = 12 h */
     char *deint, *aspect, *rec_dir, *lang;
     char *last_channel, *audio_pref, *spu_pref, *skipped_version;
 } Config;
@@ -115,7 +116,12 @@ void app_apply_deinterlace(libvlc_media_player_t *mp);
 libvlc_media_player_t *app_sound_player(void);
 const Prog *app_prog_at(int idx, gint64 t);
 gint64 now_s(void);
-char *hm(gint64 t);                              /* « HH:MM » (g_free) */
+char *hm(gint64 t);                              /* heure au format choisi : « 20:30 » ou « 8:30 PM » (g_free) */
+char *dm(gint64 t);                              /* jour / mois dans l'ordre du système : « 03/12 » ou « 12/03 » (g_free) */
+char *date_hm(gint64 t);                         /* date courte + heure (g_free) */
+const char *day_name(gint64 t, gboolean abbr);  /* jour de la semaine dans la langue de l'appli */
+gboolean time_12h(void);                         /* heures sur 12 h ? (réglage, sinon GNOME, sinon locale) */
+void app_time_format_changed(void);
 void app_show_keys(void);
 
 /* ---- ui.c -------------------------------------------------------------- */
@@ -152,6 +158,7 @@ gboolean rec_is_recording(const char *url);
 int rec_active_count(void);
 void rec_stop_all(void);
 void recordings_window_show(void);
+void recordings_window_refresh(void);
 
 /* ---- tuner_ui.c -------------------------------------------------------- */
 void tuner_window_show(void);

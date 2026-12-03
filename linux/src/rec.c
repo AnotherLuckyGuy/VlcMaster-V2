@@ -705,7 +705,18 @@ static void recs_window_rebuild(void)
             g_free(pm);
             g_free(ra);
         } else t2 = g_strdup(size);
-        GtkWidget *row = row_box(base, t2, NULL);
+        /* « AAAA-MM-JJ HHhMM - Chaîne - Émission » : date et heure au format choisi, puis le reste */
+        int Y, M, D, hh, mi, nn = 0;
+        char *title = NULL;
+        if (sscanf(base, "%4d-%2d-%2d %2dh%2d - %n", &Y, &M, &D, &hh, &mi, &nn) == 5 && nn > 0) {
+            GDateTime *dt = g_date_time_new_local(Y, M, D, hh, mi, 0);
+            char *when = dt ? date_hm(g_date_time_to_unix(dt)) : g_strdup("");
+            title = g_strdup_printf("%s  ·  %s", when, base + nn);
+            g_free(when);
+            if (dt) g_date_time_unref(dt);
+        }
+        GtkWidget *row = row_box(title ? title : base, t2, NULL);
+        g_free(title);
         GtkWidget *bp = gtk_button_new_with_label(T(S_rec_play));
         gtk_widget_add_css_class(bp, "suggested-action");
         g_object_set_data_full(G_OBJECT(bp), "path", g_strdup(rf->path), g_free);
@@ -773,6 +784,8 @@ static void on_recs_destroy(GtkWidget *w, gpointer ud)
     g_hash_table_destroy(W.live);
     memset(&W, 0, sizeof W);
 }
+
+void recordings_window_refresh(void) { recs_window_rebuild(); }
 
 void recordings_window_show(void)
 {

@@ -82,4 +82,12 @@ size_t disc_packet(unsigned char *b);
    80 sinon.  Renvoie 1 si valide. */
 int disc_reply_parse(const unsigned char *b, size_t n, int *http_port);
 
+/* ---- Format de l'heure ---------------------------------------------------- */
+/* Format d'heure de la locale (nl_langinfo(T_FMT)) en 12 h (%I, %l, %r) ? */
+int timefmt_is_12h(const char *t_fmt);
+/* Format de date de la locale (nl_langinfo(D_FMT)) avec le mois avant le jour (États-Unis) ? */
+int datefmt_month_first(const char *d_fmt);
+/* « 20:30 » ou « 8:30 PM ». */
+void fmt_hm(int h, int m, int twelve, char *out, size_t cap);
+
 #endif

@@ -557,3 +557,35 @@ int disc_reply_parse(const unsigned char *b, size_t n, int *http_port)
     }
     return 1;
 }
+
+/* ---- format de l'heure et de la date --------------------------------------- */
+int timefmt_is_12h(const char *t_fmt)
+{
+    for (const char *p = t_fmt ? t_fmt : ""; *p; p++)
+        if (p[0] == '%' && p[1]) {
+            p++;
+            while (*p == '-' || *p == '_' || *p == '0' || *p == '^' || *p == '#' || *p == 'E' || *p == 'O') p++;
+            if (*p == 'I' || *p == 'l' || *p == 'r') return 1;
+        }
+    return 0;
+}
+
+int datefmt_month_first(const char *d_fmt)
+{
+    int m = -1, d = -1, i = 0;
+    for (const char *p = d_fmt ? d_fmt : ""; *p; p++, i++)
+        if (p[0] == '%' && p[1]) {
+            p++;
+            while (*p == '-' || *p == '_' || *p == '0' || *p == '^' || *p == '#' || *p == 'E' || *p == 'O') p++;
+            if (*p == 'D') return 1;                                 /* %m/%d/%y */
+            if ((*p == 'm' || *p == 'b' || *p == 'B' || *p == 'h') && m < 0) m = i;
+            if ((*p == 'd' || *p == 'e') && d < 0) d = i;
+        }
+    return m >= 0 && d >= 0 && m < d;
+}
+
+void fmt_hm(int h, int m, int twelve, char *out, size_t cap)
+{
+    if (twelve) snprintf(out, cap, "%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM");
+    else snprintf(out, cap, "%02d:%02d", h, m);
+}
