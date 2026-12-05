@@ -547,3 +547,4 @@
 { { L"Celui de Windows (automatique)", L"Windows setting (automatic)", L"El de Windows (automático)", L"Wie in Windows (automatisch)", L"Quello di Windows (automatico)", L"O do Windows (automático)" } },
 { { L"24 heures (20:30)", L"24-hour (20:30)", L"24 horas (20:30)", L"24 Stunden (20:30)", L"24 ore (20:30)", L"24 horas (20:30)" } },
 { { L"12 heures (8:30 PM)", L"12-hour (8:30 PM)", L"12 horas (8:30 PM)", L"12 Stunden (8:30 PM)", L"12 ore (8:30 PM)", L"12 horas (8:30 PM)" } },
+{ { L"réponse inattendue du service guide (%u octets) : %ls%ls", L"unexpected reply from the guide service (%u bytes): %ls%ls", L"respuesta inesperada del servicio de guía (%u bytes): %ls%ls", L"unerwartete Antwort des Programmdienstes (%u Bytes): %ls%ls", L"risposta inattesa del servizio guida (%u byte): %ls%ls", L"resposta inesperada do serviço de guia (%u bytes): %ls%ls" } },

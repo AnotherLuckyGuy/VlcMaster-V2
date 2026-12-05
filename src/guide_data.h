@@ -299,6 +299,14 @@ static DWORD WINAPI GuideThread(LPVOID pv)
             JV j; const char *ok = JVal(buf, &j, 0);
             long long before = r->maxEnd;
             if (ok && j.t == J_ARR) MergeGuide(r, &j);
+            else if (!r->n && !r->err[0]) {   /* réponse qui n'est pas un guide : son début, lisible à l'écran */
+                const char *q = buf; while (*q == ' ' || *q == '\n' || *q == '\r' || *q == '\t') q++;
+                char sn[121]; int k = 0;
+                for (; q[k] && k < 120; k++) sn[k] = (q[k] == '\n' || q[k] == '\r' || q[k] == '\t') ? ' ' : q[k];
+                sn[k] = 0;
+                wchar_t ws[128]; Utf8ToW(sn, ws, 128);
+                swprintf(r->err, 256, TR(L"réponse inattendue du service guide (%u octets) : %ls%ls"), (unsigned)len, ws, q[k] ? L"…" : L"");
+            }
             JFree(&j); free(buf);
             if (r->maxEnd <= before) break;
             start = r->maxEnd;

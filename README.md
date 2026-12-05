@@ -78,7 +78,7 @@ la page du projet propose un bouton de téléchargement par système.
   - MPC ouvre les flux réseau plus lentement que VLC : compter environ 10 s par changement de chaîne avec MPC-BE, contre 1 à 2 s avec VLC.
 - **Bouton ⚙ Paramètres** : fenêtre compacte à **onglets** (Source, Lecture, Interface, Moteur, Chaînes ; Ctrl+Tab pour passer de l'un à l'autre), toujours ajustée à l'écran, réglages **appliqués immédiatement** :
   - source : URL ou fichier de la playlist, rechargement à chaud ; bouton **Détecter le HDHomeRun** : cherche les tuners du
-    réseau local (protocole de découverte SiliconDust, UDP 65001) et remplit l'adresse tout seul (menu si plusieurs tuners) ;
+    réseau local (protocole de découverte SiliconDust, UDP 65001) et remplit l'adresse tout seul (menu si plusieurs tuners) ; au premier lancement, si l'adresse par défaut ne répond pas, la recherche se fait toute seule ;
   - lecture : cache réseau, décodage matériel (Auto / D3D11VA / DXVA2 / logiciel), désentrelacement (Yadif, Yadif 2x, Bob…), format d'image, synchro audio, pause en différé ;
   - interface : premier plan, reprise de la dernière chaîne, lecture automatique, liste latérale ;
   - chaînes : renommer (F2), masquer (case à cocher), réordonner (▲ ▼ ou Alt+↑/↓), nom d'origine ;

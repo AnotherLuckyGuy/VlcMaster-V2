@@ -19,6 +19,7 @@ typedef struct {
     struct { char ip[16]; wchar_t model[40], name[80], id[16]; } d[DISC_MAX];
 } DiscResult;
 static int g_discBusy;
+static int g_discAuto;          /* détection lancée au démarrage (silencieuse si aucun tuner) */
 
 static unsigned long DiscCrc(const unsigned char *p, int n)
 {
@@ -135,6 +136,16 @@ static void DiscStart(void)
     if (g_set) { EnableWindow(U.detect, FALSE); SetWindowTextW(U.scanInfo, TR(L"Recherche des HDHomeRun sur le réseau local…")); }
 }
 
+/* Démarrage : la playlist par défaut ne répond pas → détection silencieuse ; un seul tuner = adopté,
+   plusieurs = menu, aucun = rien (le message habituel de playlist injoignable reste affiché). */
+static void DiscStartAuto(void)
+{
+    if (g_discBusy) return;
+    g_discAuto = 1;
+    DiscStart();
+    if (!g_discBusy) g_discAuto = 0;
+}
+
 /* Adopte un tuner : sa lineup devient la playlist, rechargée tout de suite. */
 static void DiscUse(const DiscResult *r, int i)
 {
@@ -156,6 +167,8 @@ static void OnDisc(DiscResult *r)
     g_discBusy = 0;
     if (g_set) EnableWindow(U.detect, TRUE);
     HWND owner = g_set ? g_set : g_main;
+    int autoRun = g_discAuto; g_discAuto = 0;
+    if ((!r || !r->n) && autoRun) { free(r); return; }
     if (!r || !r->n) {
         if (g_set) SetWindowTextW(U.scanInfo, L"");
         MessageBoxW(owner, TR(L"Aucun HDHomeRun trouvé sur le réseau local.\n\nVérifiez que le tuner est allumé et branché sur le même réseau que ce PC, et que le pare-feu de Windows autorise HomeRun Player (réseau privé)."),

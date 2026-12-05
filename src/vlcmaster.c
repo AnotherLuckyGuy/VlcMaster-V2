@@ -78,6 +78,9 @@
 #include "libvlc_dyn.h"
 
 #define APP_NAME L"HomeRun Player"
+#ifndef DEFAULT_PLAYLIST        /* adresse proposée au premier lancement (remplaçable pour les tests) */
+#define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
+#endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
 #define APP_VER  L"3.12.1"
 #endif
@@ -441,7 +444,7 @@ static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; 
 /* Charge tous les réglages (structure C) depuis l'INI, avec bornes et valeurs par défaut. */
 static void LoadConfig(void)
 {
-    GetPrivateProfileStringW(L"General", L"Playlist", L"http://192.168.1.90/lineup.m3u", C.playlist, 2048, g_ini);
+    GetPrivateProfileStringW(L"General", L"Playlist", DEFAULT_PLAYLIST, C.playlist, 2048, g_ini);
     GetPrivateProfileStringW(L"General", L"VlcDir", L"", C.vlcdir, MAX_PATH, g_ini);
     GetPrivateProfileStringW(L"General", L"CheminMPC", L"", C.mpcPath, MAX_PATH, g_ini);
     C.engine   = Clamp(IniInt(L"Lecture", L"Moteur", 0), 0, 2);
@@ -1545,6 +1548,9 @@ static void PlSwitch(int i)
 
 /* Playlist reçue : noms / masquage / ordre de l'INI appliqués, chaîne reprise, PIP et infos du tuner mis à
    jour. */
+static void DiscStartAuto(void);
+static int g_discAutoTried;            /* détection au démarrage déjà tentée */
+
 static void OnPlaylist(WPARAM gen, PlResult *r)
 {
     if ((LONG)gen != g_plGen) { free(r->ch); free(r); return; }
@@ -1582,6 +1588,8 @@ static void OnPlaylist(WPARAM gen, PlResult *r)
         SetState(r->err);
         wchar_t m[400]; swprintf(m, 400, TR(L"%ls\n\nVérifiez l'adresse de la playlist dans ⚙ Paramètres."), r->err);
         SetHostMsg(m);
+        /* adresse par défaut injoignable (premier lancement) : on cherche le HDHomeRun du réseau */
+        if (!g_discAutoTried && !wcscmp(C.playlist, DEFAULT_PLAYLIST)) { g_discAutoTried = 1; DiscStartAuto(); }
     } else if (g_cur < 0) {
         int pick = -1;
         if (C.resume && C.lastkey)
