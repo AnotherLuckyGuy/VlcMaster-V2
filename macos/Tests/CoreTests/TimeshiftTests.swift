@@ -35,9 +35,9 @@ final class TimeshiftTests: XCTestCase {
         l.newConnectionHandler = { c in
             c.start(queue: q)
             c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _, _, _, _ in
-                var r = Data((payload == nil ? "HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n"
-                                             : "HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\n")
-                             + "Connection: close\r\n\r\n").utf8)
+                var r = Data(((payload == nil ? "HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n"
+                                              : "HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\n")
+                              + "Connection: close\r\n\r\n").utf8)
                 if let p = payload { r += p }
                 c.send(content: r, contentContext: .finalMessage, isComplete: true,
                        completion: .contentProcessed { _ in c.cancel() })
