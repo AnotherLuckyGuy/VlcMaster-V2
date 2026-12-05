@@ -73,9 +73,9 @@ jobs:
         run: |
           chmod +x gradlew
           if [ "${{ github.event_name }}" = "release" ]; then
-            ./gradlew assembleRelease --console=plain -PappVersion="${{ github.event.release.tag_name }}"
+            ./gradlew testReleaseUnitTest assembleRelease --console=plain -PappVersion="${{ github.event.release.tag_name }}"
           else
-            ./gradlew assembleRelease --console=plain
+            ./gradlew testReleaseUnitTest assembleRelease --console=plain
           fi
 
       - name: Nom du fichier

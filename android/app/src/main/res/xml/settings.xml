@@ -3,16 +3,55 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory app:title="@string/set_cat_play" app:iconSpaceReserved="false">
+        <!-- 5 playlists mémorisées : valeurs de la playlist choisie (écrites par SettingsActivity) -->
+        <ListPreference
+            app:key="pl_sel"
+            app:title="@string/set_pl"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            app:key="pl_name"
+            app:title="@string/set_pl_name"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
         <EditTextPreference
             app:key="playlist_url"
             app:title="@string/set_playlist"
             app:dialogMessage="@string/set_playlist_help"
-            app:defaultValue="http://192.168.1.90/lineup.m3u"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="detect"
+            app:title="@string/disc_detect"
+            app:summary="@string/disc_detect_help"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            app:key="pl_epg"
+            app:title="@string/set_pl_epg"
+            app:dialogMessage="@string/set_pl_epg_help"
+            app:persistent="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="pl_epg_file"
+            app:title="@string/set_pl_epg_file"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="show_web"
+            app:title="@string/set_showweb"
+            app:defaultValue="false"
+            app:singleLineTitle="false"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="resume"
             app:title="@string/set_resume"
             app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="timeshift"
+            app:title="@string/set_timeshift"
+            app:summary="@string/set_timeshift_help"
+            app:defaultValue="false"
+            app:singleLineTitle="false"
             app:iconSpaceReserved="false" />
         <ListPreference
             app:key="caching"
@@ -42,6 +81,14 @@
             app:entries="@array/aspect_labels"
             app:entryValues="@array/aspect_values"
             app:defaultValue=""
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="audio_delay"
+            app:title="@string/set_audio_delay"
+            app:entries="@array/audio_delay_labels"
+            app:entryValues="@array/audio_delay_values"
+            app:defaultValue="0"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
@@ -87,6 +134,34 @@
             app:entryValues="@array/lang_values"
             app:defaultValue=""
             app:persistent="false"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="hud_secs"
+            app:title="@string/set_hud"
+            app:entries="@array/hud_labels"
+            app:entryValues="@array/hud_values"
+            app:defaultValue="5"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="pip_size"
+            app:title="@string/set_pip_size"
+            app:entries="@array/pip_labels"
+            app:entryValues="@array/pip_values"
+            app:defaultValue="32"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="ch_showall"
+            app:title="@string/ch_showall"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="time_fmt"
+            app:title="@string/set_timefmt"
+            app:entries="@array/timefmt_labels"
+            app:entryValues="@array/timefmt_values"
+            app:defaultValue="0"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>

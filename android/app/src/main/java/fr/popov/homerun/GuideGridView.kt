@@ -27,6 +27,8 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
 
     var channels: List<Channel> = emptyList()
     var onPick: (Channel, Prog?) -> Unit = { _, _ -> }
+    /** Toucher ou OK sur la colonne des chaînes : regarder la chaîne. */
+    var onWatch: (Channel) -> Unit = {}
 
     private val d = resources.displayMetrics.density
     private val rowH = 64 * d
@@ -40,6 +42,7 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     private var sy = 0f
     private var selRow = 0
     private var selTime = 0L                      // instant visé dans la ligne sélectionnée
+    private var onChCol = false                   // D-pad : sélection sur la colonne des chaînes
 
     private val bg = Paint().apply { color = 0xFF14181C.toInt() }
     private val cell = Paint().apply { color = 0xFF232A31.toInt() }
@@ -52,6 +55,15 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     private val txt2 = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA8B0B8.toInt(); textSize = 12 * d }
     private val curCh = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(ctx, R.color.accent_light); textSize = 15 * d; isFakeBoldText = true }
     private val r = RectF()
+    /** Émissions programmées (« url|début ») : encadrées en rouge. */
+    private var scheduled: Set<String> = emptySet()
+    private val schedFrame = Paint().apply { color = 0xFFE53935.toInt(); style = Paint.Style.STROKE; strokeWidth = 3 * d }
+
+    /** Relit les programmations (après en avoir ajouté ou annulé une). */
+    fun refreshMarks() {
+        scheduled = Sched.list(context).map { it.url + "|" + it.start }.toSet()
+        invalidate()
+    }
     private var currentUrl: String? = null
 
     private val scroller = OverScroller(ctx)
@@ -64,6 +76,7 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     fun setData(list: List<Channel>, current: String?) {
         channels = list
         currentUrl = current
+        scheduled = Sched.list(context).map { it.url + "|" + it.start }.toSet()
         val now = nowEpoch()
         t0 = now - now % 1800 - 1800
         t1 = max(Guide.maxEnd, now + 3 * 3600)
@@ -101,8 +114,9 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 val x0 = chW + (p.start - t0) * pxPerSec - sx
                 val x1 = chW + (p.end - t0) * pxPerSec - sx
                 r.set(x0 + d, y + d, x1 - d, y + rowH - d)
-                val isSel = hasFocus() && i == selRow && selTime >= p.start && selTime < p.end
+                val isSel = hasFocus() && !onChCol && i == selRow && selTime >= p.start && selTime < p.end
                 c.drawRect(r, if (isSel) cellSel else if (now >= p.start && now < p.end) cellNow else cell)
+                if (p.start > now && scheduled.contains(channels[i].url + "|" + p.start)) c.drawRect(r, schedFrame)
                 val tx = max(x0, chW) + 8 * d
                 val avail = x1 - tx - 6 * d
                 if (avail > 12 * d) {
@@ -127,14 +141,17 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             val y = headH + i * rowH - sy
             val ch = channels[i]
             val p = if (ch.url == currentUrl) curCh else txt
+            if (hasFocus() && onChCol && i == selRow) c.drawRect(0f, y + d, chW, y + rowH - d, cellSel)
             c.drawText(ch.num, 10 * d, y + 26 * d, p)
             c.drawText(TextUtils.ellipsize(ch.name, txt2, chW - 20 * d, TextUtils.TruncateAt.END).toString(), 10 * d, y + 48 * d, txt2)
             c.drawLine(0f, y + rowH, chW, y + rowH, tick)
         }
         c.restore()
 
-        // réglette des heures (toutes les 30 min)
+        // réglette des heures (toutes les 30 min), jour et date au-dessus de la colonne des chaînes
         c.drawRect(0f, 0f, width.toFloat(), headH, head)
+        c.drawText(TextUtils.ellipsize(TimeFmt.dayLabel(tLeft), txt, chW - 16 * d, TextUtils.TruncateAt.END).toString(),
+            10 * d, headH - 12 * d, txt)
         c.save()
         c.clipRect(chW, 0f, width.toFloat(), headH)
         var t = tLeft - tLeft % 1800
@@ -162,7 +179,8 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             if (e.y < headH) return false
             val row = ((e.y - headH + sy) / rowH).toInt()
             val ch = channels.getOrNull(row) ?: return false
-            if (e.x < chW) { onPick(ch, null); return true }
+            if (e.x < chW) { selRow = row; onChCol = true; invalidate(); onWatch(ch); return true }
+            onChCol = false
             val t = t0 + ((e.x - chW + sx) / pxPerSec).toLong()
             selRow = row; selTime = t
             onPick(ch, progsOf(row).firstOrNull { t >= it.start && t < it.end })
@@ -185,6 +203,14 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     override fun onKeyDown(k: Int, e: KeyEvent): Boolean {
         val progs = progsOf(selRow)
         val p = selected()
+        if (onChCol) {
+            // colonne des chaînes : OK regarde la chaîne, droite revient dans la grille
+            when (k) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { channels.getOrNull(selRow)?.let { onWatch(it) }; return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { onChCol = false; selTime = max(selTime, t0 + (sx / pxPerSec).toLong()); invalidate(); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> return true
+            }
+        }
         when (k) {
             KeyEvent.KEYCODE_DPAD_UP -> if (selRow > 0) selRow-- else return false
             KeyEvent.KEYCODE_DPAD_DOWN -> if (selRow < channels.size - 1) selRow++ else return false
@@ -194,8 +220,13 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 val pr = if (p != null) progs.lastOrNull { it.end <= p.start } else progs.lastOrNull { it.end <= selTime }
+                // rien de plus tôt (ou début de la grille) : passage sur la colonne des chaînes
+                if ((pr == null && (p == null || p.start <= t0 || selTime - 1800 < t0)) || (pr != null && pr.end <= t0)) {
+                    onChCol = true; invalidate(); return true
+                }
                 selTime = max(t0, pr?.start ?: (selTime - 1800))
             }
+            KeyEvent.KEYCODE_MOVE_HOME -> selTime = nowEpoch()          // Début = maintenant
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> selRow = max(0, selRow - 8)
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> selRow = min(channels.size - 1, selRow + 8)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {

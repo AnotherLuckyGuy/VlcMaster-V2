@@ -137,6 +137,7 @@
     <string name="set_guide_help">Current programme under each channel (SiliconDust guide service)</string>
     <string name="set_margin">Margin after the end of the programme</string>
     <string name="set_lang">Language</string>
+    <string name="set_timefmt">Time format</string>
     <string name="set_tuner_help">Model, firmware, channel scan</string>
     <string name="set_updchk">Report new versions</string>
     <string name="set_updnow">Check now</string>
@@ -149,6 +150,52 @@
     <string name="ac4_converting">AC-4 sound: converting with ffmpeg…</string>
     <string name="ac4_unreadable">AC-4 sound (ATSC 3.0) cannot be played by VLC: see ⚙ Settings</string>
     <string name="ac4_unreadable_nobin">AC-4 sound (ATSC 3.0) cannot be played by VLC: install the APK from the GitHub releases (with ffmpeg)</string>
+    <string name="disc_detect">Detect HDHomeRun</string>
+    <string name="disc_detect_help">Looks for HDHomeRun tuners on the local network and sets the playlist address</string>
+    <string name="disc_searching">Looking for HDHomeRun tuners on the local network…</string>
+    <string name="disc_found">HDHomeRun found: %1$s (%2$s)</string>
+    <string name="disc_choose">Several HDHomeRun tuners found</string>
+    <string name="disc_none">No HDHomeRun found on the local network.\n\nCheck that the tuner is on and that this device is connected to the same network (Wi-Fi or Ethernet), then try again or enter the playlist address.</string>
+    <string name="grp_all">All channels (%d)</string>
+    <string name="grp_none">No group</string>
+    <string name="set_showweb">Show YouTube, Dailymotion and Twitch links (often unplayable)</string>
+    <string name="iptv_dead">This channel is not responding: its stream may be down or limited to another country.\nChoose another channel.</string>
+    <string name="pl_empty">(empty)</string>
+    <string name="set_pl">Playlist</string>
+    <string name="set_pl_name">Name</string>
+    <string name="set_pl_epg">XMLTV TV guide for this playlist</string>
+    <string name="set_pl_epg_help">Address of an .xml, .xml.gz or .zip file. Empty = guide announced by the playlist, otherwise the HDHomeRun guide.</string>
+    <string name="set_pl_epg_auto">Automatic (guide announced by the playlist, otherwise HDHomeRun)</string>
+    <string name="set_pl_epg_file">Choose an XMLTV TV guide</string>
+    <string name="xmltv_linked">XMLTV guide: %d channels of the list matched</string>
+    <string name="xmltv_err_empty_zip">XMLTV guide: empty archive</string>
+    <string name="xmltv_err_not">this file is not an XMLTV guide</string>
+    <string name="xmltv_err_none">TV guide unavailable: the XMLTV guide has no programmes for the coming days</string>
+    <string name="set_timeshift">Time-shift pause: pausing keeps the live stream in memory (up to 30 min)</string>
+    <string name="set_timeshift_help">On resume, the programme continues where you stopped it. A counter shows the delay behind live; tap it (or press D) to go back to live. Temporary storage in the app cache, deleted as it is played and when the app goes to the background.</string>
+    <string name="ts_paused">Paused  ·  delay −%s</string>
+    <string name="ts_delay">Delay −%s   ·   Live ▶</string>
+    <string name="ts_live">Back to live</string>
+    <string name="ts_max">Maximum delay (30 min) reached: playback resumes</string>
+    <string name="guide_unexpected">unexpected response (%d bytes):</string>
+    <string name="sched_add">● Schedule the recording</string>
+    <string name="sched_cancel">✕ Cancel the scheduled recording</string>
+    <string name="sched_cancel_q">Cancel the scheduled recording?\n\n%1$s — %2$s\n%3$s</string>
+    <string name="sched_done">Recording scheduled: %1$s — %2$s, %3$s</string>
+    <string name="sched_ended">This programme has ended</string>
+    <string name="sched_missed">Scheduled recording missed (device switched off?): %s</string>
+    <string name="sched_line">Scheduled · %1$s</string>
+    <string name="ch_rename">Rename…</string>
+    <string name="ch_hide">Hide from the list</string>
+    <string name="ch_up">▲ Move up</string>
+    <string name="ch_down">▼ Move down</string>
+    <string name="ch_orig">Original name: %s</string>
+    <string name="ch_orig_btn">Original name</string>
+    <string name="ch_showall">Hidden channels: show all</string>
+    <string name="ch_hidden_n">%d hidden channel(s)</string>
+    <string name="set_audio_delay">Audio delay</string>
+    <string name="set_hud">HUD overlay (duration)</string>
+    <string name="set_pip_size">PiP size (% of the picture width)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>
@@ -191,6 +238,64 @@
         <item>Deutsch</item>
         <item>Italiano</item>
         <item>Português</item>
+    </string-array>
+    <string-array name="hud_labels">
+        <item>none (I key only)</item>
+        <item>3 s</item>
+        <item>5 s</item>
+        <item>8 s</item>
+        <item>10 s</item>
+    </string-array>
+    <string-array name="pip_labels">
+        <item>15 %</item>
+        <item>20 %</item>
+        <item>25 %</item>
+        <item>32 %</item>
+        <item>40 %</item>
+        <item>50 %</item>
+    </string-array>
+    <string-array name="audio_delay_labels">
+        <item>−500 ms</item>
+        <item>−250 ms</item>
+        <item>−100 ms</item>
+        <item>0</item>
+        <item>+100 ms</item>
+        <item>+250 ms</item>
+        <item>+500 ms</item>
+    </string-array>
+    <string-array name="timefmt_labels">
+        <item>System setting (automatic)</item>
+        <item>24-hour (20:30)</item>
+        <item>12-hour (8:30 PM)</item>
+    </string-array>
+    <string-array name="timefmt_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="hud_values" translatable="false">
+        <item>0</item>
+        <item>3</item>
+        <item>5</item>
+        <item>8</item>
+        <item>10</item>
+    </string-array>
+    <string-array name="pip_values" translatable="false">
+        <item>15</item>
+        <item>20</item>
+        <item>25</item>
+        <item>32</item>
+        <item>40</item>
+        <item>50</item>
+    </string-array>
+    <string-array name="audio_delay_values" translatable="false">
+        <item>-500</item>
+        <item>-250</item>
+        <item>-100</item>
+        <item>0</item>
+        <item>100</item>
+        <item>250</item>
+        <item>500</item>
     </string-array>
     <string-array name="cache_values" translatable="false">
         <item>300</item>

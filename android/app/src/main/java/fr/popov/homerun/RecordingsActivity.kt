@@ -2,7 +2,6 @@ package fr.popov.homerun
 
 import android.content.Intent
 import android.os.Bundle
-import android.text.format.DateFormat
 import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.View
@@ -15,11 +14,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Date
 
 /** Liste des enregistrements : en cours (arrêter) et terminés (lire, supprimer). */
 class RecordingsActivity : AppCompatActivity() {
     private sealed class Item {
+        class Planned(val s: Sched.Item) : Item()
         class Live(val r: RecordService.Rec) : Item()
         class Done(val f: File) : Item()
     }
@@ -50,7 +49,7 @@ class RecordingsActivity : AppCompatActivity() {
         val liveFiles = live.map { it.file.absolutePath }.toSet()
         val files = RecordService.dir(this).listFiles { f -> f.isFile && f.name.endsWith(".ts", true) }.orEmpty()
             .filter { it.absolutePath !in liveFiles }.sortedByDescending { it.lastModified() }
-        items = live.map { Item.Live(it) } + files.map { Item.Done(it) }
+        items = Sched.list(this).map { Item.Planned(it) } + live.map { Item.Live(it) } + files.map { Item.Done(it) }
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
     }
@@ -79,6 +78,19 @@ class RecordingsActivity : AppCompatActivity() {
         override fun onBindViewHolder(vh: VH, pos: Int) {
             val ctx = this@RecordingsActivity
             when (val it = items[pos]) {
+                is Item.Planned -> {
+                    // programmation en attente (en tête de liste) : toucher = annuler
+                    val s = it.s
+                    vh.t1.text = "◷ ${s.chName} — ${s.title}"
+                    vh.t2.text = getString(R.string.sched_line, TimeFmt.dayLabel(s.start) + "  " + hm(s.start) + " – " + hm(s.end))
+                    vh.itemView.setOnClickListener {
+                        AlertDialog.Builder(ctx)
+                            .setMessage(getString(R.string.sched_cancel_q, s.chName, s.title, TimeFmt.dayLabel(s.start) + "  " + hm(s.start)))
+                            .setPositiveButton(android.R.string.ok) { _, _ -> Sched.remove(ctx, s); refresh() }
+                            .setNegativeButton(android.R.string.cancel, null).show()
+                    }
+                    vh.itemView.setOnLongClickListener(null)
+                }
                 is Item.Live -> {
                     val r = it.r
                     vh.t1.text = "● " + r.file.nameWithoutExtension
@@ -96,8 +108,7 @@ class RecordingsActivity : AppCompatActivity() {
                     val f = it.f
                     vh.t1.text = f.nameWithoutExtension
                     val pos2 = RecPlayerActivity.savedPos(ctx, f)
-                    val date = DateFormat.getMediumDateFormat(ctx).format(Date(f.lastModified())) + " " +
-                        DateFormat.getTimeFormat(ctx).format(Date(f.lastModified()))
+                    val date = TimeFmt.dateTime(f.lastModified() / 1000)
                     vh.t2.text = date + " · " + Formatter.formatShortFileSize(ctx, f.length()) +
                         (if (pos2 > 0) " · " + getString(R.string.rec_resume_at, RecPlayerActivity.fmt(pos2)) else "")
                     vh.itemView.setOnClickListener {

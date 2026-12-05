@@ -137,6 +137,7 @@
     <string name="set_guide_help">Programa actual bajo cada canal (servicio de guía de SiliconDust)</string>
     <string name="set_margin">Margen tras el final del programa</string>
     <string name="set_lang">Idioma</string>
+    <string name="set_timefmt">Formato de hora</string>
     <string name="set_tuner_help">Modelo, firmware, búsqueda de canales</string>
     <string name="set_updchk">Avisar de nuevas versiones</string>
     <string name="set_updnow">Comprobar ahora</string>
@@ -149,6 +150,52 @@
     <string name="ac4_converting">Sonido AC-4: conversión con ffmpeg…</string>
     <string name="ac4_unreadable">Sonido AC-4 (ATSC 3.0) ilegible para VLC: vea ⚙ Ajustes</string>
     <string name="ac4_unreadable_nobin">Sonido AC-4 (ATSC 3.0) ilegible para VLC: instale el APK de las versiones de GitHub (con ffmpeg)</string>
+    <string name="disc_detect">Detectar el HDHomeRun</string>
+    <string name="disc_detect_help">Busca los sintonizadores HDHomeRun de la red local y ajusta la dirección de la lista</string>
+    <string name="disc_searching">Buscando HDHomeRun en la red local…</string>
+    <string name="disc_found">HDHomeRun encontrado: %1$s (%2$s)</string>
+    <string name="disc_choose">Se encontraron varios HDHomeRun</string>
+    <string name="disc_none">No se encontró ningún HDHomeRun en la red local.\n\nCompruebe que el sintonizador está encendido y que este dispositivo está conectado a la misma red (Wi-Fi o Ethernet), y vuelva a intentarlo o introduzca la dirección de la lista.</string>
+    <string name="grp_all">Todos los canales (%d)</string>
+    <string name="grp_none">Sin grupo</string>
+    <string name="set_showweb">Mostrar los enlaces de YouTube, Dailymotion y Twitch (a menudo ilegibles)</string>
+    <string name="iptv_dead">Este canal no responde: su emisión puede estar caída o limitada a otro país.\nElija otro canal.</string>
+    <string name="pl_empty">(vacía)</string>
+    <string name="set_pl">Lista</string>
+    <string name="set_pl_name">Nombre</string>
+    <string name="set_pl_epg">Guía XMLTV de esta lista</string>
+    <string name="set_pl_epg_help">Dirección de un archivo .xml, .xml.gz o .zip. Vacío = guía anunciada por la lista, si no guía del HDHomeRun.</string>
+    <string name="set_pl_epg_auto">Automático (guía anunciada por la lista, si no HDHomeRun)</string>
+    <string name="set_pl_epg_file">Elegir una guía XMLTV</string>
+    <string name="xmltv_linked">Guía XMLTV: %d canales de la lista enlazados</string>
+    <string name="xmltv_err_empty_zip">guía XMLTV: archivo vacío</string>
+    <string name="xmltv_err_not">este archivo no es una guía XMLTV</string>
+    <string name="xmltv_err_none">Guía de TV no disponible: la guía XMLTV no contiene programas para los próximos días</string>
+    <string name="set_timeshift">Pausa en diferido: la pausa guarda el directo en memoria (30 min como máximo)</string>
+    <string name="set_timeshift_help">Al reanudar, el programa continúa donde lo dejó. Un contador indica el retraso respecto al directo; tóquelo (o tecla D) para volver al directo. Almacenamiento temporal en la caché de la aplicación, borrado sobre la marcha y al pasar a segundo plano.</string>
+    <string name="ts_paused">En pausa  ·  diferido −%s</string>
+    <string name="ts_delay">Diferido −%s   ·   Directo ▶</string>
+    <string name="ts_live">Volver al directo</string>
+    <string name="ts_max">Diferido máximo (30 min) alcanzado: la reproducción continúa</string>
+    <string name="guide_unexpected">respuesta inesperada (%d bytes):</string>
+    <string name="sched_add">● Programar la grabación</string>
+    <string name="sched_cancel">✕ Cancelar la grabación programada</string>
+    <string name="sched_cancel_q">¿Cancelar la grabación programada?\n\n%1$s — %2$s\n%3$s</string>
+    <string name="sched_done">Grabación programada: %1$s — %2$s, %3$s</string>
+    <string name="sched_ended">Este programa ha terminado</string>
+    <string name="sched_missed">Grabación programada perdida (¿dispositivo apagado?): %s</string>
+    <string name="sched_line">Programado · %1$s</string>
+    <string name="ch_rename">Cambiar nombre…</string>
+    <string name="ch_hide">Ocultar de la lista</string>
+    <string name="ch_up">▲ Subir</string>
+    <string name="ch_down">▼ Bajar</string>
+    <string name="ch_orig">Nombre original: %s</string>
+    <string name="ch_orig_btn">Nombre original</string>
+    <string name="ch_showall">Canales ocultos: mostrar todo</string>
+    <string name="ch_hidden_n">%d canal(es) oculto(s)</string>
+    <string name="set_audio_delay">Retardo de audio</string>
+    <string name="set_hud">Superposición HUD (duración)</string>
+    <string name="set_pip_size">Tamaño del PiP (% del ancho de la imagen)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d grabación en curso</item>
         <item quantity="other">%d grabaciones en curso</item>
@@ -191,5 +238,34 @@
         <item>Deutsch</item>
         <item>Italiano</item>
         <item>Português</item>
+    </string-array>
+    <string-array name="hud_labels">
+        <item>ninguna (solo tecla I)</item>
+        <item>3 s</item>
+        <item>5 s</item>
+        <item>8 s</item>
+        <item>10 s</item>
+    </string-array>
+    <string-array name="pip_labels">
+        <item>15 %</item>
+        <item>20 %</item>
+        <item>25 %</item>
+        <item>32 %</item>
+        <item>40 %</item>
+        <item>50 %</item>
+    </string-array>
+    <string-array name="audio_delay_labels">
+        <item>−500 ms</item>
+        <item>−250 ms</item>
+        <item>−100 ms</item>
+        <item>0</item>
+        <item>+100 ms</item>
+        <item>+250 ms</item>
+        <item>+500 ms</item>
+    </string-array>
+    <string-array name="timefmt_labels">
+        <item>El del sistema (automático)</item>
+        <item>24 horas (20:30)</item>
+        <item>12 horas (8:30 PM)</item>
     </string-array>
 </resources>

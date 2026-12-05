@@ -137,6 +137,7 @@
     <string name="set_guide_help">Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)</string>
     <string name="set_margin">Puffer nach Sendungsende</string>
     <string name="set_lang">Sprache</string>
+    <string name="set_timefmt">Zeitformat</string>
     <string name="set_tuner_help">Modell, Firmware, Sendersuchlauf</string>
     <string name="set_updchk">Neue Versionen melden</string>
     <string name="set_updnow">Jetzt prüfen</string>
@@ -149,6 +150,52 @@
     <string name="ac4_converting">AC-4-Ton: Umwandlung mit ffmpeg…</string>
     <string name="ac4_unreadable">AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: siehe ⚙ Einstellungen</string>
     <string name="ac4_unreadable_nobin">AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: installieren Sie das APK aus den GitHub-Releases (mit ffmpeg)</string>
+    <string name="disc_detect">HDHomeRun suchen</string>
+    <string name="disc_detect_help">Sucht HDHomeRun-Tuner im lokalen Netzwerk und stellt die Playlist-Adresse ein</string>
+    <string name="disc_searching">Suche nach HDHomeRun im lokalen Netzwerk…</string>
+    <string name="disc_found">HDHomeRun gefunden: %1$s (%2$s)</string>
+    <string name="disc_choose">Mehrere HDHomeRun gefunden</string>
+    <string name="disc_none">Kein HDHomeRun im lokalen Netzwerk gefunden.\n\nPrüfen Sie, ob der Tuner eingeschaltet und dieses Gerät mit demselben Netzwerk (WLAN oder Ethernet) verbunden ist, und versuchen Sie es erneut oder geben Sie die Playlist-Adresse ein.</string>
+    <string name="grp_all">Alle Sender (%d)</string>
+    <string name="grp_none">Ohne Gruppe</string>
+    <string name="set_showweb">YouTube-, Dailymotion- und Twitch-Links anzeigen (oft nicht abspielbar)</string>
+    <string name="iptv_dead">Dieser Sender antwortet nicht: Sein Stream ist vielleicht abgeschaltet oder auf ein anderes Land beschränkt.\nWählen Sie einen anderen Sender.</string>
+    <string name="pl_empty">(leer)</string>
+    <string name="set_pl">Playlist</string>
+    <string name="set_pl_name">Name</string>
+    <string name="set_pl_epg">XMLTV-Programm für diese Playlist</string>
+    <string name="set_pl_epg_help">Adresse einer .xml-, .xml.gz- oder .zip-Datei. Leer = von der Playlist angegebenes Programm, sonst HDHomeRun-Programm.</string>
+    <string name="set_pl_epg_auto">Automatisch (von der Playlist angegeben, sonst HDHomeRun)</string>
+    <string name="set_pl_epg_file">XMLTV-Programm auswählen</string>
+    <string name="xmltv_linked">XMLTV-Programm: %d Sender der Liste zugeordnet</string>
+    <string name="xmltv_err_empty_zip">XMLTV-Programm: Archiv leer</string>
+    <string name="xmltv_err_not">diese Datei ist kein XMLTV-Programm</string>
+    <string name="xmltv_err_none">TV-Programm nicht verfügbar: das XMLTV-Programm enthält keine Sendungen für die nächsten Tage</string>
+    <string name="set_timeshift">Zeitversetzte Pause: Die Pause speichert das Live-Bild (höchstens 30 min)</string>
+    <string name="set_timeshift_help">Beim Fortsetzen läuft die Sendung dort weiter, wo Sie sie angehalten haben. Ein Zähler zeigt die Verzögerung zum Live-Bild; tippen Sie darauf (oder Taste D), um zum Live-Bild zurückzukehren. Zwischenspeicher im App-Cache, laufend gelöscht und wenn die App in den Hintergrund geht.</string>
+    <string name="ts_paused">Pause  ·  zeitversetzt −%s</string>
+    <string name="ts_delay">Zeitversetzt −%s   ·   Live ▶</string>
+    <string name="ts_live">Zurück zum Live-Bild</string>
+    <string name="ts_max">Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter</string>
+    <string name="guide_unexpected">unerwartete Antwort (%d Byte):</string>
+    <string name="sched_add">● Aufnahme planen</string>
+    <string name="sched_cancel">✕ Geplante Aufnahme abbrechen</string>
+    <string name="sched_cancel_q">Geplante Aufnahme abbrechen?\n\n%1$s — %2$s\n%3$s</string>
+    <string name="sched_done">Aufnahme geplant: %1$s — %2$s, %3$s</string>
+    <string name="sched_ended">Diese Sendung ist vorbei</string>
+    <string name="sched_missed">Geplante Aufnahme verpasst (Gerät ausgeschaltet?): %s</string>
+    <string name="sched_line">Geplant · %1$s</string>
+    <string name="ch_rename">Umbenennen…</string>
+    <string name="ch_hide">Aus der Liste ausblenden</string>
+    <string name="ch_up">▲ Nach oben</string>
+    <string name="ch_down">▼ Nach unten</string>
+    <string name="ch_orig">Originalname: %s</string>
+    <string name="ch_orig_btn">Originalname</string>
+    <string name="ch_showall">Ausgeblendete Sender: alle anzeigen</string>
+    <string name="ch_hidden_n">%d ausgeblendete(r) Sender</string>
+    <string name="set_audio_delay">Audio-Verzögerung</string>
+    <string name="set_hud">HUD-Einblendung (Dauer)</string>
+    <string name="set_pip_size">PiP-Größe (% der Bildbreite)</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>
@@ -191,5 +238,34 @@
         <item>Deutsch</item>
         <item>Italiano</item>
         <item>Português</item>
+    </string-array>
+    <string-array name="hud_labels">
+        <item>keine (nur Taste I)</item>
+        <item>3 s</item>
+        <item>5 s</item>
+        <item>8 s</item>
+        <item>10 s</item>
+    </string-array>
+    <string-array name="pip_labels">
+        <item>15 %</item>
+        <item>20 %</item>
+        <item>25 %</item>
+        <item>32 %</item>
+        <item>40 %</item>
+        <item>50 %</item>
+    </string-array>
+    <string-array name="audio_delay_labels">
+        <item>−500 ms</item>
+        <item>−250 ms</item>
+        <item>−100 ms</item>
+        <item>0</item>
+        <item>+100 ms</item>
+        <item>+250 ms</item>
+        <item>+500 ms</item>
+    </string-array>
+    <string-array name="timefmt_labels">
+        <item>Wie im System (automatisch)</item>
+        <item>24 Stunden (20:30)</item>
+        <item>12 Stunden (8:30 PM)</item>
     </string-array>
 </resources>

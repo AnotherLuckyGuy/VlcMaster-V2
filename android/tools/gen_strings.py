@@ -164,6 +164,7 @@ S = {
 "set_guide_help": ["Programme en cours sous chaque chaîne (service guide de SiliconDust)", "Current programme under each channel (SiliconDust guide service)", "Programa actual bajo cada canal (servicio de guía de SiliconDust)", "Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)", "Programma in corso sotto ogni canale (servizio guida di SiliconDust)", "Programa atual sob cada canal (serviço de guia da SiliconDust)"],
 "set_margin": ["Marge après la fin de l'émission", "Margin after the end of the programme", "Margen tras el final del programa", "Puffer nach Sendungsende", "Margine dopo la fine del programma", "Margem após o fim do programa"],
 "set_lang": ["Langue / Language", "Language", "Idioma", "Sprache", "Lingua", "Idioma"],
+"set_timefmt": ["Format de l'heure", "Time format", "Formato de hora", "Zeitformat", "Formato dell'ora", "Formato da hora"],
 "set_tuner_help": ["Modèle, firmware, scan des chaînes", "Model, firmware, channel scan", "Modelo, firmware, búsqueda de canales", "Modell, Firmware, Sendersuchlauf", "Modello, firmware, ricerca canali", "Modelo, firmware, procura de canais"],
 "set_updchk": ["Signaler les nouvelles versions", "Report new versions", "Avisar de nuevas versiones", "Neue Versionen melden", "Segnala nuove versioni", "Avisar de novas versões"],
 "set_updnow": ["Vérifier maintenant", "Check now", "Comprobar ahora", "Jetzt prüfen", "Verifica ora", "Verificar agora"],
@@ -178,6 +179,66 @@ S = {
 "ac4_converting": ["Son AC-4 : conversion par ffmpeg…", "AC-4 sound: converting with ffmpeg…", "Sonido AC-4: conversión con ffmpeg…", "AC-4-Ton: Umwandlung mit ffmpeg…", "Audio AC-4: conversione con ffmpeg…", "Som AC-4: conversão com ffmpeg…"],
 "ac4_unreadable": ["Son AC-4 (ATSC 3.0) illisible par VLC : voir ⚙ Paramètres", "AC-4 sound (ATSC 3.0) cannot be played by VLC: see ⚙ Settings", "Sonido AC-4 (ATSC 3.0) ilegible para VLC: vea ⚙ Ajustes", "AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: siehe ⚙ Einstellungen", "Audio AC-4 (ATSC 3.0) illeggibile da VLC: vedere ⚙ Impostazioni", "Som AC-4 (ATSC 3.0) ilegível pelo VLC: ver ⚙ Definições"],
 "ac4_unreadable_nobin": ["Son AC-4 (ATSC 3.0) illisible par VLC : installez l'APK des releases GitHub (avec ffmpeg)", "AC-4 sound (ATSC 3.0) cannot be played by VLC: install the APK from the GitHub releases (with ffmpeg)", "Sonido AC-4 (ATSC 3.0) ilegible para VLC: instale el APK de las versiones de GitHub (con ffmpeg)", "AC-4-Ton (ATSC 3.0) kann VLC nicht abspielen: installieren Sie das APK aus den GitHub-Releases (mit ffmpeg)", "Audio AC-4 (ATSC 3.0) illeggibile da VLC: installate l'APK delle release GitHub (con ffmpeg)", "Som AC-4 (ATSC 3.0) ilegível pelo VLC: instale o APK das versões do GitHub (com ffmpeg)"],
+
+# ---- détection du HDHomeRun (Discover.kt, ↔ src/discover.h)
+"disc_detect": ["Détecter le HDHomeRun", "Detect HDHomeRun", "Detectar el HDHomeRun", "HDHomeRun suchen", "Rileva l'HDHomeRun", "Detetar o HDHomeRun"],
+"disc_detect_help": ["Cherche les tuners HDHomeRun du réseau local et règle l'adresse de la playlist", "Looks for HDHomeRun tuners on the local network and sets the playlist address", "Busca los sintonizadores HDHomeRun de la red local y ajusta la dirección de la lista", "Sucht HDHomeRun-Tuner im lokalen Netzwerk und stellt die Playlist-Adresse ein", "Cerca i sintonizzatori HDHomeRun della rete locale e imposta l'indirizzo della playlist", "Procura os sintonizadores HDHomeRun da rede local e define o endereço da lista"],
+"disc_searching": ["Recherche des HDHomeRun sur le réseau local…", "Looking for HDHomeRun tuners on the local network…", "Buscando HDHomeRun en la red local…", "Suche nach HDHomeRun im lokalen Netzwerk…", "Ricerca degli HDHomeRun sulla rete locale…", "A procurar HDHomeRun na rede local…"],
+"disc_found": ["HDHomeRun trouvé : %1$s (%2$s)", "HDHomeRun found: %1$s (%2$s)", "HDHomeRun encontrado: %1$s (%2$s)", "HDHomeRun gefunden: %1$s (%2$s)", "HDHomeRun trovato: %1$s (%2$s)", "HDHomeRun encontrado: %1$s (%2$s)"],
+"disc_choose": ["Plusieurs HDHomeRun trouvés", "Several HDHomeRun tuners found", "Se encontraron varios HDHomeRun", "Mehrere HDHomeRun gefunden", "Trovati diversi HDHomeRun", "Vários HDHomeRun encontrados"],
+"disc_none": ["Aucun HDHomeRun trouvé sur le réseau local.\n\nVérifiez que le tuner est allumé et que l'appareil est connecté au même réseau (Wi-Fi ou Ethernet) que lui, puis réessayez ou saisissez l'adresse de la playlist.", "No HDHomeRun found on the local network.\n\nCheck that the tuner is on and that this device is connected to the same network (Wi-Fi or Ethernet), then try again or enter the playlist address.", "No se encontró ningún HDHomeRun en la red local.\n\nCompruebe que el sintonizador está encendido y que este dispositivo está conectado a la misma red (Wi-Fi o Ethernet), y vuelva a intentarlo o introduzca la dirección de la lista.", "Kein HDHomeRun im lokalen Netzwerk gefunden.\n\nPrüfen Sie, ob der Tuner eingeschaltet und dieses Gerät mit demselben Netzwerk (WLAN oder Ethernet) verbunden ist, und versuchen Sie es erneut oder geben Sie die Playlist-Adresse ein.", "Nessun HDHomeRun trovato sulla rete locale.\n\nVerificate che il sintonizzatore sia acceso e che questo dispositivo sia collegato alla stessa rete (Wi-Fi o Ethernet), poi riprovate o inserite l'indirizzo della playlist.", "Nenhum HDHomeRun encontrado na rede local.\n\nVerifique se o sintonizador está ligado e se este dispositivo está na mesma rede (Wi-Fi ou Ethernet), e tente novamente ou introduza o endereço da lista."],
+
+# ---- playlists IPTV (groupes, liens web)
+"grp_all": ["Toutes les chaînes (%d)", "All channels (%d)", "Todos los canales (%d)", "Alle Sender (%d)", "Tutti i canali (%d)", "Todos os canais (%d)"],
+"grp_none": ["Sans groupe", "No group", "Sin grupo", "Ohne Gruppe", "Senza gruppo", "Sem grupo"],
+"set_showweb": ["Afficher les liens YouTube, Dailymotion et Twitch (souvent illisibles)", "Show YouTube, Dailymotion and Twitch links (often unplayable)", "Mostrar los enlaces de YouTube, Dailymotion y Twitch (a menudo ilegibles)", "YouTube-, Dailymotion- und Twitch-Links anzeigen (oft nicht abspielbar)", "Mostra i link YouTube, Dailymotion e Twitch (spesso illeggibili)", "Mostrar as ligações YouTube, Dailymotion e Twitch (muitas vezes ilegíveis)"],
+"iptv_dead": ["Cette chaîne ne répond pas : son flux est peut-être arrêté ou réservé à un autre pays.\nChoisissez une autre chaîne.", "This channel is not responding: its stream may be down or limited to another country.\nChoose another channel.", "Este canal no responde: su emisión puede estar caída o limitada a otro país.\nElija otro canal.", "Dieser Sender antwortet nicht: Sein Stream ist vielleicht abgeschaltet oder auf ein anderes Land beschränkt.\nWählen Sie einen anderen Sender.", "Questo canale non risponde: il suo flusso potrebbe essere spento o riservato a un altro paese.\nScegliete un altro canale.", "Este canal não responde: a sua emissão pode estar parada ou reservada a outro país.\nEscolha outro canal."],
+
+# ---- 5 playlists mémorisées, guide XMLTV
+"pl_empty": ["(vide)", "(empty)", "(vacía)", "(leer)", "(vuota)", "(vazia)"],
+"set_pl": ["Playlist", "Playlist", "Lista", "Playlist", "Playlist", "Lista"],
+"set_pl_name": ["Nom", "Name", "Nombre", "Name", "Nome", "Nome"],
+"set_pl_epg": ["Guide TV XMLTV de cette playlist", "XMLTV TV guide for this playlist", "Guía XMLTV de esta lista", "XMLTV-Programm für diese Playlist", "Guida XMLTV di questa playlist", "Guia XMLTV desta lista"],
+"set_pl_epg_help": ["Adresse d'un fichier .xml, .xml.gz ou .zip. Vide = guide annoncé par la playlist, sinon guide du HDHomeRun.", "Address of an .xml, .xml.gz or .zip file. Empty = guide announced by the playlist, otherwise the HDHomeRun guide.", "Dirección de un archivo .xml, .xml.gz o .zip. Vacío = guía anunciada por la lista, si no guía del HDHomeRun.", "Adresse einer .xml-, .xml.gz- oder .zip-Datei. Leer = von der Playlist angegebenes Programm, sonst HDHomeRun-Programm.", "Indirizzo di un file .xml, .xml.gz o .zip. Vuoto = guida indicata dalla playlist, altrimenti guida dell'HDHomeRun.", "Endereço de um ficheiro .xml, .xml.gz ou .zip. Vazio = guia anunciado pela lista, senão guia do HDHomeRun."],
+"set_pl_epg_auto": ["Automatique (guide annoncé par la playlist, sinon HDHomeRun)", "Automatic (guide announced by the playlist, otherwise HDHomeRun)", "Automático (guía anunciada por la lista, si no HDHomeRun)", "Automatisch (von der Playlist angegeben, sonst HDHomeRun)", "Automatico (guida indicata dalla playlist, altrimenti HDHomeRun)", "Automático (guia anunciado pela lista, senão HDHomeRun)"],
+"set_pl_epg_file": ["Choisir un guide TV XMLTV", "Choose an XMLTV TV guide", "Elegir una guía XMLTV", "XMLTV-Programm auswählen", "Scegli una guida XMLTV", "Escolher um guia XMLTV"],
+"xmltv_linked": ["Guide XMLTV : %d chaînes de la liste reliées", "XMLTV guide: %d channels of the list matched", "Guía XMLTV: %d canales de la lista enlazados", "XMLTV-Programm: %d Sender der Liste zugeordnet", "Guida XMLTV: %d canali della lista collegati", "Guia XMLTV: %d canais da lista ligados"],
+"xmltv_err_empty_zip": ["guide XMLTV : archive vide", "XMLTV guide: empty archive", "guía XMLTV: archivo vacío", "XMLTV-Programm: Archiv leer", "guida XMLTV: archivio vuoto", "guia XMLTV: arquivo vazio"],
+"xmltv_err_not": ["ce fichier n'est pas un guide XMLTV", "this file is not an XMLTV guide", "este archivo no es una guía XMLTV", "diese Datei ist kein XMLTV-Programm", "questo file non è una guida XMLTV", "este ficheiro não é um guia XMLTV"],
+"xmltv_err_none": ["Guide TV indisponible : le guide XMLTV ne contient aucun programme pour les prochains jours", "TV guide unavailable: the XMLTV guide has no programmes for the coming days", "Guía de TV no disponible: la guía XMLTV no contiene programas para los próximos días", "TV-Programm nicht verfügbar: das XMLTV-Programm enthält keine Sendungen für die nächsten Tage", "Guida TV non disponibile: la guida XMLTV non contiene programmi per i prossimi giorni", "Guia de TV indisponível: o guia XMLTV não contém programas para os próximos dias"],
+
+# ---- pause en différé (Timeshift.kt)
+"set_timeshift": ["Pause en différé : la pause garde le direct en mémoire (30 min au plus)", "Time-shift pause: pausing keeps the live stream in memory (up to 30 min)", "Pausa en diferido: la pausa guarda el directo en memoria (30 min como máximo)", "Zeitversetzte Pause: Die Pause speichert das Live-Bild (höchstens 30 min)", "Pausa in differita: la pausa tiene in memoria la diretta (30 min al massimo)", "Pausa em diferido: a pausa guarda o direto em memória (30 min no máximo)"],
+"set_timeshift_help": ["À la reprise, l'émission continue là où vous l'aviez arrêtée. Un compteur indique le retard sur le direct ; touchez-le (ou touche D) pour revenir au direct. Stockage temporaire dans le cache de l'appli, effacé au fur et à mesure et quand l'appli passe en arrière-plan.", "On resume, the programme continues where you stopped it. A counter shows the delay behind live; tap it (or press D) to go back to live. Temporary storage in the app cache, deleted as it is played and when the app goes to the background.", "Al reanudar, el programa continúa donde lo dejó. Un contador indica el retraso respecto al directo; tóquelo (o tecla D) para volver al directo. Almacenamiento temporal en la caché de la aplicación, borrado sobre la marcha y al pasar a segundo plano.", "Beim Fortsetzen läuft die Sendung dort weiter, wo Sie sie angehalten haben. Ein Zähler zeigt die Verzögerung zum Live-Bild; tippen Sie darauf (oder Taste D), um zum Live-Bild zurückzukehren. Zwischenspeicher im App-Cache, laufend gelöscht und wenn die App in den Hintergrund geht.", "Alla ripresa, il programma continua da dove l'avevate fermato. Un contatore indica il ritardo sulla diretta; toccatelo (o tasto D) per tornare alla diretta. Memoria temporanea nella cache dell'app, cancellata man mano e quando l'app passa in secondo piano.", "Ao retomar, o programa continua onde o parou. Um contador indica o atraso em relação ao direto; toque nele (ou tecla D) para voltar ao direto. Armazenamento temporário na cache da aplicação, apagado à medida e quando a aplicação passa para segundo plano."],
+"ts_paused": ["En pause  ·  différé −%s", "Paused  ·  delay −%s", "En pausa  ·  diferido −%s", "Pause  ·  zeitversetzt −%s", "In pausa  ·  differita −%s", "Em pausa  ·  diferido −%s"],
+"ts_delay": ["Différé −%s   ·   Direct ▶", "Delay −%s   ·   Live ▶", "Diferido −%s   ·   Directo ▶", "Zeitversetzt −%s   ·   Live ▶", "Differita −%s   ·   Diretta ▶", "Diferido −%s   ·   Direto ▶"],
+"ts_live": ["Retour au direct", "Back to live", "Volver al directo", "Zurück zum Live-Bild", "Torna alla diretta", "Voltar ao direto"],
+"ts_max": ["Différé maximal (30 min) atteint : la lecture reprend", "Maximum delay (30 min) reached: playback resumes", "Diferido máximo (30 min) alcanzado: la reproducción continúa", "Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter", "Differita massima (30 min) raggiunta: la riproduzione riprende", "Diferido máximo (30 min) atingido: a reprodução continua"],
+"guide_unexpected": ["réponse inattendue (%d octets) :", "unexpected response (%d bytes):", "respuesta inesperada (%d bytes):", "unerwartete Antwort (%d Byte):", "risposta inattesa (%d byte):", "resposta inesperada (%d bytes):"],
+
+# ---- enregistrements programmés (Sched.kt)
+"sched_add": ["● Programmer l'enregistrement", "● Schedule the recording", "● Programar la grabación", "● Aufnahme planen", "● Programma la registrazione", "● Agendar a gravação"],
+"sched_cancel": ["✕ Annuler l'enregistrement programmé", "✕ Cancel the scheduled recording", "✕ Cancelar la grabación programada", "✕ Geplante Aufnahme abbrechen", "✕ Annulla la registrazione programmata", "✕ Cancelar a gravação agendada"],
+"sched_cancel_q": ["Annuler l'enregistrement programmé ?\n\n%1$s — %2$s\n%3$s", "Cancel the scheduled recording?\n\n%1$s — %2$s\n%3$s", "¿Cancelar la grabación programada?\n\n%1$s — %2$s\n%3$s", "Geplante Aufnahme abbrechen?\n\n%1$s — %2$s\n%3$s", "Annullare la registrazione programmata?\n\n%1$s — %2$s\n%3$s", "Cancelar a gravação agendada?\n\n%1$s — %2$s\n%3$s"],
+"sched_done": ["Enregistrement programmé : %1$s — %2$s, %3$s", "Recording scheduled: %1$s — %2$s, %3$s", "Grabación programada: %1$s — %2$s, %3$s", "Aufnahme geplant: %1$s — %2$s, %3$s", "Registrazione programmata: %1$s — %2$s, %3$s", "Gravação agendada: %1$s — %2$s, %3$s"],
+"sched_ended": ["Cette émission est terminée", "This programme has ended", "Este programa ha terminado", "Diese Sendung ist vorbei", "Questo programma è terminato", "Este programa já terminou"],
+"sched_missed": ["Enregistrement programmé manqué (appareil éteint ?) : %s", "Scheduled recording missed (device switched off?): %s", "Grabación programada perdida (¿dispositivo apagado?): %s", "Geplante Aufnahme verpasst (Gerät ausgeschaltet?): %s", "Registrazione programmata persa (dispositivo spento?): %s", "Gravação agendada perdida (dispositivo desligado?): %s"],
+"sched_line": ["Programmé · %1$s", "Scheduled · %1$s", "Programado · %1$s", "Geplant · %1$s", "Programmato · %1$s", "Agendado · %1$s"],
+
+# ---- chaînes renommées / masquées / réordonnées (ChEdit.kt)
+"ch_rename": ["Renommer…", "Rename…", "Cambiar nombre…", "Umbenennen…", "Rinomina…", "Mudar o nome…"],
+"ch_hide": ["Masquer de la liste", "Hide from the list", "Ocultar de la lista", "Aus der Liste ausblenden", "Nascondi dall'elenco", "Ocultar da lista"],
+"ch_up": ["▲ Monter", "▲ Move up", "▲ Subir", "▲ Nach oben", "▲ Su", "▲ Subir"],
+"ch_down": ["▼ Descendre", "▼ Move down", "▼ Bajar", "▼ Nach unten", "▼ Giù", "▼ Descer"],
+"ch_orig": ["Nom d'origine : %s", "Original name: %s", "Nombre original: %s", "Originalname: %s", "Nome originale: %s", "Nome original: %s"],
+"ch_orig_btn": ["Nom d'origine", "Original name", "Nombre original", "Originalname", "Nome originale", "Nome original"],
+"ch_showall": ["Chaînes masquées : tout afficher", "Hidden channels: show all", "Canales ocultos: mostrar todo", "Ausgeblendete Sender: alle anzeigen", "Canali nascosti: mostra tutto", "Canais ocultos: mostrar tudo"],
+"ch_hidden_n": ["%d chaîne(s) masquée(s)", "%d hidden channel(s)", "%d canal(es) oculto(s)", "%d ausgeblendete(r) Sender", "%d canale/i nascosto/i", "%d canal(is) oculto(s)"],
+
+# ---- HUD, PIP, synchro audio
+"set_audio_delay": ["Synchro audio", "Audio delay", "Retardo de audio", "Audio-Verzögerung", "Ritardo audio", "Atraso do áudio"],
+"set_hud": ["Incrustation HUD (durée)", "HUD overlay (duration)", "Superposición HUD (duración)", "HUD-Einblendung (Dauer)", "Sovrimpressione HUD (durata)", "Sobreposição HUD (duração)"],
+"set_pip_size": ["Taille du PIP (% de la largeur de l'image)", "PiP size (% of the picture width)", "Tamaño del PiP (% del ancho de la imagen)", "PiP-Größe (% der Bildbreite)", "Dimensione del PiP (% della larghezza dell'immagine)", "Tamanho do PiP (% da largura da imagem)"],
 }
 
 PLURALS = {
@@ -208,8 +269,22 @@ ARRAYS = {
 "lang_labels": [
     [d, "Français", "English", "Español", "Deutsch", "Italiano", "Português"] for d in
     ["Langue du système", "System language", "Idioma del sistema", "Systemsprache", "Lingua di sistema", "Idioma do sistema"]],
+"hud_labels": [[n, "3 s", "5 s", "8 s", "10 s"] for n in ['aucune (touche I seulement)', 'none (I key only)', 'ninguna (solo tecla I)', 'keine (nur Taste I)', 'nessuna (solo tasto I)', 'nenhuma (só tecla I)']],
+"pip_labels": [["15 %", "20 %", "25 %", "32 %", "40 %", "50 %"]] * 6,
+"audio_delay_labels": [["−500 ms", "−250 ms", "−100 ms", "0", "+100 ms", "+250 ms", "+500 ms"]] * 6,
+"timefmt_labels": [
+    ["Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)"],
+    ["System setting (automatic)", "24-hour (20:30)", "12-hour (8:30 PM)"],
+    ["El del sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)"],
+    ["Wie im System (automatisch)", "24 Stunden (20:30)", "12 Stunden (8:30 PM)"],
+    ["Quello di sistema (automatico)", "24 ore (20:30)", "12 ore (8:30 PM)"],
+    ["O do sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)"]],
 }
 ARRAY_VALUES = {
+"timefmt_values": ["0", "1", "2"],
+"hud_values": ["0", "3", "5", "8", "10"],
+"pip_values": ["15", "20", "25", "32", "40", "50"],
+"audio_delay_values": ["-500", "-250", "-100", "0", "100", "250", "500"],
 "cache_values": ["300", "1000", "2000", "3000", "5000"],
 "deint_values": ["off", "yadif", "yadif2x", "bob", "linear", "blend"],
 "aspect_values": ["", "16:9", "4:3", "16:10", "21:9", "235:100"],

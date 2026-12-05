@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Enregistrements programmés : alarme exacte, reposée au redémarrage de l'appareil. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Android TV : pas d'écran tactile obligatoire, lanceur « leanback ». -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -51,6 +55,13 @@
             android:name=".RecordService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <receiver android:name=".SchedReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Sélecteur de langue par appli (Android 13+) aussi sur les versions plus anciennes. -->
         <service
