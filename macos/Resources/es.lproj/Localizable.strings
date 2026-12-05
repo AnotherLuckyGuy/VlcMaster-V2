@@ -197,6 +197,12 @@
 "timefmt_system" = "El del sistema (automático)";
 "timefmt_24" = "24 horas (20:30)";
 "timefmt_12" = "12 horas (8:30 PM)";
+"ts_paused" = "En pausa  ·  diferido −%@";
+"ts_delay" = "Diferido −%@   ·   Directo ▶";
+"ts_live" = "Volver al directo";
+"ts_max" = "Diferido máximo (30 min) alcanzado: la reproducción continúa";
+"set_ts" = "Pausa en diferido: la pausa guarda el directo en memoria (30 min como máximo)";
+"set_ts_help" = "Al reanudar (Espacio), el programa continúa donde lo dejó. Un contador indica el retraso respecto al directo; tecla D o clic en el contador: volver al directo. Se guarda en un archivo temporal que se borra sobre la marcha. Canales del sintonizador, un solo sintonizador.";
 "ch_title" = "Canales";
 "ch_count" = "Canales  (%1$ld, %2$ld visibles)";
 "ch_up" = "▲ Subir";

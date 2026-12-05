@@ -89,6 +89,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var autoDiscoverTried = false
     private var afterLoadOSD: String?
     private var ac4URL = ""
+    // Pause en différé (↔ src/timeshift.h)
+    let timeshift = Timeshift()
+    private var tsOn = false                   // l'image principale lit via le différé
+    private var tsClock = TimeshiftClock()
+    private let tsBadge = NSButton(title: "", target: nil, action: nil)
 
     // vues
     private let root = NSStackView()
@@ -217,6 +222,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         osd.isHidden = true
         recBadge.textColor = .systemRed
         recBadge.isHidden = true
+        // Compteur du différé (clic = retour au direct)
+        tsBadge.isBordered = false
+        tsBadge.wantsLayer = true
+        tsBadge.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.7).cgColor
+        tsBadge.layer?.cornerRadius = 11
+        tsBadge.contentTintColor = .white
+        tsBadge.font = .systemFont(ofSize: 13, weight: .semibold)
+        tsBadge.target = self
+        tsBadge.action = #selector(backToLive)
+        tsBadge.isHidden = true
+        tsBadge.translatesAutoresizingMaskIntoConstraints = false
 
         middle.orientation = .horizontal
         middle.spacing = 0
@@ -266,12 +282,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
         video.addSubview(osd)
         video.addSubview(recBadge)
+        video.addSubview(tsBadge)
         NSLayoutConstraint.activate([
             osd.leadingAnchor.constraint(equalTo: video.leadingAnchor, constant: 20),
             osd.topAnchor.constraint(equalTo: video.topAnchor, constant: 20),
             osd.trailingAnchor.constraint(lessThanOrEqualTo: video.trailingAnchor, constant: -20),
             recBadge.trailingAnchor.constraint(equalTo: video.trailingAnchor, constant: -16),
             recBadge.topAnchor.constraint(equalTo: video.topAnchor, constant: 16),
+            tsBadge.trailingAnchor.constraint(equalTo: video.trailingAnchor, constant: -16),
+            tsBadge.topAnchor.constraint(equalTo: video.topAnchor, constant: 40),
+            tsBadge.heightAnchor.constraint(equalToConstant: 22),
         ])
         volSlider.integerValue = volume
         updateMuteButton()
@@ -280,6 +300,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private func setupPlayers() {
         main.view.onClick = { [weak self] _ in self?.setSound(pip: false) }
         main.view.onDoubleClick = { [weak self] in self?.toggleFullScreen() }
+        main.view.onRightClick = { [weak self] e in
+            guard let self = self else { return }
+            NSMenu.popUpContextMenu(self.videoMenu(), with: e, for: self.main.view)
+        }
+        timeshift.cleanOld()
+        Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(tsTick), userInfo: nil, repeats: true)
         main.onRetry = { [weak self] n in self?.showOSD(L("retrying", n)) }
         main.onFailed = { [weak self] in
             guard let self = self else { return }
@@ -601,7 +627,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Image principale : flux direct, ou relais ffmpeg pour une chaîne AC-4 ; détection 4 s plus tard. */
     private func playMain(_ url: String) {
-        main.play(Ac4Manager.shared.playURL(for: url))
+        var u = Ac4Manager.shared.playURL(for: url)
+        // Pause en différé : chaînes du tuner, hors relais AC-4
+        tsClock.reset()
+        if Prefs.timeshift && u == url && url.contains(":5004/auto/"), let t = timeshift.url(for: url) {
+            u = t
+            tsOn = true
+        } else {
+            timeshift.stop()
+            tsOn = false
+        }
+        updateTsBadge()
+        main.play(u)
         ac4Timer?.invalidate()
         ac4URL = url
         ac4Timer = Timer.scheduledTimer(timeInterval: 4, target: self, selector: #selector(ac4Check),
@@ -689,6 +726,67 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let d = digits
         digits = ""
         if !d.isEmpty { zapToNumber(d) }
+    }
+
+    // MARK: pause, pause en différé
+
+    /** Espace : pause / lecture ; avec le différé, l'émission reprend là où elle s'était arrêtée. */
+    @objc func togglePause() {
+        guard current != nil else { return }
+        if tsOn {
+            if tsClock.paused { tsClock.resume() } else { tsClock.pause() }
+            updateTsBadge()
+        }
+        main.togglePause()
+    }
+
+    /** D, clic sur le compteur, clic droit › Retour au direct. */
+    @objc func backToLive() {
+        guard let ch = current, tsOn, tsClock.active() else { return }
+        play(ch)
+        showOSD(L("ts_live"))
+    }
+
+    /** Compteur (toutes les 500 ms) ; différé maximal atteint : la lecture reprend. */
+    @objc private func tsTick() {
+        guard tsOn else { if !tsBadge.isHidden { tsBadge.isHidden = true }; return }
+        if tsClock.mustResume() {
+            tsClock.resume()
+            if !main.isPlaying { main.togglePause() }
+            showOSD(L("ts_max"), seconds: 6)
+        }
+        updateTsBadge()
+    }
+
+    private func updateTsBadge() {
+        guard tsOn, tsClock.active() else { tsBadge.isHidden = true; return }
+        let t = TimeshiftClock.format(tsClock.delay())
+        tsBadge.title = "  " + (tsClock.paused ? L("ts_paused", t) : L("ts_delay", t)) + "  "
+        tsBadge.toolTip = L("ts_live") + " (D)"
+        tsBadge.isHidden = false
+    }
+
+    /** Option changée dans les Paramètres : la chaîne en cours repart avec ou sans le différé. */
+    func timeshiftSettingChanged() {
+        guard let ch = current, tsOn != (Prefs.timeshift && ch.isTuner) else { return }
+        play(ch)
+    }
+
+    /** Clic droit sur l'image : retour au direct, langues, plein écran, PIP. */
+    private func videoMenu() -> NSMenu {
+        let m = NSMenu()
+        let live = ClosureMenuItem(L("ts_live") + "  (D)", enabled: tsOn && tsClock.active()) { [weak self] in
+            self?.backToLive()
+        }
+        m.autoenablesItems = false
+        m.addItem(live)
+        m.addItem(.separator())
+        let lang = NSMenuItem(title: L("lang_title"), action: nil, keyEquivalent: "")
+        lang.submenu = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
+        m.addItem(lang)
+        m.addItem(ClosureMenuItem(L("btn_pip")) { [weak self] in self?.pipClicked() })
+        m.addItem(ClosureMenuItem(L("btn_full")) { [weak self] in self?.toggleFullScreen() })
+        return m
     }
 
     // MARK: volume
@@ -1138,6 +1236,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case "+", "=": changeVolume(5)
         case "-": changeVolume(-5)
         case "m": toggleMute()
+        case " ": togglePause()
+        case "d": backToLive()
         case "f": toggleFullScreen()
         case "c": toggleList()
         case "g": openGuide()

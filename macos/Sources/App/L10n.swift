@@ -142,6 +142,8 @@ enum Prefs {
     }
     /** Son ATSC 3.0 : chaînes AC-4 relues par ffmpeg (voir Ac4Support.swift). */
     static var ac4: Bool { get { b("ac4", false) } set { d.set(newValue, forKey: "ac4") } }
+    /** Pause en différé (désactivée par défaut). */
+    static var timeshift: Bool { get { b("timeshift", false) } set { d.set(newValue, forKey: "timeshift") } }
     /** Chaînes repérées comme AC-4 (adresses du flux). */
     static var ac4Channels: Set<String> {
         get { Set(d.stringArray(forKey: "ac4_channels") ?? []) }

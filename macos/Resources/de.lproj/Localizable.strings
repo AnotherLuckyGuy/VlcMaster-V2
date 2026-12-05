@@ -197,6 +197,12 @@
 "timefmt_system" = "Wie im System (automatisch)";
 "timefmt_24" = "24 Stunden (20:30)";
 "timefmt_12" = "12 Stunden (8:30 PM)";
+"ts_paused" = "Pause  ·  zeitversetzt −%@";
+"ts_delay" = "Zeitversetzt −%@   ·   Live ▶";
+"ts_live" = "Zurück zum Live-Bild";
+"ts_max" = "Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter";
+"set_ts" = "Zeitversetzte Pause: Die Pause speichert das Live-Bild (höchstens 30 min)";
+"set_ts_help" = "Beim Fortsetzen (Leertaste) läuft die Sendung dort weiter, wo Sie angehalten haben. Ein Zähler zeigt den Rückstand zum Live-Bild; Taste D oder Klick auf den Zähler: zurück zum Live-Bild. Gespeichert in einer temporären Datei, die laufend gelöscht wird. Tuner-Sender, nur ein Tuner.";
 "ch_title" = "Sender";
 "ch_count" = "Sender  (%1$ld, davon %2$ld sichtbar)";
 "ch_up" = "▲ Nach oben";

@@ -197,6 +197,12 @@
 "timefmt_system" = "Celui du système (automatique)";
 "timefmt_24" = "24 heures (20:30)";
 "timefmt_12" = "12 heures (8:30 PM)";
+"ts_paused" = "En pause  ·  différé −%@";
+"ts_delay" = "Différé −%@   ·   Direct ▶";
+"ts_live" = "Retour au direct";
+"ts_max" = "Différé maximal (30 min) atteint : la lecture reprend";
+"set_ts" = "Pause en différé : la pause garde le direct en mémoire (30 min au plus)";
+"set_ts_help" = "À la reprise (Espace), l'émission continue là où vous l'aviez arrêtée. Un compteur indique le retard sur le direct ; touche D ou clic sur le compteur : retour au direct. Mémoire dans un fichier temporaire, effacé au fur et à mesure. Chaînes du tuner, un seul tuner utilisé.";
 "ch_title" = "Chaînes";
 "ch_count" = "Chaînes  (%1$ld, dont %2$ld visibles)";
 "ch_up" = "▲ Monter";

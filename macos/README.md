@@ -39,6 +39,14 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   chaînes est rechargée à la fin du scan.
 - **Mises à jour** : bandeau si la dernière release GitHub (`Popov2026/VlcMaster-V2`) est plus récente **et**
   contient un `.dmg` ; « Télécharger » ouvre le navigateur, « Ignorer » masque cette version.
+- **Pause en différé** (option, ⚙ › Lecture, désactivée par défaut) : Espace met en pause et garde le direct en
+  mémoire ; à la reprise, l'émission continue là où elle s'était arrêtée. Compteur en haut à droite de l'image :
+  « En pause · différé −05:12 », puis « Différé −05:12 · Direct ▶ ». Retour au direct : touche D, clic sur le
+  compteur, clic droit sur l'image › *Retour au direct*, ⇧⌘D, ou changement de chaîne. Différé limité à 30 min (la
+  lecture reprend alors). L'appli lit le flux du tuner en continu et le sert à VLC par un serveur local
+  (`127.0.0.1`, `/live/<génération>`), en segments temporaires de 32 Mo dans `$TMPDIR/HomeRunPlayer-timeshift`,
+  effacés dès qu'ils sont lus, au retour au direct, au zapping et à la fermeture (et ceux d'une session interrompue
+  au démarrage suivant). Un seul tuner utilisé ; chaînes du tuner seulement, pas sur le relais AC-4.
 - **Son ATSC 3.0 (AC-4, États-Unis)** : VLCKit 3 ne décode pas le Dolby AC-4 (image sans son). 4 s après le
   début d'une chaîne, si l'image est là sans aucune piste son lisible par VLC, la chaîne est notée AC-4.
   Option ⚙ › *Son ATSC 3.0* : « Télécharger ffmpeg AC-4 et activer » installe `ffmpeg-ac4-macos-universal.zip`
@@ -87,6 +95,7 @@ Raccourcis avec ⌘ dans le menu « Télévision » (⌘1 … ⌘5 playlists, �
 | `Sources/Core/Xmltv.swift`, `Sources/Core/PlaylistSlots.swift` | guide XMLTV (gzip/zip, analyse, liaison des chaînes), 5 playlists mémorisées | `xmltv.h`, `guide_data.h` |
 | `Sources/App/Recorder.swift` | enregistrements et programmation | `record.h`, `sched.h` |
 | `Sources/App/RecordingsWindow.swift` | liste et lecteur des enregistrements | `record.h` |
+| `Sources/Core/Timeshift.swift` | pause en différé : serveur local, segments, compteur | `timeshift.h` |
 | `Sources/Core/Discover.swift` | détection des HDHomeRun (UDP 65001, CRC32, discover.json) | `discover.h` |
 | `Sources/Core/Ac4.swift`, `Sources/App/Ac4Support.swift` | son AC-4 : détection, installation du zip, relais local ffmpeg, option | `ac4.h` |
 | `Sources/App/TunerWindow.swift`, `SettingsWindow.swift`, `TracksMenu.swift`, `TVPlayer.swift`, `AppDelegate.swift`, `L10n.swift` | tuner, paramètres, langues, lecteur VLCKit, menus, textes et réglages | |

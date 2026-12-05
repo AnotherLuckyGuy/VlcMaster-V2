@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for p in recPlayers { p.window?.close() }
         mainWC?.main.close()
         mainWC?.closePip()
+        mainWC?.timeshift.shutdown()             // segments temporaires effacés
         Ac4Manager.shared.shutdown()
     }
 
@@ -162,6 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func menuLive() { mainWC.backToLive() }
+
     @objc private func menuPlaylist(_ sender: NSMenuItem) {
         mainWC.switchPlaylist(sender.tag)
         refreshPlaylistMenu()
@@ -201,6 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tv.addItem(item(L("menu_vol_up"), #selector(menuVolUp), String(UnicodeScalar(NSRightArrowFunctionKey)!)))
         tv.addItem(item(L("menu_vol_down"), #selector(menuVolDown), String(UnicodeScalar(NSLeftArrowFunctionKey)!)))
         tv.addItem(item(L("menu_mute"), #selector(menuMute), "m", [.command, .shift]))
+        tv.addItem(item(L("ts_live"), #selector(menuLive), "d", [.command, .shift]))
         tv.addItem(.separator())
         tv.addItem(item(L("lang_title") + "…", #selector(menuLang), "l"))
         tv.addItem(item(L("menu_audio_next"), #selector(menuAudio), "l", [.command, .shift]))

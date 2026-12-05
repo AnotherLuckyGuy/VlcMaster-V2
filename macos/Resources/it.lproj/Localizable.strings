@@ -197,6 +197,12 @@
 "timefmt_system" = "Quello del sistema (automatico)";
 "timefmt_24" = "24 ore (20:30)";
 "timefmt_12" = "12 ore (8:30 PM)";
+"ts_paused" = "In pausa  ·  differita −%@";
+"ts_delay" = "Differita −%@   ·   Diretta ▶";
+"ts_live" = "Torna alla diretta";
+"ts_max" = "Differita massima (30 min) raggiunta: la riproduzione riprende";
+"set_ts" = "Pausa in differita: la pausa tiene in memoria la diretta (30 min al massimo)";
+"set_ts_help" = "Alla ripresa (Spazio), il programma continua da dove l'avevate fermato. Un contatore indica il ritardo sulla diretta; tasto D o clic sul contatore: torna alla diretta. Memoria in un file temporaneo, cancellato man mano. Canali del sintonizzatore, un solo sintonizzatore.";
 "ch_title" = "Canali";
 "ch_count" = "Canali  (%1$ld, di cui %2$ld visibili)";
 "ch_up" = "▲ Su";

@@ -23,6 +23,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let updChk = NSButton(checkboxWithTitle: L("set_updchk"), target: nil, action: nil)
     private let discInfo = UI.label("", size: 11)
     private var discBtn: NSButton!
+    private let tsChk = NSButton(checkboxWithTitle: L("set_ts"), target: nil, action: nil)
     private let ac4Chk = NSButton(checkboxWithTitle: L("set_ac4"), target: nil, action: nil)
     private let ac4Info = UI.label("", size: 11)
     private var ac4Btn: NSButton!
@@ -35,7 +36,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var chosenDir: URL?
 
     init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 780),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 830),
                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = L("settings")
         w.isReleasedWhenClosed = false
@@ -119,6 +120,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             help(L("set_hw_help")),
             row(L("set_deint"), deint),
             row(L("set_aspect"), aspect),
+            tsChk,
+            help(L("set_ts_help")),
             section(L("set_cat_guide")),
             NSStackView(views: [showGuide, guideInfo]),
             help(L("set_guide_help")),
@@ -175,6 +178,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         lang.selectItem(at: langValues.firstIndex(of: Prefs.uiLang) ?? 0)
         timeFmt.selectItem(at: Prefs.timeFormat)
         updChk.state = Prefs.checkUpdates ? .on : .off
+        tsChk.state = Prefs.timeshift ? .on : .off
         ac4Refresh()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
@@ -322,10 +326,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             AppDelegate.shared.timeFormatChanged()
         }
         Prefs.checkUpdates = updChk.state == .on
+        Prefs.timeshift = tsChk.state == .on
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         let mw = AppDelegate.shared.mainWC!
         let plChanged = oldURL != Prefs.playlistURL || oldCur != Prefs.plCur
         mw.settingsChanged(playlistChanged: plChanged)
+        if !plChanged { mw.timeshiftSettingChanged() }
         if !plChanged && oldXml != Prefs.xmltvURL && Prefs.showGuide { mw.loadGuide(force: true) }
         AppDelegate.shared.refreshPlaylistMenu()
         window?.close()

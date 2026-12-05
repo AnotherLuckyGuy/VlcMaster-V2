@@ -197,6 +197,12 @@
 "timefmt_system" = "System setting (automatic)";
 "timefmt_24" = "24-hour (20:30)";
 "timefmt_12" = "12-hour (8:30 PM)";
+"ts_paused" = "Paused  ·  delay −%@";
+"ts_delay" = "Delay −%@   ·   Live ▶";
+"ts_live" = "Back to live";
+"ts_max" = "Maximum delay (30 min) reached: playback resumes";
+"set_ts" = "Time-shift pause: pausing keeps the live stream in memory (up to 30 min)";
+"set_ts_help" = "When you resume (Space), the programme continues where you stopped it. A counter shows how far behind live you are; press D or click the counter to go back to live. Kept in a temporary file, deleted as you watch. Tuner channels, one tuner only.";
 "ch_title" = "Channels";
 "ch_count" = "Channels  (%1$ld, %2$ld visible)";
 "ch_up" = "▲ Move up";
