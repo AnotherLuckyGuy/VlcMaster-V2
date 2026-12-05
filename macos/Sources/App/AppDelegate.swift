@@ -135,6 +135,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return i
     }
 
+    private let playlistMenu = NSMenu()
+
+    /** Titres des playlists du menu ; les emplacements vides sont cachés (et leur raccourci inactif). */
+    func refreshPlaylistMenu() {
+        let v = Prefs.slots
+        let used = PlaylistSlot.used(v)
+        for it in playlistMenu.items {
+            it.title = PlaylistSlot.title(v[it.tag], fallback: L("pl_n", it.tag + 1))
+            it.isHidden = !used.contains(it.tag)
+            it.state = it.tag == Prefs.plCur ? .on : .off
+        }
+    }
+
+    @objc private func menuPlaylist(_ sender: NSMenuItem) {
+        mainWC.switchPlaylist(sender.tag)
+        refreshPlaylistMenu()
+    }
+
     private func buildMenu() {
         let bar = NSMenu()
 
@@ -184,6 +202,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tv.addItem(.separator())
         tv.addItem(item(L("tuner_title") + "…", #selector(menuTuner), "t", [.command, .shift]))
         tv.addItem(item(L("menu_reload"), #selector(menuReload), "r", [.command, .shift]))
+        // Playlists mémorisées : ⌘1 … ⌘5
+        let pl = NSMenuItem(title: L("menu_playlists"), action: nil, keyEquivalent: "")
+        pl.submenu = playlistMenu
+        tv.addItem(pl)
+        for i in 0..<PlaylistSlot.count {
+            let it = item("", #selector(menuPlaylist(_:)), "\(i + 1)")
+            it.tag = i
+            playlistMenu.addItem(it)
+        }
+        refreshPlaylistMenu()
         add(tv, L("menu_tv"), to: bar)
 
         let win = NSMenu(title: L("menu_window"))

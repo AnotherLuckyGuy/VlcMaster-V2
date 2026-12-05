@@ -57,13 +57,45 @@ enum Prefs {
     private static func b(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
     private static func i(_ k: String, _ def: Int) -> Int { d.object(forKey: k) == nil ? def : d.integer(forKey: k) }
 
+    /**
+     * 5 playlists mémorisées (nom, adresse, guide XMLTV, dernière chaîne) et celle en cours.
+     * Première ouverture : l'ancienne adresse unique (« playlist_url ») devient la playlist 1.
+     */
+    static var slots: [PlaylistSlot] {
+        get {
+            if let data = d.data(forKey: "playlists"), let v = try? JSONDecoder().decode([PlaylistSlot].self, from: data) {
+                return PlaylistSlot.padded(v)
+            }
+            var v = PlaylistSlot.padded([])
+            v[0].url = s("playlist_url", "")
+            v[0].last = s("last_channel", "")
+            return v
+        }
+        set { d.set(try? JSONEncoder().encode(PlaylistSlot.padded(newValue)), forKey: "playlists") }
+    }
+    static var plCur: Int {
+        get { max(0, min(PlaylistSlot.count - 1, i("pl_cur", 0))) }
+        set { d.set(newValue, forKey: "pl_cur") }
+    }
+    private static func editSlot(_ f: (inout PlaylistSlot) -> Void) {
+        var v = slots
+        f(&v[plCur])
+        slots = v
+    }
+    /** Adresse saisie pour la playlist en cours (vide = jamais saisie). */
+    static var rawPlaylistURL: String {
+        get { slots[plCur].url }
+        set { editSlot { $0.url = newValue } }
+    }
     static var playlistURL: String {
         get {
-            let v = s("playlist_url", "").trimmingCharacters(in: .whitespaces)
+            let v = rawPlaylistURL.trimmingCharacters(in: .whitespaces)
             return v.isEmpty ? defaultURL : v
         }
-        set { d.set(newValue, forKey: "playlist_url") }
+        set { rawPlaylistURL = newValue }
     }
+    /** Guide XMLTV choisi pour la playlist en cours (vide = annoncé par la playlist, sinon SiliconDust). */
+    static var xmltvURL: String { slots[plCur].xmltv }
     static var tunerBaseURL: String { tunerBase(of: playlistURL) }
 
     static var caching: Int { get { i("caching", 1000) } set { d.set(newValue, forKey: "caching") } }
@@ -74,7 +106,10 @@ enum Prefs {
     static var showGuide: Bool { get { b("show_guide", true) } set { d.set(newValue, forKey: "show_guide") } }
     static var recMargin: Int { get { i("rec_margin", 10) } set { d.set(newValue, forKey: "rec_margin") } }
     static var checkUpdates: Bool { get { b("check_updates", true) } set { d.set(newValue, forKey: "check_updates") } }
-    static var lastChannel: String { get { s("last_channel", "") } set { d.set(newValue, forKey: "last_channel") } }
+    static var lastChannel: String {
+        get { slots[plCur].last }
+        set { if newValue != slots[plCur].last { editSlot { $0.last = newValue } } }
+    }
     static var volume: Int { get { i("volume", 100) } set { d.set(newValue, forKey: "volume") } }
     static var muted: Bool { get { b("muted", false) } set { d.set(newValue, forKey: "muted") } }
     static var showList: Bool { get { b("show_list", true) } set { d.set(newValue, forKey: "show_list") } }

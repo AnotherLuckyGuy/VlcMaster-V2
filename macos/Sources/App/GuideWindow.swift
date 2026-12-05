@@ -49,7 +49,7 @@ final class GuideGridView: NSView {
             for i in first...last {
                 let ch = channels[i]
                 let y = headerH + CGFloat(i) * rowH
-                for p in guide.channels[ch.num]?.progs ?? [] where p.end > t0 && p.start < t1 {
+                for p in guide.progs(ch) where p.end > t0 && p.start < t1 {
                     let x0 = max(x(of: p.start), colW), x1 = x(of: p.end)
                     if x1 < dirtyRect.minX || x0 > dirtyRect.maxX { continue }
                     let r = NSRect(x: x0, y: y + 1, width: max(1, x1 - x0 - 1), height: rowH - 2)
@@ -130,7 +130,7 @@ final class GuideGridView: NSView {
         }
         let t = t0 + Int((p.x - colW) / pxPerMin * 60)
         let ch = channels[row]
-        if let prog = guide.channels[ch.num]?.progs.first(where: { t >= $0.start && t < $0.end }) {
+        if let prog = guide.progs(ch).first(where: { t >= $0.start && t < $0.end }) {
             onPick?(ch, prog)
         }
     }
@@ -207,7 +207,7 @@ final class GuideWindowController: NSWindowController {
         if mw.guideData.channels.isEmpty {
             status.stringValue = mw.guideError ?? ""
         } else {
-            status.stringValue = ""
+            status.stringValue = mw.guideInfo   // XMLTV : nombre de chaînes reliées
         }
     }
 

@@ -3,6 +3,13 @@ import AppKit
 /** Paramètres (lecture, guide et enregistrement, interface, HDHomeRun et mises à jour). */
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let url = NSTextField(string: "")
+    private let plSel = NSPopUpButton()
+    private let plName = NSTextField(string: "")
+    private let xmltv = NSTextField(string: "")
+    private let guideInfo = UI.label("", size: 11)
+    /** Les 5 playlists en cours de modification, et celle affichée. */
+    private var edit: [PlaylistSlot] = []
+    private var shown = 0
     private let resume = NSButton(checkboxWithTitle: L("set_resume"), target: nil, action: nil)
     private let cache = NSPopUpButton()
     private let hw = NSButton(checkboxWithTitle: L("set_hw"), target: nil, action: nil)
@@ -28,7 +35,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var chosenDir: URL?
 
     init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 680),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 780),
                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = L("settings")
         w.isReleasedWhenClosed = false
@@ -69,6 +76,17 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         url.placeholderString = Prefs.defaultURL
         url.translatesAutoresizingMaskIntoConstraints = false
         url.widthAnchor.constraint(equalToConstant: 320).isActive = true
+        plSel.target = self
+        plSel.action = #selector(slotChosen)
+        plName.translatesAutoresizingMaskIntoConstraints = false
+        plName.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        xmltv.placeholderString = "https://… .xml / .xml.gz / .zip"
+        xmltv.translatesAutoresizingMaskIntoConstraints = false
+        xmltv.widthAnchor.constraint(equalToConstant: 240).isActive = true
+        let xmlRow = NSStackView(views: [xmltv, UI.button(L("set_choose"), self, #selector(chooseXmltv))])
+        xmlRow.spacing = 8
+        guideInfo.textColor = .secondaryLabelColor
+        guideInfo.lineBreakMode = .byTruncatingTail
         cache.addItems(withTitles: ["300 ms", "1 s", "2 s", "3 s", "5 s"])
         deint.addItems(withTitles: (0..<6).map { L("deint_labels_\($0)") })
         aspect.addItems(withTitles: [L("aspect_default_0"), "16:9", "4:3", "16:10", "21:9", "2.35:1"])
@@ -88,9 +106,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         let views: [NSView] = [
             section(L("set_cat_play")),
+            row(L("set_pl"), NSStackView(views: [plSel, UI.label(L("set_pl_name")), plName])),
             row(L("set_playlist"), url),
             help(L("set_playlist_help")),
             discRow(),
+            row(L("set_xmltv"), xmlRow),
+            help(L("set_xmltv_help")),
             resume,
             row(L("set_cache"), cache),
             hw,
@@ -98,7 +119,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             row(L("set_deint"), deint),
             row(L("set_aspect"), aspect),
             section(L("set_cat_guide")),
-            showGuide,
+            NSStackView(views: [showGuide, guideInfo]),
             help(L("set_guide_help")),
             row(L("set_margin"), margin),
             row(L("set_rec_dir"), dirRow),
@@ -136,7 +157,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func showAndLoad() {
-        url.stringValue = Prefs.d.string(forKey: "playlist_url") ?? ""
+        edit = Prefs.slots
+        shown = Prefs.plCur
+        fillSlots()
+        loadSlot()
+        guideInfo.stringValue = AppDelegate.shared.mainWC.guideInfo
         resume.state = Prefs.resume ? .on : .off
         cache.selectItem(at: cacheValues.firstIndex(of: Prefs.caching) ?? 1)
         hw.state = Prefs.hwDecoding ? .on : .off
@@ -152,6 +177,47 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         ac4Refresh()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: playlists mémorisées
+
+    private func fillSlots() {
+        plSel.removeAllItems()
+        for i in 0..<PlaylistSlot.count {
+            let t = edit[i].url.trimmingCharacters(in: .whitespaces).isEmpty && i > 0
+                ? "\(i + 1). " + L("pl_empty")
+                : "\(i + 1). " + PlaylistSlot.title(edit[i], fallback: L("pl_n", i + 1))
+            plSel.addItem(withTitle: t)
+        }
+        plSel.selectItem(at: shown)
+    }
+
+    private func loadSlot() {
+        plName.stringValue = edit[shown].name
+        url.stringValue = edit[shown].url
+        xmltv.stringValue = edit[shown].xmltv
+    }
+
+    private func saveSlot() {
+        edit[shown].name = plName.stringValue.trimmingCharacters(in: .whitespaces)
+        edit[shown].url = url.stringValue.trimmingCharacters(in: .whitespaces)
+        edit[shown].xmltv = xmltv.stringValue.trimmingCharacters(in: .whitespaces)
+    }
+
+    @objc private func slotChosen() {
+        saveSlot()
+        shown = max(0, plSel.indexOfSelectedItem)
+        fillSlots()
+        loadSlot()
+    }
+
+    @objc private func chooseXmltv() {
+        let p = NSOpenPanel()
+        p.message = L("xmltv_choose")
+        p.canChooseFiles = true
+        p.canChooseDirectories = false
+        p.allowedFileTypes = ["xml", "gz", "zip"]
+        if p.runModal() == .OK, let u = p.url { xmltv.stringValue = u.path }
     }
 
     @objc private func chooseDir() {
@@ -232,8 +298,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     @objc private func cancel() { window?.close() }
 
     @objc private func apply() {
-        let oldURL = Prefs.playlistURL
-        Prefs.playlistURL = url.stringValue.trimmingCharacters(in: .whitespaces)
+        saveSlot()
+        let oldURL = Prefs.playlistURL, oldCur = Prefs.plCur, oldXml = Prefs.xmltvURL
+        // Une playlist vide ne peut pas être choisie : on reste sur l'actuelle
+        if shown > 0 && edit[shown].url.isEmpty { shown = oldCur }
+        Prefs.slots = edit
+        Prefs.plCur = shown
         Prefs.resume = resume.state == .on
         Prefs.caching = cacheValues[max(0, cache.indexOfSelectedItem)]
         Prefs.hwDecoding = hw.state == .on
@@ -250,7 +320,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         Prefs.checkUpdates = updChk.state == .on
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
-        AppDelegate.shared.mainWC.settingsChanged(playlistChanged: oldURL != Prefs.playlistURL)
+        let mw = AppDelegate.shared.mainWC!
+        let plChanged = oldURL != Prefs.playlistURL || oldCur != Prefs.plCur
+        mw.settingsChanged(playlistChanged: plChanged)
+        if !plChanged && oldXml != Prefs.xmltvURL && Prefs.showGuide { mw.loadGuide(force: true) }
+        AppDelegate.shared.refreshPlaylistMenu()
         window?.close()
     }
 }

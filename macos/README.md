@@ -53,10 +53,20 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   le groupe des chaînes du pays de l'utilisateur (`tvg-country`). Les liens YouTube, Dailymotion et Twitch
   (rarement lisibles) sont masqués ; clic droit sur la liste pour les afficher. Une chaîne IPTV qui n'a jamais
   montré d'image n'est pas relancée en boucle : message « Cette chaîne ne répond pas… ».
+- **5 playlists mémorisées** (⚙ Paramètres : menu *Playlist*, champ *Nom*) : le tuner, une ou plusieurs listes IPTV…
+  Chacune garde son nom, son adresse, son guide TV et sa dernière chaîne. On passe de l'une à l'autre par le menu
+  au-dessus de la liste des chaînes (affiché dès qu'il y en a deux), par **⌘1 … ⌘5** ou par Télévision › Playlists.
+- **Guide TV XMLTV** (un par playlist) : adresse http(s) ou fichier `.xml`, `.xml.gz` ou `.zip` (bouton *Choisir…*),
+  décompressé par le système (framework Compression). Sans adresse : le guide annoncé par la playlist
+  (`#EXTM3U url-tvg` / `x-tvg-url`, celui du pays si elle en annonce plusieurs), sinon le guide SiliconDust du tuner.
+  Chaînes reliées par `tvg-id`, sinon par leur nom (sans accents ni ponctuation, « HD » ignoré, « + » = « plus »),
+  sinon par le début d'un nom du guide (6 caractères au moins, noms tronqués par le tuner). Programmes de 6 h avant
+  à 4 jours après maintenant, guide retéléchargé au plus toutes les 6 h ; le nombre de chaînes reliées s'affiche à
+  côté de la case *Guide TV* et dans la fenêtre Guide.
 - **6 langues** (fr, en, es, de, it, pt) : langue du système, ou forcée dans ⚙ (au prochain démarrage).
   Textes générés par `tools/gen_strings.py` (table reprise de `src/lang_table.h`, comme la version Android).
 
-Raccourcis avec ⌘ dans le menu « Télévision » (⌘G guide, ⌘E enregistrements, ⌘R enregistrer, ⌘L langue,
+Raccourcis avec ⌘ dans le menu « Télévision » (⌘1 … ⌘5 playlists, ⌘G guide, ⌘E enregistrements, ⌘R enregistrer, ⌘L langue,
 ⌃⌘F plein écran, ⌥⌘P fenêtre flottante, ⇧⌘T tuner, ⇧⌘R recharger la playlist, ⌘, paramètres).
 
 ## Fichiers
@@ -66,6 +76,7 @@ Raccourcis avec ⌘ dans le menu « Télévision » (⌘G guide, ⌘E enregistre
 | `Sources/Core/*.swift` | cœur sans interface : HTTP, playlist, guide, tuner/scan, mises à jour, noms de fichiers, pistes | `guide_data.h`, `tuner.h`, `update.h`, `record.h`, `tracks.h` |
 | `Sources/App/MainWindow.swift` | lecture, liste, zapping, volume, PIP, bandeau, clavier | `vlcmaster.c`, `pip.h` |
 | `Sources/App/GuideWindow.swift` | grille du guide | `guide_ui.h` |
+| `Sources/Core/Xmltv.swift`, `Sources/Core/PlaylistSlots.swift` | guide XMLTV (gzip/zip, analyse, liaison des chaînes), 5 playlists mémorisées | `xmltv.h`, `guide_data.h` |
 | `Sources/App/Recorder.swift` | enregistrements et programmation | `record.h`, `sched.h` |
 | `Sources/App/RecordingsWindow.swift` | liste et lecteur des enregistrements | `record.h` |
 | `Sources/Core/Discover.swift` | détection des HDHomeRun (UDP 65001, CRC32, discover.json) | `discover.h` |

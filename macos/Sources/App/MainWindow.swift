@@ -69,6 +69,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private(set) var allChannels: [Channel] = []
     private var groupKeys: [String] = []
     private var curGroup = ""
+    /** Guide annoncé par la playlist (#EXTM3U url-tvg / x-tvg-url). */
+    private var plTvg = ""
     private(set) var guide = GuideData()
     private var guideLoading = false
 
@@ -93,6 +95,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private let middle = NSStackView()
     private let listBox = NSStackView()
     private let groupPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let plPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let listScroll = NSScrollView()
     private let table = NSTableView()
     private let video = VideoContainer(frame: .zero)
@@ -187,11 +190,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         listBox.orientation = .vertical
         listBox.spacing = 4
         listBox.alignment = .leading
+        // Playlists mémorisées (dès qu'il y en a deux)
+        plPopup.target = self
+        plPopup.action = #selector(playlistChosen)
+        plPopup.translatesAutoresizingMaskIntoConstraints = false
+        listBox.addArrangedSubview(plPopup)
         listBox.addArrangedSubview(groupPopup)
         listBox.addArrangedSubview(listScroll)
         listBox.translatesAutoresizingMaskIntoConstraints = false
         listBox.widthAnchor.constraint(equalToConstant: 270).isActive = true
         groupPopup.widthAnchor.constraint(equalTo: listBox.widthAnchor).isActive = true
+        plPopup.widthAnchor.constraint(equalTo: listBox.widthAnchor).isActive = true
+        fillPlaylistPopup()
         listScroll.widthAnchor.constraint(equalTo: listBox.widthAnchor).isActive = true
         listScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
@@ -305,7 +315,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let url = Prefs.playlistURL
         Task {
             do {
-                let all = try await Playlist.load(url)
+                let res = try await Playlist.loadFull(url)
+                guard url == Prefs.playlistURL else { return }   // autre playlist choisie entre-temps
+                self.plTvg = res.tvg
+                let all = res.channels
                 self.setPlaylist(all, url: url)
                 let l = self.channels
                 if l.isEmpty {
@@ -325,7 +338,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 if Prefs.showGuide { self.loadGuide(force: true) }
             } catch {
                 // Adresse jamais saisie et tuner par défaut muet : détection automatique, une fois
-                if !self.autoDiscoverTried && (Prefs.d.string(forKey: "playlist_url") ?? "").isEmpty {
+                if !self.autoDiscoverTried && Prefs.rawPlaylistURL.trimmingCharacters(in: .whitespaces).isEmpty {
                     self.autoDiscoverTried = true
                     let msg = L("playlist_error", Net.describe(error))
                     Task {
@@ -348,6 +361,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         groupKeys = ChannelGroups.groups(all, showWeb: Prefs.showWeb)
         curGroup = ChannelGroups.resolve(saved: Prefs.group(for: url), groups: groupKeys, channels: all,
                                          showWeb: Prefs.showWeb)
+        if !guide.channels.isEmpty {
+            guide.link(all)
+            updateGuideInfo()
+        }
         rebuildVisible()
     }
 
@@ -398,6 +415,50 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         rebuildVisible()
     }
 
+    // MARK: playlists mémorisées
+
+    /** Menu des playlists au-dessus de la liste (affiché dès qu'il y en a deux).  (↔ PlFillCombo) */
+    func fillPlaylistPopup() {
+        let v = Prefs.slots
+        let used = PlaylistSlot.used(v)
+        plPopup.removeAllItems()
+        for i in used {
+            plPopup.addItem(withTitle: PlaylistSlot.title(v[i], fallback: L("pl_n", i + 1)))
+            plPopup.lastItem?.tag = i
+        }
+        plPopup.selectItem(withTag: Prefs.plCur)
+        plPopup.isHidden = used.count < 2
+    }
+
+    @objc private func playlistChosen() {
+        switchPlaylist(plPopup.selectedTag())
+        AppDelegate.shared.refreshPlaylistMenu()
+    }
+
+    /** Passe à la playlist i (0…4) : sa liste, son guide, sa dernière chaîne.  (↔ PlSwitch) */
+    func switchPlaylist(_ i: Int) {
+        guard i >= 0, i < PlaylistSlot.count, PlaylistSlot.used(Prefs.slots).contains(i) else { return }
+        fillPlaylistPopup()
+        guard i != Prefs.plCur else { return }
+        Prefs.plCur = i
+        fillPlaylistPopup()
+        playlistReset()
+        loadPlaylist()
+    }
+
+    /** Oublie la liste et le guide de l'ancienne playlist (la dernière chaîne de la nouvelle sera reprise). */
+    private func playlistReset() {
+        current = nil
+        plTvg = ""
+        allChannels = []
+        groupKeys = []
+        curGroup = ""
+        guide = GuideData()
+        guideInfo = ""
+        guideError = nil
+        rebuildVisible()
+    }
+
     func adoptTuner(_ t: FoundTuner) {
         Prefs.playlistURL = t.playlistURL
         guide = GuideData()
@@ -405,14 +466,44 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         loadPlaylist()
     }
 
+    /** Source du guide de la playlist en cours (« X:… » XMLTV, « H:… » SiliconDust, "" aucune). */
+    var guideSource: String {
+        GuideSource.key(xmltv: Prefs.xmltvURL, announced: plTvg, playlistURL: Prefs.playlistURL)
+    }
+
+    /**
+     * Charge (ou recharge) le guide : XMLTV choisi ou annoncé par la playlist, sinon service SiliconDust.
+     * Une autre source remplace l'ancien guide.  (↔ GuideLoad, OnGuide, GuideMap)
+     */
     func loadGuide(force: Bool = false, then: (() -> Void)? = nil) {
+        let src = guideSource
+        if src != guide.source {
+            guide = GuideData()
+            guide.source = src
+            guideInfo = ""
+        }
         if guideLoading || (!force && !guide.stale) { then?(); return }
+        if src.isEmpty {
+            guideError = L("guide_need_xmltv")
+            then?()
+            return
+        }
         guideLoading = true
-        let base = Prefs.tunerBaseURL
         Task {
             defer { self.guideLoading = false }
             do {
-                self.guide = try await Guide.load(base: base)
+                var g: GuideData
+                if src.hasPrefix("X:") {
+                    g = try await Xmltv.load(String(src.dropFirst(2)))
+                } else {
+                    g = try await Guide.load(base: String(src.dropFirst(2)))
+                }
+                guard src == self.guideSource else { then?(); return }   // playlist changée pendant le chargement
+                g.source = src
+                g.link(self.allChannels)
+                self.guide = g
+                self.guideError = nil
+                self.updateGuideInfo()
                 self.table.reloadData()
                 self.selectCurrentRow()
                 self.updateTitle()
@@ -422,12 +513,39 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 case .service(let m): self.guideError = L("guide_err_service", m)
                 case .empty: self.guideError = L("guide_err_empty")
                 }
+            } catch let e as XmltvError {
+                self.guideError = L("guide_unavailable", Self.xmltvMessage(e))
             } catch {
-                self.guideError = L("guide_err_service", Net.describe(error))
+                self.guideError = L("guide_unavailable", Net.describe(error))
             }
             then?()
         }
     }
+
+    static func xmltvMessage(_ e: XmltvError) -> String {
+        switch e {
+        case .damaged: return L("xmltv_damaged")
+        case .empty: return L("xmltv_empty")
+        case .method: return L("xmltv_method")
+        case .tooBig: return L("xmltv_big")
+        case .notXmltv: return L("xmltv_not")
+        case .noProgrammes: return L("xmltv_noprog")
+        }
+    }
+
+    /** XMLTV : « Guide XMLTV : 42 chaînes de la liste reliées, jusqu'à vendredi 04/12 20:30 ». */
+    private func updateGuideInfo() {
+        guard guide.xml, !guide.channels.isEmpty else { guideInfo = ""; return }
+        let d = Date(timeIntervalSince1970: TimeInterval(guide.maxEnd))
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L10n.lang)
+        f.dateFormat = "EEEE"
+        let when = f.string(from: d) + " " + TimeFormat.dayMonth(d) + " " + hm(guide.maxEnd)
+        guideInfo = L("guide_xml_linked", guide.links.count, when)
+    }
+
+    /** Nombre de chaînes reliées au guide XMLTV (affiché dans Paramètres et la fenêtre Guide). */
+    private(set) var guideInfo = ""
 
     /** Dernière erreur du guide (affichée par la fenêtre Guide). */
     var guideError: String?
@@ -954,8 +1072,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pip?.applyAspect()
         table.reloadData()
         selectCurrentRow()
+        fillPlaylistPopup()
         if playlistChanged {
-            guide = GuideData()
+            playlistReset()
             loadPlaylist()
         } else if Prefs.showGuide && guide.channels.isEmpty {
             loadGuide(force: true)
