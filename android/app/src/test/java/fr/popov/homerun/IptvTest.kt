@@ -101,4 +101,12 @@ class ChEditTest {
         assertEquals(listOf("u3", "u2", "u1", "u4"), ChEdit.move(all, shown, shown[1], -1))
         assertEquals(null, ChEdit.move(all, shown, shown[0], -1))
     }
+    /** Réordonner une playlist ne perd pas l'ordre mémorisé des autres playlists (défaut corrigé sous Windows). */
+    @Test fun reorderKeepsOtherPlaylists() {
+        val old = listOf("b2", "u2", "b1", "u1")             // b* = autre playlist
+        val r = ChEdit.mergeOrder(old, listOf("u1", "u2", "u3"))
+        assertEquals(listOf("u1", "u2", "u3", "b2", "b1"), r)
+        val other = listOf("b1", "b2").map { Channel("", it, it) }
+        assertEquals(listOf("b2", "b1"), ChEdit.apply(other, ChEdit.Edits(order = r)).map { it.url })
+    }
 }

@@ -63,5 +63,17 @@ object ChEdit {
 
     fun showAll(ctx: Context) { val e = load(ctx); save(ctx, Edits(e.names, emptySet(), e.order)) }
 
-    fun setOrder(ctx: Context, order: List<String>) { val e = load(ctx); save(ctx, Edits(e.names, e.hidden, order)) }
+    /**
+     * Nouvel ordre de la playlist courante, fusionné avec l'ordre mémorisé : les chaînes des autres
+     * playlists (adresses absentes de [order]) gardent leur ordre relatif.
+     */
+    fun mergeOrder(old: List<String>, order: List<String>): List<String> {
+        val cur = order.toHashSet()
+        return order + old.filter { it !in cur }
+    }
+
+    fun setOrder(ctx: Context, order: List<String>) {
+        val e = load(ctx)
+        save(ctx, Edits(e.names, e.hidden, mergeOrder(e.order, order)))
+    }
 }
