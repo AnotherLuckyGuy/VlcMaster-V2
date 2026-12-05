@@ -36,8 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Émissions programmées manquées (appli fermée à l'heure prévue)
         let missed = Recorder.shared.missedAtLaunch
         if !missed.isEmpty {
-            let msg = missed.map { L("sched_missed", $0.chName, $0.title) }.joined(separator: "
-")
+            let msg = missed.map { L("sched_missed", $0.chName, $0.title) }.joined(separator: "\n")
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.mainWC.showOSD(msg, seconds: 20) }   // après la playlist
         }
     }
