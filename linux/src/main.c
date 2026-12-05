@@ -209,14 +209,18 @@ static void update_hud(void)
     gtk_widget_set_visible(ui.hud_next, n != NULL);
 }
 
-static void show_hud(void)
+/* HUD pendant secs secondes (⚙ Paramètres : 0 = jamais au changement de chaîne ; la touche I l'affiche 3 s) */
+static void show_hud_for(int secs)
 {
     if (app.cur < 0) return;
+    if (ui.hud_id) { g_source_remove(ui.hud_id); ui.hud_id = 0; }
+    if (secs <= 0) { gtk_widget_set_visible(ui.hud, FALSE); return; }
     update_hud();
     gtk_widget_set_visible(ui.hud, TRUE);
-    if (ui.hud_id) g_source_remove(ui.hud_id);
-    ui.hud_id = g_timeout_add(5000, hud_off, NULL);
+    ui.hud_id = g_timeout_add((guint)secs * 1000u, hud_off, NULL);
 }
+
+static void show_hud(void) { show_hud_for(cfg.hud_secs); }
 
 /* ======================================================================= */
 /* Lecture                                                                  */
@@ -249,6 +253,9 @@ static void apply_volume(void)
     int v = ui.muted ? 0 : cfg.volume;
     if (app.mp) libvlc_audio_set_volume(app.mp, app.sound_on_pip && app.pip_idx >= 0 ? 0 : v);
     if (app.pip && app.pip_idx >= 0) libvlc_audio_set_volume(app.pip, app.sound_on_pip ? v : 0);
+    /* synchro audio (⚙ Paramètres), en microsecondes pour libVLC */
+    if (app.mp) libvlc_audio_set_delay(app.mp, (int64_t)cfg.audio_delay * 1000);
+    if (app.pip && app.pip_idx >= 0) libvlc_audio_set_delay(app.pip, (int64_t)cfg.audio_delay * 1000);
     gtk_button_set_label(GTK_BUTTON(ui.btn_mute), T(ui.muted ? S_btn_muted : S_btn_sound));
     if (ABS(gtk_range_get_value(GTK_RANGE(ui.vol)) - cfg.volume) > 0.5) {
         ui.selecting = TRUE;
@@ -537,6 +544,16 @@ static void stop_main(void)
     video_clear(ui.vo);
 }
 
+/* S : arrêt de la lecture (l'image s'efface ; Espace ou double-clic sur une chaîne pour reprendre). */
+static void stop_user(void)
+{
+    if (!app.mp || app.cur < 0 || app.live_paused || !ui.playing) return;
+    stop_main();
+    show_status(T(S_stopped_msg));
+}
+
+static void act_stop(gpointer p) { (void)p; stop_user(); }
+
 static void stop_pip(void);
 
 void app_pause_live(gboolean pause)
@@ -734,7 +751,7 @@ static gboolean pip_size_cb(gpointer p)
     (void)p;
     int w = gtk_widget_get_width(ui.overlay);
     if (w > 0) {
-        int pw = MAX(220, w * 30 / 100), ph = pw * 9 / 16;
+        int pw = MAX(160, w * cfg.pip_size / 100), ph = pw * 9 / 16;
         int cw, ch;
         gtk_widget_get_size_request(ui.pip_box, &cw, &ch);
         if (cw != pw || ch != ph) gtk_widget_set_size_request(ui.pip_box, pw, ph);
@@ -931,7 +948,11 @@ static void pl_done(gpointer p)
         if (ui.ngrp) g_message("groupes : %d, filtre « %s », %d chaînes affichées", ui.ngrp, cfg.group, ui.nvis);
         if (!l.n) show_status(T(S_playlist_empty));
         else {
+            /* dernière chaîne (si elle est dans la liste affichée), sinon la première ; rien sans lecture auto */
             int i = cfg.resume ? playlist_find_url(&app.ch, cfg.last_channel) : -1;
+            if (i >= 0 && vis_pos(i) < 0) i = -1;
+            if (i < 0 && ui.nvis) i = ui.vis[0];
+            if (!cfg.autoplay) i = -1;
             if (i >= 0 && app.mp) app_play(i);
             else if (!app.mp) show_status(T(S_vlc_failed));
             else show_status(T(S_choose_channel));
@@ -1285,6 +1306,66 @@ static gboolean digits_cb(gpointer p)
     return G_SOURCE_REMOVE;
 }
 
+/* B : bordure fine (fenêtre sans barre de titre) / fenêtre normale */
+static void set_thin(gboolean on)
+{
+    if (on == cfg.thin) return;
+    cfg.thin = on;
+    gtk_window_set_decorated(app.win, !on);
+    cfg_save();
+    app_flash(T(on ? S_thin_on : S_thin_off));
+}
+
+static void act_thin(gpointer p) { (void)p; set_thin(!cfg.thin); }
+
+/* Bordure fine et synchro audio changées dans ⚙ Paramètres. */
+void app_ui_options_changed(void)
+{
+    gtk_window_set_decorated(app.win, !cfg.thin);
+    apply_volume();
+}
+
+/* T : taille prédéfinie suivante — la fenêtre est redimensionnée pour que l'image ait exactement cette taille
+   (liste, barre et bordure comprises), sans dépasser l'écran. */
+static void apply_size(int idx);
+
+static gboolean apply_size_later(gpointer p) { apply_size(GPOINTER_TO_INT(p)); return G_SOURCE_REMOVE; }
+
+static void apply_size(int idx)
+{
+    SizePreset ps[16];
+    int n = parse_sizes(cfg.sizes, ps, 16);
+    if (!n) { app_flash(T(S_no_sizes)); return; }
+    if (idx < 0 || idx >= n) idx = 0;
+    if (gtk_window_is_fullscreen(app.win) || gtk_window_is_maximized(app.win)) {
+        gtk_window_unfullscreen(app.win);
+        gtk_window_unmaximize(app.win);
+        g_timeout_add(300, apply_size_later, GINT_TO_POINTER(idx));    /* une fois la fenêtre revenue */
+        return;
+    }
+    int ww = gtk_widget_get_width(GTK_WIDGET(app.win)), wh = gtk_widget_get_height(GTK_WIDGET(app.win));
+    int vw = gtk_widget_get_width(ui.overlay), vh = gtk_widget_get_height(ui.overlay);
+    int w = ps[idx].w + MAX(0, ww - vw), h = ps[idx].h + MAX(0, wh - vh);
+    gboolean clipped = FALSE;
+    GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
+    GdkMonitor *mon = sf ? gdk_display_get_monitor_at_surface(gtk_widget_get_display(GTK_WIDGET(app.win)), sf) : NULL;
+    if (mon) {
+        GdkRectangle g;
+        gdk_monitor_get_geometry(mon, &g);
+        if (w > g.width) { w = g.width; clipped = TRUE; }
+        if (h > g.height) { h = g.height; clipped = TRUE; }
+    }
+    gtk_window_set_default_size(app.win, w, h);
+    cfg.size_idx = idx;
+    cfg_save();
+    if (hr_debug) g_message("taille : image %d×%d, fenêtre %d×%d (avant %d×%d, image %d×%d)", ps[idx].w, ps[idx].h, w, h, ww, wh, vw, vh);
+    char *t = TF(clipped ? S_size_img_clip : S_size_img, ps[idx].w, ps[idx].h);
+    app_flash(t);
+    g_free(t);
+}
+
+static void act_size(gpointer p) { apply_size(GPOINTER_TO_INT(p) - 1); }
+
 static void act_guide(gpointer p) { (void)p; guide_window_show(); }
 static void act_lang(gpointer p) { (void)p; tracks_menu(ui.btn_lang, app_sound_player()); }
 static void act_rec(gpointer p) { (void)p; if (app.cur >= 0) rec_menu(ui.btn_rec, app.cur); }
@@ -1329,13 +1410,13 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         if (ui.ui_hidden) { ui.ui_hidden = FALSE; apply_visibility(); return TRUE; }
         return FALSE;
     case GDK_KEY_h: ui.ui_hidden = !ui.ui_hidden; ui.peek = FALSE; apply_visibility(); return TRUE;
-    case GDK_KEY_i: show_hud(); return TRUE;
+    case GDK_KEY_i: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); return TRUE;
     case GDK_KEY_space: case GDK_KEY_AudioPlay: case GDK_KEY_AudioPause: toggle_pause(); return TRUE;
     case GDK_KEY_d: ts_live(); return TRUE;
     case GDK_KEY_g: guide_window_show(); return TRUE;
     case GDK_KEY_e: recordings_window_show(); return TRUE;
     case GDK_KEY_r: act_rec(NULL); return TRUE;
-    case GDK_KEY_l: act_lang(NULL); return TRUE;
+    case GDK_KEY_l: toggle_panel(); return TRUE;
     case GDK_KEY_v: {
         char *s = tracks_cycle_audio(app_sound_player());
         app_flash(s ? s : T(S_trk_none));
@@ -1348,11 +1429,14 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         g_free(s);
         return TRUE;
     }
-    case GDK_KEY_p: act_pip(NULL); return TRUE;
+    case GDK_KEY_x: act_pip(NULL); return TRUE;
+    case GDK_KEY_w: pip_swap(NULL); return TRUE;
     case GDK_KEY_Tab: if (app.pip_idx >= 0) set_sound(!app.sound_on_pip); return TRUE;
     case GDK_KEY_m: toggle_mute(); return TRUE;
-    case GDK_KEY_s: settings_window_show(); return TRUE;
-    case GDK_KEY_t: tuner_window_show(); return TRUE;
+    case GDK_KEY_s: case GDK_KEY_AudioStop: stop_user(); return TRUE;
+    case GDK_KEY_p: case GDK_KEY_F2: settings_window_show(); return TRUE;
+    case GDK_KEY_b: set_thin(!cfg.thin); return TRUE;
+    case GDK_KEY_t: apply_size(cfg.size_idx + 1); return TRUE;
     case GDK_KEY_question: case GDK_KEY_F1: app_show_keys(); return TRUE;
     default: return FALSE;
     }
@@ -1440,6 +1524,16 @@ static void video_menu(double x, double y)
     if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
     menu_add(m, T(S_btn_pip), act_pip, NULL, NULL);
     menu_add(m, T(S_btn_full), act_full, NULL, NULL);
+    if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
+    menu_add_separator(m);
+    menu_add(m, T(cfg.thin ? S_thin_off : S_menu_thin), act_thin, NULL, NULL);
+    SizePreset ps[16];
+    int n = parse_sizes(cfg.sizes, ps, 16);
+    for (int i = 0; i < n; i++) {                       /* tailles prédéfinies de l'image (T) */
+        char *l = g_strdup_printf("%s  %s  (%d×%d)", i == cfg.size_idx ? "✓" : "▣", ps[i].label, ps[i].w, ps[i].h);
+        menu_add(m, l, act_size, GINT_TO_POINTER(i + 1), NULL);
+        g_free(l);
+    }
     menu_popup_at(m, x, y);
 }
 
@@ -1823,6 +1917,7 @@ static void on_activate(GtkApplication *ga, gpointer ud)
     gtk_window_set_title(app.win, APP_NAME);
     gtk_window_set_icon_name(app.win, APP_ID);
     gtk_window_set_default_size(app.win, MAX(cfg.win_w, 640), MAX(cfg.win_h, 400));
+    gtk_window_set_decorated(app.win, !cfg.thin);
     g_signal_connect(app.win, "close-request", G_CALLBACK(on_close), NULL);
     build_ui();
     create_players();

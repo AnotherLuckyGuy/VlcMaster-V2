@@ -10,6 +10,7 @@ static struct {
     GtkWidget *plsel, *plname, *epg;        /* playlists mémorisées, guide XMLTV de la playlist */
     gboolean pl_lock;
     GtkWidget *ts;                          /* pause en différé (timeshift.c) */
+    GtkWidget *autoplay, *delay, *hud, *pipsz, *thin, *sizes;   /* parité avec Windows */
     GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
     GtkWidget *ac4, *ac4_dl, *ac4_info;     /* son des chaînes ATSC 3.0 (ac4.c) */
     gboolean ac4_lock;
@@ -69,6 +70,14 @@ static GtkWidget *sw_new(gboolean on)
 {
     GtkWidget *s = gtk_switch_new();
     gtk_switch_set_active(GTK_SWITCH(s), on);
+    return s;
+}
+
+static GtkWidget *spin_new(int lo, int hi, int step, int val)
+{
+    GtkWidget *s = gtk_spin_button_new_with_range(lo, hi, step);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(s), val);
+    gtk_widget_set_halign(s, GTK_ALIGN_START);
     return s;
 }
 
@@ -303,6 +312,18 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
                             guide != cfg.show_guide || ts != cfg.timeshift;
     cfg.timeshift = ts;
     cfg.resume = gtk_switch_get_active(GTK_SWITCH(S.resume));
+    cfg.autoplay = gtk_switch_get_active(GTK_SWITCH(S.autoplay));
+    gtk_spin_button_update(GTK_SPIN_BUTTON(S.delay));
+    gtk_spin_button_update(GTK_SPIN_BUTTON(S.hud));
+    gtk_spin_button_update(GTK_SPIN_BUTTON(S.pipsz));
+    cfg.audio_delay = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.delay));
+    cfg.hud_secs = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.hud));
+    cfg.pip_size = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.pipsz));
+    cfg.thin = gtk_switch_get_active(GTK_SWITCH(S.thin));
+    char *sizes = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(S.sizes))));
+    if (strcmp(sizes, cfg.sizes)) cfg.size_idx = -1;
+    cfg_set(&cfg.sizes, sizes);
+    g_free(sizes);
     cfg.caching = caching;
     cfg.hw = hw;
     cfg_set(&cfg.deint, deint);
@@ -315,6 +336,7 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     cfg_set(&cfg.lang, lang);
     cfg.check_updates = gtk_switch_get_active(GTK_SWITCH(S.upd));
     cfg_save();
+    app_ui_options_changed();
     if (lang_changed) ui_message(app.win, T(S_set_lang), T(S_set_lang_restart));
     if (time_changed) app_time_format_changed();
     app_playlists_changed();
@@ -380,6 +402,8 @@ void settings_window_show(void)
     gtk_grid_attach(GTK_GRID(grid), drow, 1, row_n++, 1, 1);
     S.resume = sw_new(cfg.resume);
     add_row(grid, T(S_set_resume), S.resume, NULL);
+    S.autoplay = sw_new(cfg.autoplay);
+    add_row(grid, T(S_set_autoplay), S.autoplay, NULL);
     char cache[16];
     g_snprintf(cache, sizeof cache, "%d", cfg.caching);
     S.cache = dropdown(A_cache, cache, 1);
@@ -390,6 +414,8 @@ void settings_window_show(void)
     add_row(grid, T(S_set_deint), S.deint, NULL);
     S.aspect = dropdown(A_aspect, cfg.aspect, 0);
     add_row(grid, T(S_set_aspect), S.aspect, NULL);
+    S.delay = spin_new(-10000, 10000, 10, cfg.audio_delay);
+    add_row(grid, T(S_set_audio_delay), S.delay, NULL);
     S.ts = sw_new(cfg.timeshift);
     add_row(grid, T(S_ts_option), S.ts, T(S_ts_help));
     S.ac4 = sw_new(FALSE);
@@ -431,6 +457,15 @@ void settings_window_show(void)
     g_snprintf(tf, sizeof tf, "%d", cfg.time_fmt);
     S.timefmt = dropdown(A_timefmt, tf, 0);
     add_row(grid, T(S_set_timefmt), S.timefmt, NULL);
+    S.hud = spin_new(0, 60, 1, cfg.hud_secs);
+    add_row(grid, T(S_set_hud), S.hud, NULL);
+    S.pipsz = spin_new(15, 50, 1, cfg.pip_size);
+    add_row(grid, T(S_set_pip_size), S.pipsz, NULL);
+    S.thin = sw_new(cfg.thin);
+    add_row(grid, T(S_menu_thin), S.thin, NULL);
+    S.sizes = gtk_entry_new();
+    gtk_editable_set_text(GTK_EDITABLE(S.sizes), cfg.sizes);
+    add_row(grid, T(S_set_sizes), S.sizes, T(S_set_sizes_help));
     GtkWidget *kb = gtk_button_new_with_label(T(S_keys_title));
     gtk_widget_set_halign(kb, GTK_ALIGN_START);
     g_signal_connect(kb, "clicked", G_CALLBACK(on_keys), NULL);

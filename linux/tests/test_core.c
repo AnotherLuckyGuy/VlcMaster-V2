@@ -441,6 +441,24 @@ static void test_xmltv(void)
     guide_free(&g);
 }
 
+static void test_sizes(void)
+{
+    SizePreset ps[8];
+    int n = parse_sizes("1080p, 720p;1280x720  640\xC3\x97" "480,bad,10x10, 800X600x, 2160P", ps, 8);
+    CHECK(n == 5);
+    CHECK(ps[0].w == 1920 && ps[0].h == 1080);
+    CHECKS(ps[0].label, "1080p");
+    CHECK(ps[1].w == 1280 && ps[1].h == 720);
+    CHECK(ps[2].w == 1280 && ps[2].h == 720);
+    CHECKS(ps[2].label, "1280\xC3\x97" "720");
+    CHECK(ps[3].w == 640 && ps[3].h == 480);
+    CHECK(ps[4].w == 3840 && ps[4].h == 2160);
+    CHECK(parse_sizes("", ps, 8) == 0);
+    CHECK(parse_sizes(NULL, ps, 8) == 0);
+    CHECK(parse_sizes("1080p, 720p, 480p", ps, 2) == 2);
+    CHECK(parse_sizes("480p", ps, 8) == 1 && ps[0].w == 854);
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -468,6 +486,7 @@ int main(int argc, char **argv)
     test_timefmt();
     test_iptv();
     test_xmltv();
+    test_sizes();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);

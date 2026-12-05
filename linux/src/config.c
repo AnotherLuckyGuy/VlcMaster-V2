@@ -69,6 +69,13 @@ void cfg_load(void)
     cfg.group = get_s(k, "group", "");
     cfg.show_web = get_b(k, "show_web", FALSE);
     cfg.timeshift = get_b(k, "timeshift", FALSE);
+    cfg.autoplay = get_b(k, "autoplay", TRUE);
+    cfg.thin = get_b(k, "thin_border", FALSE);
+    cfg.hud_secs = CLAMP(get_i(k, "hud_seconds", 3), 0, 60);
+    cfg.audio_delay = CLAMP(get_i(k, "audio_delay_ms", 0), -10000, 10000);
+    cfg.pip_size = CLAMP(get_i(k, "pip_size", 30), 15, 50);
+    cfg.sizes = get_s(k, "sizes", "1080p, 720p, 480p, 240p");
+    cfg.size_idx = get_i(k, "size_index", -1);
     cfg.pl_cur = CLAMP(get_i(k, "pl_cur", 0), 0, NPL - 1);
     for (int i = 0; i < NPL; i++) {
         char key[24];
@@ -119,6 +126,13 @@ void cfg_save(void)
     g_key_file_set_string(k, GROUP, "group", cfg.group);
     g_key_file_set_boolean(k, GROUP, "show_web", cfg.show_web);
     g_key_file_set_boolean(k, GROUP, "timeshift", cfg.timeshift);
+    g_key_file_set_boolean(k, GROUP, "autoplay", cfg.autoplay);
+    g_key_file_set_boolean(k, GROUP, "thin_border", cfg.thin);
+    g_key_file_set_integer(k, GROUP, "hud_seconds", cfg.hud_secs);
+    g_key_file_set_integer(k, GROUP, "audio_delay_ms", cfg.audio_delay);
+    g_key_file_set_integer(k, GROUP, "pip_size", cfg.pip_size);
+    g_key_file_set_string(k, GROUP, "sizes", cfg.sizes);
+    g_key_file_set_integer(k, GROUP, "size_index", cfg.size_idx);
     cfg_set(&cfg.pl_url[cfg.pl_cur], cfg.playlist_url);
     cfg_set(&cfg.pl_last[cfg.pl_cur], cfg.last_channel);
     cfg_set(&cfg.pl_group[cfg.pl_cur], cfg.group);

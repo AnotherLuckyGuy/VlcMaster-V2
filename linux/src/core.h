@@ -133,4 +133,10 @@ int datefmt_month_first(const char *d_fmt);
 /* « 20:30 » ou « 8:30 PM ». */
 void fmt_hm(int h, int m, int twelve, char *out, size_t cap);
 
+/* ---- Tailles prédéfinies de l'image (touche T) ---------------------------- */
+typedef struct { char label[24]; int w, h; } SizePreset;
+/* « 1080p, 720p, 1280x720 » (virgule, point-virgule ou espace ; « × » accepté) : 1080p = 1920×1080 (16:9,
+   largeur paire).  Tailles hors 64…8192 ignorées.  Renvoie le nombre de tailles (≤ max). */
+int parse_sizes(const char *s, SizePreset *out, int max);
+
 #endif

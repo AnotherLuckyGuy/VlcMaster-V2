@@ -693,3 +693,36 @@ const char *group_for_country(const ChannelList *l, int show_web, const char *cc
     }
     return NULL;
 }
+
+/* ---- Tailles prédéfinies ------------------------------------------------------ */
+int parse_sizes(const char *s, SizePreset *out, int max)
+{
+    int n = 0;
+    if (!s) return 0;
+    while (*s && n < max) {
+        s += strspn(s, ",; \t");
+        size_t len = strcspn(s, ",; \t");
+        if (!len) break;
+        char t[48];
+        size_t k = 0;
+        for (size_t i = 0; i < len && k + 1 < sizeof t; i++) {
+            if ((unsigned char)s[i] == 0xC3 && i + 1 < len && (unsigned char)s[i + 1] == 0x97) { t[k++] = 'x'; i++; }
+            else t[k++] = s[i] == 'X' ? 'x' : s[i];
+        }
+        t[k] = 0;
+        s += len;
+        int w = 0, h = 0, p = k > 1 && (t[k - 1] == 'p' || t[k - 1] == 'P');
+        char end = 0;
+        if (p) {
+            if (sscanf(t, "%d%c", &h, &end) != 2) continue;
+            w = ((h * 16) / 9 + 1) & ~1;
+        } else if (sscanf(t, "%dx%d%c", &w, &h, &end) != 2) continue;
+        if (w < 64 || h < 64 || w > 8192 || h > 8192) continue;
+        if (p) snprintf(out[n].label, sizeof out[n].label, "%dp", h);
+        else snprintf(out[n].label, sizeof out[n].label, "%d\xC3\x97%d", w, h);
+        out[n].w = w;
+        out[n].h = h;
+        n++;
+    }
+    return n;
+}

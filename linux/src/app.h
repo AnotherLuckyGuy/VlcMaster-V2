@@ -53,6 +53,13 @@ typedef struct {
                                                     ":none:" = sans groupe, sinon group-title */
     gboolean show_web;                           /* afficher les liens YouTube, Dailymotion et Twitch */
     gboolean timeshift;                          /* pause en différé (timeshift.c) */
+    gboolean autoplay;                           /* lancer la lecture au démarrage (dernière chaîne ou première de la liste) */
+    gboolean thin;                               /* bordure fine : fenêtre sans barre de titre (B) */
+    int hud_secs;                                /* durée du HUD en secondes, 0 = jamais */
+    int audio_delay;                             /* synchro audio en ms (−10000…10000) */
+    int pip_size;                                /* largeur du PIP en % de l'image (15…50) */
+    char *sizes;                                 /* tailles prédéfinies de l'image (« 1080p, 720p, 1280x720 ») */
+    int size_idx;                                /* dernière taille choisie (T), -1 = aucune */
     /* playlists mémorisées : playlist_url, last_channel et group sont ceux de la playlist pl_cur */
     int pl_cur;
     char *pl_name[NPL], *pl_url[NPL], *pl_epg[NPL], *pl_last[NPL], *pl_group[NPL];
@@ -68,6 +75,7 @@ const char *pl_epg(void);                        /* guide XMLTV choisi pour la p
 char *cfg_tuner_base(void);                      /* « http://hôte[:port] » ou NULL (g_free) */
 char *cfg_path(const char *name);                /* ~/.config/homerun-player/<name> (g_free) */
 char *cfg_rec_dir(void);                         /* dossier des enregistrements (g_free) */
+void app_ui_options_changed(void);               /* bordure fine, synchro audio : appliqués tout de suite */
 
 /* ---- i18n.c ------------------------------------------------------------ */
 void i18n_init(const char *lang);                /* "" = langue du système */

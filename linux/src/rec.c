@@ -601,8 +601,13 @@ static void on_play_clicked(GtkButton *b, gpointer ud)
 static void on_delete_confirmed(gpointer p)
 {
     const char *path = p;
-    if (g_unlink(path) != 0) ui_message(GTK_WINDOW(W.win), T(S_rec_delete_title), g_strerror(errno));
-    else pos_set(path, 0);
+    GFile *f = g_file_new_for_path(path);
+    GError *e = NULL;
+    if (!g_file_trash(f, NULL, &e)) {              /* comme Windows : dans la Corbeille, pas effacé */
+        ui_message(GTK_WINDOW(W.win), T(S_rec_delete_title), e->message);
+        g_error_free(e);
+    } else pos_set(path, 0);
+    g_object_unref(f);
     recs_window_rebuild();
 }
 
