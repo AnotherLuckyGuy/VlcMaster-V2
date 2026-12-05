@@ -149,6 +149,10 @@ int playlist_parse(const char *text, ChannelList *out)
             ch->country = xstrdup(cty);
             ch->web = is_web_link(line);
             ch->gi = -1;
+            ch->orig = xstrdup(name);
+            ch->hidden = 0;
+            ch->order = -1;
+            ch->src = out->n - 1;
             grp[0] = tid[0] = tname[0] = cty[0] = 0;
             num[0] = name[0] = 0;
         }
@@ -163,6 +167,7 @@ void playlist_free(ChannelList *l)
     for (int i = 0; i < l->n; i++) {
         free(l->v[i].num);
         free(l->v[i].name);
+        free(l->v[i].orig);
         free(l->v[i].url);
         free(l->v[i].group);
         free(l->v[i].tvg_id);
@@ -653,7 +658,46 @@ void pick_tvg(const char *lst, const char *cc, char *out, size_t cap)
     }
 }
 
-int ch_listed(const Channel *c, int show_web) { return show_web || !c->web; }
+int ch_listed(const Channel *c, int show_web) { return !c->hidden && (show_web || !c->web); }
+
+/* Même base que Fnv() de la version Windows (1469598103934665603, à laquelle il manque un chiffre par rapport à la
+   base FNV standard) : channels.ini et l'INI de Windows ont ainsi les mêmes clés. */
+unsigned long long url_key(const char *url)
+{
+    unsigned long long h = 1469598103934665603ULL;
+    for (const unsigned char *p = (const unsigned char *)(url ? url : ""); *p; p++) { h ^= *p; h *= 1099511628211ULL; }
+    return h;
+}
+
+void ch_set_name(Channel *c, const char *name)
+{
+    const char *b = name ? name : "";
+    while (*b == ' ' || *b == '\t') b++;
+    size_t n = strlen(b);
+    while (n && (b[n - 1] == ' ' || b[n - 1] == '\t' || b[n - 1] == '\n' || b[n - 1] == '\r')) n--;
+    char *v = n ? malloc(n + 1) : xstrdup(c->orig ? c->orig : "");
+    if (!v) return;
+    if (n) { memcpy(v, b, n); v[n] = 0; }
+    free(c->name);
+    c->name = v;
+}
+
+int ch_renamed(const Channel *c) { return c->orig && c->name && strcmp(c->orig, c->name) != 0; }
+
+static int ch_sort_key(const Channel *c) { return c->order >= 0 ? c->order : 1000000 + c->src; }
+
+static int cmp_order(const void *a, const void *b)
+{
+    const Channel *x = a, *y = b;
+    int ka = ch_sort_key(x), kb = ch_sort_key(y);
+    if (ka != kb) return ka < kb ? -1 : 1;
+    return x->src < y->src ? -1 : x->src > y->src;      /* égalité : ordre de la playlist (tri stable) */
+}
+
+void playlist_apply_order(ChannelList *l)
+{
+    if (l && l->n > 1) qsort(l->v, (size_t)l->n, sizeof *l->v, cmp_order);
+}
 
 const char *ch_group_key(const Channel *c) { return c->group && c->group[0] ? c->group : GRP_NONE; }
 

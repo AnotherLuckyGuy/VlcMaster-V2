@@ -40,6 +40,22 @@ check_updates=false
 show_guide=false
 lang=fr
 EOF
+# chaînes renommée (2 → « Ma Deux », mise en tête) et masquée (5), clés = hash de l'URL comme sous Windows
+key() { python3 -c 'import sys
+h = 1469598103934665603
+for b in sys.argv[1].encode(): h = ((h ^ b) * 1099511628211) % 2**64
+print("%016x" % h)' "$1"; }
+K2=$(key "http://127.0.0.1:$PORT/stream/2.ts"); K5=$(key "http://127.0.0.1:$PORT/stream/5.ts")
+cat > "$XDG_CONFIG_HOME/homerun-player/channels.ini" <<EOF
+[names]
+$K2=Ma Deux
+
+[hidden]
+$K5=true
+
+[order]
+$K2=0
+EOF
 
 export HR_DEBUG=1 GSK_RENDERER=cairo GDK_BACKEND=x11 NO_AT_BRIDGE=1
 # run <journal> <capture> <secondes>
@@ -61,6 +77,8 @@ grep -q "playlist : 6 chaînes" "$OUT/app.log" || { echo "ÉCHEC : playlist non 
 grep -q "images affichées" "$OUT/app.log" || { echo "ÉCHEC : aucune image affichée"; exit 1; }
 grep -q "/stream/2.ts" "$OUT/fake_tuner.log" || { echo "ÉCHEC : dernière chaîne non reprise"; exit 1; }
 grep -q "AC-4 : chaîne" "$OUT/app.log" && { echo "ÉCHEC : chaîne avec son lisible notée comme AC-4"; exit 1; }
+grep -q "chaînes : 1 renommée(s), 1 masquée(s), 1 avec un ordre ; première : Ma Deux" "$OUT/app.log" ||
+  { echo "ÉCHEC : channels.ini (nom, masquage, ordre) non appliqué"; exit 1; }
 echo "Essai de lecture réussi."
 
 # ---- relais AC-4

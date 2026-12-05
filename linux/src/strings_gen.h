@@ -21,6 +21,15 @@ static const char *const STRINGS[S_COUNT][6] = {
     { "« 30 s", "« 30 s", "« 30 s", "« 30 s", "« 30 s", "« 30 s" },   /* btn_back30 */
     { "30 s »", "30 s »", "30 s »", "30 s »", "30 s »", "30 s »" },   /* btn_fwd30 */
     { "Paramètres", "Settings", "Ajustes", "Einstellungen", "Impostazioni", "Definições" },   /* settings */
+    { "Chaînes  (%d, dont %d visibles)", "Channels  (%d, %d visible)", "Canales  (%d, %d visibles)", "Sender  (%d, davon %d sichtbar)", "Canali  (%d, di cui %d visibili)", "Canais  (%d, %d visíveis)" },   /* ch_count */
+    { "▲ Monter", "▲ Move up", "▲ Subir", "▲ Nach oben", "▲ Su", "▲ Subir" },   /* ch_up */
+    { "▼ Descendre", "▼ Move down", "▼ Bajar", "▼ Nach unten", "▼ Giù", "▼ Descer" },   /* ch_down */
+    { "Renommer (F2)", "Rename (F2)", "Cambiar nombre (F2)", "Umbenennen (F2)", "Rinomina (F2)", "Mudar o nome (F2)" },   /* ch_rename */
+    { "Nom d'origine", "Original name", "Nombre original", "Originalname", "Nome originale", "Nome original" },   /* ch_orig */
+    { "Tout afficher", "Show all", "Mostrar todo", "Alle anzeigen", "Mostra tutto", "Mostrar tudo" },   /* ch_showall */
+    { "Renommer…", "Rename…", "Cambiar nombre…", "Umbenennen…", "Rinomina…", "Mudar o nome…" },   /* ch_menu_rename */
+    { "Masquer de la liste", "Hide from the list", "Ocultar de la lista", "Aus der Liste ausblenden", "Nascondi dall'elenco", "Ocultar da lista" },   /* ch_menu_hide */
+    { "Décochez une chaîne pour la masquer de la liste.  Double-clic : regarder ;  F2 : renommer ;  Alt+↑ / Alt+↓ : déplacer.", "Untick a channel to hide it from the list.  Double-click: watch;  F2: rename;  Alt+↑ / Alt+↓: move.", "Desmarque un canal para ocultarlo de la lista.  Doble clic: ver;  F2: cambiar nombre;  Alt+↑ / Alt+↓: mover.", "Sender abwählen, um ihn aus der Liste auszublenden.  Doppelklick: ansehen;  F2: umbenennen;  Alt+↑ / Alt+↓: verschieben.", "Deseleziona un canale per nasconderlo dall'elenco.  Doppio clic: guarda;  F2: rinomina;  Alt+↑ / Alt+↓: sposta.", "Desmarque um canal para o ocultar da lista.  Duplo clique: ver;  F2: mudar o nome;  Alt+↑ / Alt+↓: mover." },   /* ch_help */
     { "Lecture arrêtée.\nEspace ou double-clic sur une chaîne pour reprendre.", "Playback stopped.\nSpace or double-click a channel to resume.", "Reproducción detenida.\nEspacio o doble clic en un canal para reanudar.", "Wiedergabe gestoppt.\nLeertaste oder Doppelklick auf einen Sender zum Fortsetzen.", "Riproduzione fermata.\nSpazio o doppio clic su un canale per riprendere.", "Reprodução parada.\nEspaço ou duplo clique num canal para retomar." },   /* stopped_msg */
     { "Arrêter la lecture  (S)", "Stop playback  (S)", "Detener la reproducción  (S)", "Wiedergabe stoppen  (S)", "Ferma la riproduzione  (S)", "Parar a reprodução  (S)" },   /* menu_stop */
     { "Bordure fine  (B pour revenir)", "Thin border  (B to go back)", "Borde fino  (B para volver)", "Schmaler Rahmen  (B zum Zurückkehren)", "Bordo sottile  (B per tornare)", "Borda fina  (B para voltar)" },   /* thin_on */

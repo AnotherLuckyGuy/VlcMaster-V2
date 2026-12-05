@@ -16,6 +16,11 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
 - **Playlists IPTV** : attributs `group-title`, `tvg-id`, `tvg-name`, `tvg-country` ; menu des groupes au-dessus
   de la liste (premier choix : le groupe du pays de l'utilisateur), liens YouTube / Dailymotion / Twitch masqués
   sauf option (clic droit sur la liste › « ✓ »), flux mort signalé au lieu de réessayer sans fin.
+- **Chaînes à son goût** (⚙ Paramètres › Chaînes, comme l'onglet « Chaînes » de Windows) : toutes les chaînes
+  avec une case (décochée = masquée de la liste), ▲ Monter / ▼ Descendre (Alt+↑/↓), Renommer (F2), Nom d'origine,
+  Tout afficher ; double-clic = regarder.  Aussi au clic droit sur la liste : Renommer…, Masquer de la liste.
+  Enregistré dans `~/.config/homerun-player/channels.ini` ([names] [hidden] [order]), clé = hash FNV-1a de
+  l'adresse du flux comme [Noms] [Masquees] [Ordre] de Windows ; le guide reste relié par le nom d'origine.
 - **5 playlists mémorisées** (⚙ › Lecture, nom libre ; Ctrl+1…5, aussi sur clavier AZERTY) avec, pour chacune,
   un **guide XMLTV** facultatif (adresse ou fichier, `.xml`, `.gz` ou `.zip`), relu toutes les 6 h ; les chaînes
   sont reliées au guide par `tvg-id`, puis par le nom (accents et majuscules ignorés).
@@ -94,12 +99,12 @@ Les mêmes que sous Windows (`?` ou F1 les affiche) :
 | B | Bordure fine / fenêtre normale |
 | T | Taille prédéfinie suivante |
 | Clic droit sur l'image | Menu (retour au direct, stop, bordure fine, tailles…) |
-| Clic droit sur une chaîne | Regarder / enregistrer / encart |
+| Clic droit sur une chaîne | Regarder / enregistrer / encart / renommer / masquer |
+| F2 · Alt+↑ / Alt+↓ | Dans ⚙ Paramètres › Chaînes : renommer · monter / descendre la chaîne choisie |
 
 Différences avec Windows : pas de touche A (premier plan) — GTK 4 ne permet pas de garder une fenêtre au-dessus
 des autres (sous GNOME : Alt+Espace › « Toujours au premier plan ») ; pas de moteur MPC-HC / MPC-BE ni de
-bouton « Télécharger VLC » (libVLC vient des paquets de la distribution) ; renommer / masquer / réordonner les
-chaînes (onglet « Chaînes » de Windows, F2, Alt+↑/↓) pas encore porté.
+bouton « Télécharger VLC » (libVLC vient des paquets de la distribution).
 
 ## Compiler
 

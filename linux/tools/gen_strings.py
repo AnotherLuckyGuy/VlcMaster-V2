@@ -34,6 +34,16 @@ S = {
 "btn_fwd30": ["30 s »", "30 s »", "30 s »", "30 s »", "30 s »", "30 s »"],
 "settings": ["Paramètres", "Settings", "Ajustes", "Einstellungen", "Impostazioni", "Definições"],
 
+# ---- chaînes renommées, masquées, réordonnées (onglet Chaînes de Windows)
+"ch_count": ["Chaînes  (%d, dont %d visibles)", "Channels  (%d, %d visible)", "Canales  (%d, %d visibles)", "Sender  (%d, davon %d sichtbar)", "Canali  (%d, di cui %d visibili)", "Canais  (%d, %d visíveis)"],
+"ch_up": ["▲ Monter", "▲ Move up", "▲ Subir", "▲ Nach oben", "▲ Su", "▲ Subir"],
+"ch_down": ["▼ Descendre", "▼ Move down", "▼ Bajar", "▼ Nach unten", "▼ Giù", "▼ Descer"],
+"ch_rename": ["Renommer (F2)", "Rename (F2)", "Cambiar nombre (F2)", "Umbenennen (F2)", "Rinomina (F2)", "Mudar o nome (F2)"],
+"ch_orig": ["Nom d'origine", "Original name", "Nombre original", "Originalname", "Nome originale", "Nome original"],
+"ch_showall": ["Tout afficher", "Show all", "Mostrar todo", "Alle anzeigen", "Mostra tutto", "Mostrar tudo"],
+"ch_menu_rename": ["Renommer…", "Rename…", "Cambiar nombre…", "Umbenennen…", "Rinomina…", "Mudar o nome…"],
+"ch_menu_hide": ["Masquer de la liste", "Hide from the list", "Ocultar de la lista", "Aus der Liste ausblenden", "Nascondi dall'elenco", "Ocultar da lista"],
+"ch_help": ["Décochez une chaîne pour la masquer de la liste.  Double-clic : regarder ;  F2 : renommer ;  Alt+↑ / Alt+↓ : déplacer.", "Untick a channel to hide it from the list.  Double-click: watch;  F2: rename;  Alt+↑ / Alt+↓: move.", "Desmarque un canal para ocultarlo de la lista.  Doble clic: ver;  F2: cambiar nombre;  Alt+↑ / Alt+↓: mover.", "Sender abwählen, um ihn aus der Liste auszublenden.  Doppelklick: ansehen;  F2: umbenennen;  Alt+↑ / Alt+↓: verschieben.", "Deseleziona un canale per nasconderlo dall'elenco.  Doppio clic: guarda;  F2: rinomina;  Alt+↑ / Alt+↓: sposta.", "Desmarque um canal para o ocultar da lista.  Duplo clique: ver;  F2: mudar o nome;  Alt+↑ / Alt+↓: mover."],
 # ---- parité avec Windows : stop, bordure fine, tailles, réglages
 "stopped_msg": ["Lecture arrêtée.\nEspace ou double-clic sur une chaîne pour reprendre.", "Playback stopped.\nSpace or double-click a channel to resume.", "Reproducción detenida.\nEspacio o doble clic en un canal para reanudar.", "Wiedergabe gestoppt.\nLeertaste oder Doppelklick auf einen Sender zum Fortsetzen.", "Riproduzione fermata.\nSpazio o doppio clic su un canale per riprendere.", "Reprodução parada.\nEspaço ou duplo clique num canal para retomar."],
 "menu_stop": ["Arrêter la lecture  (S)", "Stop playback  (S)", "Detener la reproducción  (S)", "Wiedergabe stoppen  (S)", "Ferma la riproduzione  (S)", "Parar a reprodução  (S)"],

@@ -902,6 +902,118 @@ static void build_list(void)
 
 typedef struct { char *url, *text, *err; } PlJob;
 
+/* ---- Chaînes renommées, masquées, réordonnées ---------------------------------------------------------
+   ~/.config/homerun-player/channels.ini, groupes [names] [hidden] [order] comme [Noms] [Masquees] [Ordre] de
+   Windows : clé = hash FNV-1a de l'URL (« %016llx »), donc valable quelle que soit la playlist. */
+static void ch_prefs_load(void)
+{
+    GKeyFile *k = g_key_file_new();
+    char *path = cfg_path("channels.ini");
+    g_key_file_load_from_file(k, path, G_KEY_FILE_NONE, NULL);
+    g_free(path);
+    for (int i = 0; i < app.ch.n; i++) {
+        Channel *c = &app.ch.v[i];
+        char key[24];
+        g_snprintf(key, sizeof key, "%016llx", url_key(c->url));
+        char *nm = g_key_file_get_string(k, "names", key, NULL);
+        if (nm && *nm) ch_set_name(c, nm);
+        g_free(nm);
+        c->hidden = g_key_file_get_boolean(k, "hidden", key, NULL);
+        GError *e = NULL;
+        int o = g_key_file_get_integer(k, "order", key, &e);
+        if (e) { g_error_free(e); o = -1; }
+        c->order = o;
+    }
+    playlist_apply_order(&app.ch);
+    int nr = 0, nh = 0, no = 0;
+    for (int i = 0; i < app.ch.n; i++) {
+        nr += ch_renamed(&app.ch.v[i]);
+        nh += app.ch.v[i].hidden;
+        no += app.ch.v[i].order >= 0;
+    }
+    if (nr || nh || no)
+        g_message("chaînes : %d renommée(s), %d masquée(s), %d avec un ordre ; première : %s", nr, nh, no,
+                  app.ch.n ? app.ch.v[0].name : "");
+    g_key_file_free(k);
+}
+
+static void ch_prefs_save(void)
+{
+    if (!app.ch.n) return;
+    GKeyFile *k = g_key_file_new();
+    char *path = cfg_path("channels.ini");
+    g_key_file_load_from_file(k, path, G_KEY_FILE_KEEP_COMMENTS, NULL);   /* chaînes des autres playlists gardées */
+    for (int i = 0; i < app.ch.n; i++) {
+        Channel *c = &app.ch.v[i];
+        char key[24];
+        g_snprintf(key, sizeof key, "%016llx", url_key(c->url));
+        if (ch_renamed(c)) g_key_file_set_string(k, "names", key, c->name);
+        else g_key_file_remove_key(k, "names", key, NULL);
+        if (c->hidden) g_key_file_set_boolean(k, "hidden", key, TRUE);
+        else g_key_file_remove_key(k, "hidden", key, NULL);
+        g_key_file_set_integer(k, "order", key, i);
+        c->order = i;
+    }
+    char *dir = g_path_get_dirname(path);
+    g_mkdir_with_parents(dir, 0700);
+    GError *e = NULL;
+    if (!g_key_file_save_to_file(k, path, &e)) {
+        g_warning("channels.ini : %s", e->message);
+        g_error_free(e);
+    }
+    g_free(dir);
+    g_free(path);
+    g_key_file_free(k);
+}
+
+/* Après un changement : enregistré, liste principale, groupes, guide. */
+static void channels_changed(void)
+{
+    ch_prefs_save();
+    rebuild_groups();
+    rebuild_visible();
+    fill_group_dd();
+    build_list();
+    select_row(app.pip_idx >= 0 && app.sound_on_pip ? app.pip_idx : app.cur);
+    guide_window_refresh();
+}
+
+void app_channel_rename(int idx, const char *name)
+{
+    if (idx < 0 || idx >= app.ch.n) return;
+    ch_set_name(&app.ch.v[idx], name);
+    channels_changed();
+}
+
+void app_channel_hide(int idx, gboolean hidden)
+{
+    if (idx < 0 || idx >= app.ch.n || !app.ch.v[idx].hidden == !hidden) return;
+    app.ch.v[idx].hidden = hidden;
+    channels_changed();
+}
+
+void app_channels_show_all(void)
+{
+    for (int i = 0; i < app.ch.n; i++) app.ch.v[i].hidden = 0;
+    channels_changed();
+}
+
+int app_channel_move(int idx, int dir)
+{
+    int t = idx + dir;
+    if (idx < 0 || idx >= app.ch.n || t < 0 || t >= app.ch.n) return -1;
+    Channel tmp = app.ch.v[idx];
+    app.ch.v[idx] = app.ch.v[t];
+    app.ch.v[t] = tmp;
+#define SWAPI(v) do { if ((v) == idx) (v) = t; else if ((v) == t) (v) = idx; } while (0)
+    SWAPI(app.cur);
+    SWAPI(app.last);
+    SWAPI(app.pip_idx);
+#undef SWAPI
+    channels_changed();
+    return t;
+}
+
 static void pl_work(gpointer p)
 {
     PlJob *j = p;
@@ -938,12 +1050,14 @@ static void pl_done(gpointer p)
         app.ch = l;
         app.cur = app.last = -1;
         app.pip_idx = -1;
+        ch_prefs_load();                                /* noms, masquage et ordre choisis par l'utilisateur */
         guide_link(&app.ch, &app.guide);
         rebuild_groups();
         rebuild_visible();
         fill_group_dd();
         fill_pl_dd();
         build_list();
+        settings_channels_refresh();
         g_message("playlist : %d chaînes (%s)", l.n, cfg.playlist_url);
         if (ui.ngrp) g_message("groupes : %d, filtre « %s », %d chaînes affichées", ui.ngrp, cfg.group, ui.nvis);
         if (!l.n) show_status(T(S_playlist_empty));
@@ -1467,6 +1581,12 @@ static GtkWidget *ctx_row;
 static void ctx_play(gpointer p) { app_play(GPOINTER_TO_INT(p) - 1); }
 static void ctx_rec(gpointer p) { rec_menu(ctx_row ? ctx_row : ui.list, GPOINTER_TO_INT(p) - 1); }
 static void ctx_pip(gpointer p) { app_start_pip(GPOINTER_TO_INT(p) - 1); }
+static void ctx_rename(gpointer p) { settings_channels_rename(GPOINTER_TO_INT(p) - 1); }
+static void ctx_hide(gpointer p)
+{
+    app_channel_hide(GPOINTER_TO_INT(p) - 1, TRUE);
+    settings_channels_refresh();
+}
 static void ctx_web(gpointer p)
 {
     (void)p;
@@ -1496,6 +1616,9 @@ static void on_list_click(GtkGestureClick *g, int n, double x, double y, gpointe
         menu_add(m, T(S_ctx_play), ctx_play, d, NULL);
         menu_add(m, T(S_ctx_rec), ctx_rec, d, NULL);
         menu_add(m, T(S_ctx_pip), ctx_pip, d, NULL);
+        menu_add_separator(m);
+        menu_add(m, T(S_ch_menu_rename), ctx_rename, d, NULL);
+        menu_add(m, T(S_ch_menu_hide), ctx_hide, d, NULL);
     }
     if (web) {
         if (k >= 0 && k < ui.nvis) menu_add_separator(m);

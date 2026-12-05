@@ -537,7 +537,8 @@ int guide_link(ChannelList *l, const Guide *g)
             if (c->num && c->num[0]) snprintf(key, sizeof key, "%s", c->num);
             else {
                 int k = 0;
-                while (k < 15 && c->name[k] >= '0' && c->name[k] <= '9') { key[k] = c->name[k]; k++; }
+                const char *nm = c->orig ? c->orig : c->name;      /* nom de la playlist, même renommée */
+                while (k < 15 && nm[k] >= '0' && nm[k] <= '9') { key[k] = nm[k]; k++; }
                 key[k] = 0;
             }
             if (key[0])
@@ -550,7 +551,7 @@ int guide_link(ChannelList *l, const Guide *g)
             if (c->gi < 0) {
                 char nk[2][48];
                 int nn = 0;
-                const char *o = c->name;
+                const char *o = c->orig ? c->orig : c->name;
                 size_t nl = c->num ? strlen(c->num) : 0;           /* « 1 TF1 » (lineup HDHomeRun) → « TF1 » */
                 if (nl && !strncmp(o, c->num, nl) && o[nl] == ' ') o += nl + 1;
                 if (c->tvg_name && c->tvg_name[0]) norm_key(c->tvg_name, nk[nn++], 48);

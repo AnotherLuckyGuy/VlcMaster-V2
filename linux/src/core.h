@@ -20,6 +20,9 @@ typedef struct {
     char *tvg_id, *tvg_name, *country;   /* tvg-id, tvg-name, tvg-country (« FR », « FR;BE »…) */
     int web;              /* lien de page web (YouTube, Dailymotion, Twitch) : souvent illisible par libVLC */
     int gi;               /* chaîne du guide reliée (guide_link), -1 si aucune */
+    char *orig;           /* nom donné par la playlist (name peut être renommé par l'utilisateur) */
+    int hidden;           /* masquée de la liste (⚙ Paramètres › Chaînes, clic droit › Masquer) */
+    int order, src;       /* ordre choisi par l'utilisateur (-1 = aucun), position dans la playlist */
 } Channel;
 typedef struct {
     Channel *v; int n;
@@ -39,7 +42,12 @@ int is_web_link(const char *url);                 /* youtube.com, youtu.be, dail
 /* Guide parmi une liste url-tvg « a,b,c » : seule adresse, sinon celle du pays cc (« …_FR1.xml.gz »), sinon "". */
 void pick_tvg(const char *lst, const char *cc, char *out, size_t cap);
 #define GRP_NONE "\x01"                           /* clé des chaînes sans groupe */
-int ch_listed(const Channel *c, int show_web);    /* dans la liste (hors filtre de groupe) ? */
+int ch_listed(const Channel *c, int show_web);    /* dans la liste (hors filtre de groupe) ?  Pas si masquée. */
+/* ---- Chaînes renommées, masquées, réordonnées (comme Windows : clés = hash de l'URL) ---- */
+unsigned long long url_key(const char *url);      /* FNV-1a 64 bits de l'URL (« %016llx » dans channels.ini) */
+void ch_set_name(Channel *c, const char *name);   /* nouveau nom (espaces retirés) ; vide = nom d'origine */
+int ch_renamed(const Channel *c);                 /* nom différent de celui de la playlist ? */
+void playlist_apply_order(ChannelList *l);        /* tri : ordre choisi, sinon ordre de la playlist (stable) */
 const char *ch_group_key(const Channel *c);        /* group-title, ou GRP_NONE */
 /* Groupes de la playlist (ordre d'apparition), parmi les chaînes listées ; 0 groupe (pas de filtre) s'il y en a
    moins de 2 ou aucun nommé.  keys : tableau de pointeurs vers les group-title (ou GRP_NONE), à libérer (free). */

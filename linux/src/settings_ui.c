@@ -11,6 +11,8 @@ static struct {
     gboolean pl_lock;
     GtkWidget *ts;                          /* pause en différé (timeshift.c) */
     GtkWidget *autoplay, *delay, *hud, *pipsz, *thin, *sizes;   /* parité avec Windows */
+    GtkWidget *chlist, *chhdr;              /* chaînes : masquer, renommer, réordonner */
+    gboolean ch_lock;
     GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
     GtkWidget *ac4, *ac4_dl, *ac4_info;     /* son des chaînes ATSC 3.0 (ac4.c) */
     gboolean ac4_lock;
@@ -71,6 +73,216 @@ static GtkWidget *sw_new(gboolean on)
     GtkWidget *s = gtk_switch_new();
     gtk_switch_set_active(GTK_SWITCH(s), on);
     return s;
+}
+
+/* ---- Chaînes : liste de toutes les chaînes (case = visible), ▲ ▼, renommer, nom d'origine, tout afficher ---- */
+static int ch_sel(void)
+{
+    GtkListBoxRow *r = S.chlist ? gtk_list_box_get_selected_row(GTK_LIST_BOX(S.chlist)) : NULL;
+    return r ? gtk_list_box_row_get_index(r) : -1;
+}
+
+static void ch_header(void)
+{
+    if (!S.chhdr) return;
+    int vis = 0;
+    for (int i = 0; i < app.ch.n; i++) vis += !app.ch.v[i].hidden;
+    char *t = TF(S_ch_count, app.ch.n, vis);
+    gtk_label_set_text(GTK_LABEL(S.chhdr), t);
+    g_free(t);
+}
+
+static void on_ch_toggled(GtkCheckButton *b, gpointer ud)
+{
+    if (S.ch_lock) return;
+    app_channel_hide(GPOINTER_TO_INT(ud), !gtk_check_button_get_active(b));
+    ch_header();
+}
+
+static void ch_fill(int sel)
+{
+    if (!S.chlist) return;
+    S.ch_lock = TRUE;
+    gtk_list_box_remove_all(GTK_LIST_BOX(S.chlist));
+    for (int i = 0; i < app.ch.n; i++) {
+        const Channel *c = &app.ch.v[i];
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *cb = gtk_check_button_new();
+        gtk_check_button_set_active(GTK_CHECK_BUTTON(cb), !c->hidden);
+        g_signal_connect(cb, "toggled", G_CALLBACK(on_ch_toggled), GINT_TO_POINTER(i));
+        gtk_box_append(GTK_BOX(row), cb);
+        char n[16];
+        if (!*c->num) g_snprintf(n, sizeof n, "%d", i + 1);
+        GtkWidget *num = gtk_label_new(*c->num ? c->num : n);
+        gtk_label_set_width_chars(GTK_LABEL(num), 5);
+        gtk_label_set_xalign(GTK_LABEL(num), 1);
+        gtk_box_append(GTK_BOX(row), num);
+        GtkWidget *nm = gtk_label_new(c->name);
+        gtk_label_set_xalign(GTK_LABEL(nm), 0);
+        gtk_label_set_ellipsize(GTK_LABEL(nm), PANGO_ELLIPSIZE_END);
+        gtk_widget_set_hexpand(nm, TRUE);
+        if (c->hidden) gtk_widget_add_css_class(nm, "dim-label");
+        gtk_box_append(GTK_BOX(row), nm);
+        GtkWidget *u = gtk_label_new(ch_renamed(c) ? c->orig : c->url);    /* nom d'origine si renommée */
+        gtk_label_set_ellipsize(GTK_LABEL(u), PANGO_ELLIPSIZE_MIDDLE);
+        gtk_label_set_max_width_chars(GTK_LABEL(u), 28);
+        gtk_widget_add_css_class(u, "dim-label");
+        gtk_box_append(GTK_BOX(row), u);
+        gtk_list_box_append(GTK_LIST_BOX(S.chlist), row);
+    }
+    GtkListBoxRow *r = sel >= 0 ? gtk_list_box_get_row_at_index(GTK_LIST_BOX(S.chlist), sel) : NULL;
+    if (r) {
+        gtk_list_box_select_row(GTK_LIST_BOX(S.chlist), r);
+        gtk_widget_grab_focus(GTK_WIDGET(r));
+    }
+    ch_header();
+    S.ch_lock = FALSE;
+}
+
+/* la liste est refaite hors des signaux de ses propres lignes */
+static int ch_pending_sel = -1;
+static guint ch_idle;
+
+static gboolean ch_fill_idle(gpointer p)
+{
+    (void)p;
+    ch_idle = 0;
+    ch_fill(ch_pending_sel);
+    return G_SOURCE_REMOVE;
+}
+
+static void ch_refill(int sel)
+{
+    ch_pending_sel = sel;
+    if (!ch_idle) ch_idle = g_idle_add(ch_fill_idle, NULL);
+}
+
+void settings_channels_refresh(void) { if (S.chlist) ch_refill(ch_sel()); }
+
+static void on_rename_activate(GtkEntry *e, gpointer ud)
+{
+    int i = GPOINTER_TO_INT(ud);
+    app_channel_rename(i, gtk_editable_get_text(GTK_EDITABLE(e)));
+    gtk_window_destroy(GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(e))));
+    ch_refill(i);
+}
+
+/* F2 : petite fenêtre avec le nom ; Entrée = valider (vide = nom d'origine), Échap = annuler. */
+static void rename_dialog(int i)
+{
+    if (i < 0 || i >= app.ch.n) return;
+    GtkWidget *w = ui_window(T(S_ch_menu_rename), 380, -1);
+    if (S.win) gtk_window_set_transient_for(GTK_WINDOW(w), GTK_WINDOW(S.win));
+    gtk_window_set_modal(GTK_WINDOW(w), TRUE);
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(w), TRUE);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_set_margin_start(box, 14);
+    gtk_widget_set_margin_end(box, 14);
+    gtk_widget_set_margin_top(box, 12);
+    gtk_widget_set_margin_bottom(box, 12);
+    char *o = g_strdup_printf("%s : %s", T(S_ch_orig), app.ch.v[i].orig ? app.ch.v[i].orig : "");
+    GtkWidget *l = gtk_label_new(o);
+    g_free(o);
+    gtk_label_set_xalign(GTK_LABEL(l), 0);
+    gtk_widget_add_css_class(l, "dim-label");
+    gtk_box_append(GTK_BOX(box), l);
+    GtkWidget *e = gtk_entry_new();
+    gtk_editable_set_text(GTK_EDITABLE(e), app.ch.v[i].name);
+    gtk_entry_set_max_length(GTK_ENTRY(e), 120);
+    g_signal_connect(e, "activate", G_CALLBACK(on_rename_activate), GINT_TO_POINTER(i));
+    gtk_box_append(GTK_BOX(box), e);
+    gtk_window_set_child(GTK_WINDOW(w), box);
+    gtk_window_present(GTK_WINDOW(w));
+    gtk_widget_grab_focus(e);
+    gtk_editable_select_region(GTK_EDITABLE(e), 0, -1);
+}
+
+static void ch_move(int dir)
+{
+    int t = app_channel_move(ch_sel(), dir);
+    if (t >= 0) ch_refill(t);
+}
+
+static void on_ch_up(GtkButton *b, gpointer ud) { (void)b; (void)ud; ch_move(-1); }
+static void on_ch_down(GtkButton *b, gpointer ud) { (void)b; (void)ud; ch_move(1); }
+static void on_ch_rename(GtkButton *b, gpointer ud) { (void)b; (void)ud; rename_dialog(ch_sel()); }
+static void on_ch_orig(GtkButton *b, gpointer ud)
+{
+    (void)b; (void)ud;
+    int s = ch_sel();
+    if (s < 0) return;
+    app_channel_rename(s, "");
+    ch_refill(s);
+}
+static void on_ch_showall(GtkButton *b, gpointer ud)
+{
+    (void)b; (void)ud;
+    app_channels_show_all();
+    ch_refill(ch_sel());
+}
+
+static void on_ch_activated(GtkListBox *lb, GtkListBoxRow *r, gpointer ud)
+{
+    (void)lb; (void)ud;
+    app_play(gtk_list_box_row_get_index(r));
+}
+
+static gboolean on_ch_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType st, gpointer ud)
+{
+    (void)c; (void)code; (void)ud;
+    if (kv == GDK_KEY_F2) { rename_dialog(ch_sel()); return TRUE; }
+    if ((st & GDK_ALT_MASK) && (kv == GDK_KEY_Up || kv == GDK_KEY_KP_Up)) { ch_move(-1); return TRUE; }
+    if ((st & GDK_ALT_MASK) && (kv == GDK_KEY_Down || kv == GDK_KEY_KP_Down)) { ch_move(1); return TRUE; }
+    return FALSE;
+}
+
+static void add_channels_section(GtkWidget *grid)
+{
+    S.chhdr = gtk_label_new("");
+    gtk_widget_add_css_class(S.chhdr, "heading");
+    gtk_label_set_xalign(GTK_LABEL(S.chhdr), 0);
+    gtk_widget_set_margin_top(S.chhdr, 14);
+    gtk_grid_attach(GTK_GRID(grid), S.chhdr, 0, row_n++, 2, 1);
+    GtkWidget *h = gtk_label_new(T(S_ch_help));
+    gtk_label_set_xalign(GTK_LABEL(h), 0);
+    gtk_label_set_wrap(GTK_LABEL(h), TRUE);
+    gtk_widget_add_css_class(h, "dim-label");
+    gtk_grid_attach(GTK_GRID(grid), h, 0, row_n++, 2, 1);
+    GtkWidget *sw = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(sw), 300);
+    gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(sw), TRUE);
+    S.chlist = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(S.chlist), GTK_SELECTION_SINGLE);
+    gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(S.chlist), FALSE);
+    g_signal_connect(S.chlist, "row-activated", G_CALLBACK(on_ch_activated), NULL);
+    GtkEventController *k = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(k, GTK_PHASE_CAPTURE);
+    g_signal_connect(k, "key-pressed", G_CALLBACK(on_ch_key), NULL);
+    gtk_widget_add_controller(S.chlist, k);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), S.chlist);
+    gtk_widget_set_hexpand(sw, TRUE);
+    gtk_grid_attach(GTK_GRID(grid), sw, 0, row_n++, 2, 1);
+    GtkWidget *br = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    struct { int s; GCallback cb; } bt[] = {
+        { S_ch_up, G_CALLBACK(on_ch_up) }, { S_ch_down, G_CALLBACK(on_ch_down) }, { S_ch_rename, G_CALLBACK(on_ch_rename) },
+        { S_ch_orig, G_CALLBACK(on_ch_orig) }, { S_ch_showall, G_CALLBACK(on_ch_showall) } };
+    for (size_t i = 0; i < G_N_ELEMENTS(bt); i++) {
+        GtkWidget *b = gtk_button_new_with_label(T(bt[i].s));
+        g_signal_connect(b, "clicked", bt[i].cb, NULL);
+        gtk_box_append(GTK_BOX(br), b);
+    }
+    gtk_grid_attach(GTK_GRID(grid), br, 0, row_n++, 2, 1);
+    ch_fill(app.cur);
+}
+
+/* Clic droit › Renommer… sur la liste principale : Paramètres ouverts sur la chaîne, renommage proposé. */
+void settings_channels_rename(int idx)
+{
+    settings_window_show();
+    if (!S.chlist || idx < 0 || idx >= app.ch.n) return;
+    ch_fill(idx);
+    rename_dialog(idx);
 }
 
 static GtkWidget *spin_new(int lo, int hi, int step, int val)
@@ -489,6 +701,8 @@ void settings_window_show(void)
     gtk_label_set_xalign(GTK_LABEL(S.upd_status), 0);
     gtk_box_append(GTK_BOX(ur), S.upd_status);
     gtk_grid_attach(GTK_GRID(grid), ur, 1, row_n++, 1, 1);
+
+    add_channels_section(grid);
 
     settings_ac4_refresh();
     gtk_window_present(GTK_WINDOW(S.win));

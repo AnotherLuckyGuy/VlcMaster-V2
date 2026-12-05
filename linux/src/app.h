@@ -76,6 +76,11 @@ char *cfg_tuner_base(void);                      /* « http://hôte[:port] » ou
 char *cfg_path(const char *name);                /* ~/.config/homerun-player/<name> (g_free) */
 char *cfg_rec_dir(void);                         /* dossier des enregistrements (g_free) */
 void app_ui_options_changed(void);               /* bordure fine, synchro audio : appliqués tout de suite */
+/* chaînes renommées / masquées / réordonnées (channels.ini, clés = hash de l'URL comme sous Windows) */
+void app_channel_rename(int idx, const char *name);   /* name vide = nom d'origine */
+void app_channel_hide(int idx, gboolean hidden);
+void app_channels_show_all(void);
+int app_channel_move(int idx, int dir);          /* dir = -1 / +1 ; nouvelle position, -1 si impossible */
 
 /* ---- i18n.c ------------------------------------------------------------ */
 void i18n_init(const char *lang);                /* "" = langue du système */
@@ -216,6 +221,8 @@ void tuner_check_firmware(void);
 /* ---- settings_ui.c ----------------------------------------------------- */
 void settings_window_show(void);
 void settings_ac4_refresh(void);
+void settings_channels_refresh(void);           /* liste de la section Chaînes (si la fenêtre est ouverte) */
+void settings_channels_rename(int idx);         /* ouvre ⚙ Paramètres et le renommage de la chaîne idx */
 void settings_playlist_changed(const char *status);   /* adresse adoptée par la détection */                 /* état de l'option AC-4, si la fenêtre est ouverte */
 
 /* ---- update.c ---------------------------------------------------------- */

@@ -459,6 +459,34 @@ static void test_sizes(void)
     CHECK(parse_sizes("480p", ps, 8) == 1 && ps[0].w == 854);
 }
 
+static void test_channel_prefs(void)
+{
+    CHECK(url_key("") == 1469598103934665603ULL);
+    CHECK(url_key("a") == 0x44bd8ad473cd9906ULL);   /* même base que Fnv() de Windows (1469598103934665603, pas la base FNV standard) */
+    const char *m3u = "#EXTM3U\n#EXTINF:-1,2 France 2\nhttp://t/2\n#EXTINF:-1,3 France 3\nhttp://t/3\n"
+                      "#EXTINF:-1,5 France 5\nhttp://t/5\n#EXTINF:-1,6 M6\nhttp://t/6\n";
+    ChannelList l;
+    CHECK(playlist_parse(m3u, &l) == 4);
+    CHECKS(l.v[0].orig, "2 France 2");
+    CHECK(l.v[3].src == 3 && l.v[3].order == -1 && !l.v[3].hidden);
+    ch_set_name(&l.v[1], "  Ma Trois  ");
+    CHECKS(l.v[1].name, "Ma Trois");
+    CHECK(ch_renamed(&l.v[1]) && !ch_renamed(&l.v[0]));
+    ch_set_name(&l.v[1], "   ");
+    CHECKS(l.v[1].name, "3 France 3");
+    CHECK(!ch_renamed(&l.v[1]));
+    l.v[1].hidden = 1;
+    CHECK(!ch_listed(&l.v[1], 1) && ch_listed(&l.v[0], 0));
+    l.v[3].order = 0;                     /* M6 en tête, France 5 en deuxième, les autres dans l'ordre */
+    l.v[2].order = 1;
+    playlist_apply_order(&l);
+    CHECKS(l.v[0].url, "http://t/6");
+    CHECKS(l.v[1].url, "http://t/5");
+    CHECKS(l.v[2].url, "http://t/2");
+    CHECKS(l.v[3].url, "http://t/3");
+    playlist_free(&l);
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -487,6 +515,7 @@ int main(int argc, char **argv)
     test_iptv();
     test_xmltv();
     test_sizes();
+    test_channel_prefs();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);
