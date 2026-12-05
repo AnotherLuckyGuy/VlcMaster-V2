@@ -568,6 +568,49 @@ static void SaveConfig(void)
 }
 
 /* Noms, masquage et ordre des chaînes, indexés par hash d'URL. */
+static int CmpU64(const void *a, const void *b)
+{
+    unsigned long long x = *(const unsigned long long *)a, y = *(const unsigned long long *)b;
+    return x < y ? -1 : x > y;
+}
+
+/* Réécrit une section [Noms] / [Masquees] / [Ordre] : les entrées des chaînes de la playlist
+   courante sont remplacées par cur (« clé=valeur\0… », fin en end), celles des autres playlists
+   mémorisées sont gardées. */
+static void MergeSection(const wchar_t *sec, const wchar_t *cur, const wchar_t *end)
+{
+    unsigned long long *keys = (unsigned long long *)malloc(sizeof *keys * (size_t)(g_nch ? g_nch : 1));
+    DWORD cap = 1 << 16, n;
+    wchar_t *old = NULL;
+    for (;;) {                                   /* section actuelle, agrandie si besoin */
+        free(old); old = (wchar_t *)malloc(cap * sizeof(wchar_t));
+        if (!old) break;
+        n = GetPrivateProfileSectionW(sec, old, cap, g_ini);
+        if (n < cap - 2) break;
+        cap *= 4;
+    }
+    size_t curLen = (size_t)(end - cur), oldLen = old ? wcslen(old) : 0;
+    wchar_t *out = (wchar_t *)malloc((curLen + cap + 2) * sizeof(wchar_t));
+    if (!keys || !old || !out) {
+        free(keys); free(old); free(out);
+        WritePrivateProfileSectionW(sec, cur, g_ini);
+        return;
+    }
+    (void)oldLen;
+    for (int i = 0; i < g_nch; i++) keys[i] = g_ch[i].key;
+    qsort(keys, (size_t)g_nch, sizeof *keys, CmpU64);
+    wchar_t *o = out;
+    for (const wchar_t *p = old; *p; p += wcslen(p) + 1) {
+        unsigned long long k = wcstoull(p, NULL, 16);
+        if (bsearch(&k, keys, (size_t)g_nch, sizeof *keys, CmpU64)) continue;   /* chaîne de cette playlist */
+        size_t l = wcslen(p) + 1; memcpy(o, p, l * sizeof(wchar_t)); o += l;
+    }
+    memcpy(o, cur, curLen * sizeof(wchar_t)); o += curLen;
+    *o = 0;
+    WritePrivateProfileSectionW(sec, out, g_ini);
+    free(keys); free(old); free(out);
+}
+
 static void SaveChannels(void)
 {
     if (!g_nch) return;
@@ -583,9 +626,9 @@ static void SaveChannels(void)
         if (c->hidden)                ph += swprintf(ph, cap - (size_t)(ph - hd), L"%016llx=1", c->key) + 1;
         po += swprintf(po, cap - (size_t)(po - od), L"%016llx=%d", c->key, i) + 1;
     }
-    WritePrivateProfileSectionW(L"Noms", nm, g_ini);
-    WritePrivateProfileSectionW(L"Masquees", hd, g_ini);
-    WritePrivateProfileSectionW(L"Ordre", od, g_ini);
+    MergeSection(L"Noms", nm, pn);
+    MergeSection(L"Masquees", hd, ph);
+    MergeSection(L"Ordre", od, po);
     free(nm); free(hd); free(od);
 }
 
