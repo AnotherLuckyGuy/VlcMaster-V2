@@ -139,7 +139,8 @@ static GSubprocess *spawn(const char *url)
     GError *e = NULL;
     GSubprocess *p = g_subprocess_launcher_spawn(l, &e, exe, "-hide_banner", "-nostdin", "-loglevel", "warning",
         "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000", "-i", url,
-        "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1", NULL);
+        "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-ar", "48000",
+        "-f", "mpegts", "pipe:1", NULL);
     if (!p) {
         g_warning("ffmpeg AC-4 : %s", e ? e->message : "?");
         if (e) g_error_free(e);

@@ -57,10 +57,11 @@ jobs:
             --disable-debug --disable-doc --disable-autodetect --disable-everything \
             --enable-ffmpeg --disable-ffplay --disable-ffprobe \
             --enable-network --enable-protocol=http,tcp,file,pipe \
+            --enable-indev=lavfi \
             --enable-demuxer=mpegts --enable-muxer=mpegts \
             --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
-            --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
-            --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format \
+            --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3,pcm_s16le --enable-encoder=ac3 \
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,ardftsrc,asf2sf,aformat,anull,null,format,sine \
             --extra-ldflags=-static --pkg-config-flags=--static"
           echo "$OPTS" | tr -s ' ' > configure-options.txt
           docker run --rm -v "$PWD:/w" -w /w/lrm -e OPTS="$OPTS" "$ALPINE" sh -euc '
@@ -82,6 +83,16 @@ jobs:
           $F -hide_banner -decoders > dec.txt 2>&1 || true
           cat dec.txt
           grep -iq " ac4 " dec.txt
+          $F -hide_banner -filters > filters.txt 2>&1
+          grep -Eq '[[:space:]]ardftsrc[[:space:]]' filters.txt
+          grep -Eq '[[:space:]]asf2sf[[:space:]]' filters.txt
+          # librempeg's audio converters must handle the AC-4 rate and AC-3 sample format.
+          $F -hide_banner -loglevel warning -f lavfi -i "sine=frequency=440:sample_rate=46034" \
+            -t 2 -c:a ac3 -b:a 384k -ar 48000 -f mpegts resample.ts
+          ffprobe -hide_banner -loglevel error -select_streams a:0 \
+            -show_entries stream=codec_name,sample_rate -of default=noprint_wrappers=1 resample.ts | tee resample.txt
+          grep -q '^codec_name=ac3$' resample.txt
+          grep -q '^sample_rate=48000$' resample.txt
           # même chaîne de traitement que l'appli : flux lu en HTTP, image copiée, son converti en AC-3, sortie sur pipe
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i sine=f=440 \
             -t 4 -c:v libx264 -c:a aac -f mpegts in.ts
@@ -89,7 +100,7 @@ jobs:
           SRV=$!
           sleep 1
           $F -hide_banner -nostdin -loglevel warning -fflags +genpts+discardcorrupt -probesize 5000000 \
-            -analyzeduration 3000000 -i http://127.0.0.1:8765/in.ts -map 0:v:0? -map 0:a? -c:v copy -c:a ac3 -b:a 384k \
+            -analyzeduration 3000000 -i http://127.0.0.1:8765/in.ts -map 0:v:0? -map 0:a? -c:v copy -c:a ac3 -b:a 384k -ar 48000 \
             -f mpegts pipe:1 > out.ts
           kill $SRV
           ffprobe -hide_banner -loglevel error -show_entries stream=codec_name -of csv=p=0 out.ts | tee probe.txt
