@@ -233,6 +233,7 @@ MAC = {
 "timefmt_system": ["Celui du système (automatique)", "System setting (automatic)", "El del sistema (automático)", "Wie im System (automatisch)", "Quello del sistema (automatico)", "O do sistema (automático)"],
 "timefmt_24": ["24 heures (20:30)", "24-hour (20:30)", "24 horas (20:30)", "24 Stunden (20:30)", "24 ore (20:30)", "24 horas (20:30)"],
 "timefmt_12": ["12 heures (8:30 PM)", "12-hour (8:30 PM)", "12 horas (8:30 PM)", "12 Stunden (8:30 PM)", "12 ore (8:30 PM)", "12 horas (8:30 PM)"],
+"net_unexpected": ["réponse inattendue (%1$d octets) : %2$s", "unexpected response (%1$d bytes): %2$s", "respuesta inesperada (%1$d bytes): %2$s", "unerwartete Antwort (%1$d Bytes): %2$s", "risposta inattesa (%1$d byte): %2$s", "resposta inesperada (%1$d bytes): %2$s"],
 "pl_empty": ["(vide)", "(empty)", "(vacía)", "(leer)", "(vuota)", "(vazia)"],
 "pl_n": ["Playlist %d", "Playlist %d", "Lista %d", "Playlist %d", "Playlist %d", "Lista %d"],
 "set_pl": ["Playlist :", "Playlist:", "Lista:", "Playlist:", "Playlist:", "Lista:"],

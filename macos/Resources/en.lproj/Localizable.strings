@@ -197,6 +197,7 @@
 "timefmt_system" = "System setting (automatic)";
 "timefmt_24" = "24-hour (20:30)";
 "timefmt_12" = "12-hour (8:30 PM)";
+"net_unexpected" = "unexpected response (%1$ld bytes): %2$@";
 "pl_empty" = "(empty)";
 "pl_n" = "Playlist %ld";
 "set_pl" = "Playlist:";

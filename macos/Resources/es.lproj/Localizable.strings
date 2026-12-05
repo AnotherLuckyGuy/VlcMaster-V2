@@ -197,6 +197,7 @@
 "timefmt_system" = "El del sistema (automático)";
 "timefmt_24" = "24 horas (20:30)";
 "timefmt_12" = "12 horas (8:30 PM)";
+"net_unexpected" = "respuesta inesperada (%1$ld bytes): %2$@";
 "pl_empty" = "(vacía)";
 "pl_n" = "Lista %ld";
 "set_pl" = "Lista:";

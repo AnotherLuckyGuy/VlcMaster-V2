@@ -128,6 +128,20 @@ public struct GuideData {
 public enum Guide {
     public static var apiBase = "https://api.hdhomerun.com/api/guide.php"
 
+    /** Service guide de SiliconDust en IPv4 (voir NetIPv4) ; autre adresse, ou IPv4 injoignable : URLSession. */
+    static func fetch(_ url: String) async throws -> Data {
+        if url.contains("://api.hdhomerun.com/") {
+            do {
+                return try await NetIPv4.get(url, timeout: 15)
+            } catch let e as NetError {
+                throw e                              // réponse HTTP reçue : pas de nouvel essai
+            } catch {
+                // pas d'IPv4 utilisable : requête ordinaire
+            }
+        }
+        return try await Net.request(url, timeout: 15)
+    }
+
     public static func load(base: String) async throws -> GuideData {
         let auth: String
         do {
@@ -147,7 +161,10 @@ public enum Guide {
             if start > 0 { url += "&Start=\(start)" }
             let arr: [[String: Any]]
             do {
-                guard let a = try await Net.getJSON(url, timeout: 15) as? [[String: Any]] else { throw NetError.badJSON }
+                let d = try await fetch(url)
+                guard let a = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] else {
+                    throw NetError.unexpectedReply(d)   // ce n'est pas un guide : son début est affiché
+                }
                 arr = a
             } catch {
                 if g.channels.isEmpty { firstError = error }

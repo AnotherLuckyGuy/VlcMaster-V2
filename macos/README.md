@@ -19,7 +19,9 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   quand la souris bouge), reprise de la dernière chaîne, nouvelle tentative automatique si le flux coupe
   (5 essais, puis message « tous les tuners sont peut-être occupés »).
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages enchaînées
-  avec `&Start=` jusqu'à ~24 h ; grille horaire (colonne des chaînes et heures fixes) ; un clic sur une chaîne (colonne de gauche) la lance ;
+  avec `&Start=` jusqu'à ~24 h, en **IPv4** (framework Network : en IPv6, que macOS préfère, le service ne reconnaît
+  pas le tuner ; si l'IPv4 est injoignable, requête ordinaire) ; une réponse qui n'est pas un guide est affichée
+  (« réponse inattendue (N octets) : début… ») ; grille horaire (colonne des chaînes et heures fixes) ; un clic sur une chaîne (colonne de gauche) la lance ;
   une case → détails,
   Regarder, Enregistrer (émission en cours) ou Programmer l'enregistrement (émission à venir).
 - **Langues** (L = menu, V = audio suivant, U = sous-titres suivants) : VF, VO (`qaa`), audiodescription

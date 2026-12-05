@@ -33,6 +33,7 @@ enum L10n {
         }
         if lang.count > 2 { lang = String(lang.prefix(2)) }
         TimeFormat.mode = Prefs.timeFormat
+        NetError.unexpectedFormat = L("net_unexpected")
     }
 }
 
