@@ -23,6 +23,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let updChk = NSButton(checkboxWithTitle: L("set_updchk"), target: nil, action: nil)
     private let discInfo = UI.label("", size: 11)
     private var discBtn: NSButton!
+    private let hud = NSPopUpButton()
+    private let hudValues = [0, 2, 4, 6, 10]
     private let tsChk = NSButton(checkboxWithTitle: L("set_ts"), target: nil, action: nil)
     private let ac4Chk = NSButton(checkboxWithTitle: L("set_ac4"), target: nil, action: nil)
     private let ac4Info = UI.label("", size: 11)
@@ -94,6 +96,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         margin.addItems(withTitles: marginValues.map { "\($0) min" })
         lang.addItems(withTitles: [L("lang_system_0"), "Français", "English", "Español", "Deutsch", "Italiano", "Português"])
         timeFmt.addItems(withTitles: [L("timefmt_system"), L("timefmt_24"), L("timefmt_12")])
+        hud.addItems(withTitles: hudValues.map { "\($0) s" })
         recDir.lineBreakMode = .byTruncatingMiddle
         recDir.widthAnchor.constraint(equalToConstant: 230).isActive = true
         let dirRow = NSStackView(views: [recDir, UI.button(L("set_choose"), self, #selector(chooseDir))])
@@ -131,6 +134,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             row(L("set_lang"), lang),
             help(L("set_lang_restart")),
             row(L("set_timefmt"), timeFmt),
+            row(L("set_hud"), hud),
             section(L("set_cat_ac4")),
             ac4Chk,
             ac4Info,
@@ -179,6 +183,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         timeFmt.selectItem(at: Prefs.timeFormat)
         updChk.state = Prefs.checkUpdates ? .on : .off
         tsChk.state = Prefs.timeshift ? .on : .off
+        hud.selectItem(at: hudValues.firstIndex(of: Prefs.hudSeconds) ?? 2)
         ac4Refresh()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
@@ -327,6 +332,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         Prefs.checkUpdates = updChk.state == .on
         Prefs.timeshift = tsChk.state == .on
+        Prefs.hudSeconds = hudValues[max(0, hud.indexOfSelectedItem)]
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         let mw = AppDelegate.shared.mainWC!
         let plChanged = oldURL != Prefs.playlistURL || oldCur != Prefs.plCur

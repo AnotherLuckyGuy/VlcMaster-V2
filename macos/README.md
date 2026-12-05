@@ -24,13 +24,18 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   (« réponse inattendue (N octets) : début… ») ; grille horaire (colonne des chaînes et heures fixes) ; un clic sur une chaîne (colonne de gauche) la lance ;
   une case → détails,
   Regarder, Enregistrer (émission en cours) ou Programmer l'enregistrement (émission à venir).
+- **Image** : molette = volume ; Espace = pause / lecture ; I = incrustation (chaîne, programme, heure,
+  résolution, volume) ; durée de l'incrustation au zapping et au volume réglable (⚙ › Interface, 0 = aucune) ;
+  clic droit = retour au direct, langues, format d'image, désentrelacement, PIP, plein écran.
 - **Langues** (L = menu, V = audio suivant, U = sous-titres suivants) : VF, VO (`qaa`), audiodescription
   (`qad`), sous-titres DVB ; le choix est mémorisé et réappliqué sur les autres chaînes.
 - **Enregistrement** (R) : copie du flux en `.ts` « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts », jusqu'à la fin
   de l'émission + marge, 30 min…3 h ou sans limite ; nouvelles tentatives si le flux coupe ; la mise en veille
   est empêchée pendant l'enregistrement. Liste (E) : arrêter, lire avec reprise de la position, lire depuis le
   début, mettre à la corbeille (récupérable), ouvrir le dossier. Dossier par défaut : `~/Movies/HomeRun Player`
-  (modifiable dans ⚙). Les enregistrements programmés démarrent si l'appli est ouverte à l'heure prévue.
+  (modifiable dans ⚙). Les enregistrements programmés démarrent 1 min avant si l'appli est ouverte (elle peut être réduite) ;
+  tant qu'une programmation attend, la mise en veille automatique est bloquée ; une émission manquée (appli fermée,
+  ordinateur en veille) est signalée, au démarrage suivant le cas échéant ; quitter demande confirmation.
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; cliquer une image lui donne le son ; inverser
   (double-clic sur l'encart), déplacer, fermer. « Fenêtre flottante » : l'image principale passe dans une
   petite fenêtre toujours au-dessus, sur tous les espaces (voir limites).

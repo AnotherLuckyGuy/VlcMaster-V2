@@ -142,6 +142,8 @@ enum Prefs {
     }
     /** Son ATSC 3.0 : chaînes AC-4 relues par ffmpeg (voir Ac4Support.swift). */
     static var ac4: Bool { get { b("ac4", false) } set { d.set(newValue, forKey: "ac4") } }
+    /** Durée de l'incrustation au zapping et au volume (0 = aucune ; la touche I l'affiche quand même). */
+    static var hudSeconds: Int { get { i("hud_seconds", 4) } set { d.set(newValue, forKey: "hud_seconds") } }
     /** Pause en différé (désactivée par défaut). */
     static var timeshift: Bool { get { b("timeshift", false) } set { d.set(newValue, forKey: "timeshift") } }
     /** Chaînes repérées comme AC-4 (adresses du flux). */

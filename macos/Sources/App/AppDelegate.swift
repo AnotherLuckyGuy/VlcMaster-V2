@@ -33,6 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWC.loadPlaylist()
         mainWC.checkFirmware()
         if Prefs.checkUpdates { mainWC.checkUpdates() }
+        // Émissions programmées manquées (appli fermée à l'heure prévue)
+        let missed = Recorder.shared.missedAtLaunch
+        if !missed.isEmpty {
+            let msg = missed.map { L("sched_missed", $0.chName, $0.title) }.joined(separator: "
+")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.mainWC.showOSD(msg, seconds: 20) }   // après la playlist
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -41,6 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                              buttons: [L("quit_anyway"), L("cancel")], style: .warning)
             if r != 0 { return .terminateCancel }
             Recorder.shared.stopAll()
+        } else if !Recorder.shared.schedules.isEmpty {
+            let r = UI.alert(L("quit_scheduled", Recorder.shared.schedules.count), "",
+                             buttons: [L("quit_anyway"), L("cancel")], style: .warning)
+            if r != 0 { return .terminateCancel }
         }
         return .terminateNow
     }

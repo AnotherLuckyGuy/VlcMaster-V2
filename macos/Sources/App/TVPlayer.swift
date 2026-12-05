@@ -6,6 +6,9 @@ final class VideoView: NSView {
     var onClick: ((NSEvent) -> Void)?
     var onDoubleClick: (() -> Void)?
     var onRightClick: ((NSEvent) -> Void)?
+    /** Molette : +1 vers le haut, -1 vers le bas (crans regroupés pour les pavés tactiles). */
+    var onWheel: ((Int) -> Void)?
+    private var wheelAcc: CGFloat = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -21,6 +24,15 @@ final class VideoView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         if let r = onRightClick { r(event) } else { super.rightMouseDown(with: event) }
+    }
+
+    override func scrollWheel(with e: NSEvent) {
+        guard let w = onWheel else { super.scrollWheel(with: e); return }
+        wheelAcc += e.hasPreciseScrollingDeltas ? e.scrollingDeltaY / 20 : e.scrollingDeltaY
+        while abs(wheelAcc) >= 1 {
+            w(wheelAcc > 0 ? 1 : -1)
+            wheelAcc -= wheelAcc > 0 ? 1 : -1
+        }
     }
 
     override var acceptsFirstResponder: Bool { false }
@@ -125,6 +137,12 @@ final class TVPlayer: NSObject {
     }
 
     var isPlaying: Bool { mp.isPlaying }
+
+    /** Résolution de l'image (« 1920×1080 »), vide si inconnue. */
+    var resolution: String {
+        let s = mp.videoSize
+        return s.width > 0 ? "\(Int(s.width))×\(Int(s.height))" : ""
+    }
 
     func togglePause() {
         if mp.isPlaying { mp.pause() } else { mp.play() }

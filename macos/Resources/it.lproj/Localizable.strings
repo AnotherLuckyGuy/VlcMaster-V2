@@ -197,6 +197,9 @@
 "timefmt_system" = "Quello del sistema (automatico)";
 "timefmt_24" = "24 ore (20:30)";
 "timefmt_12" = "12 ore (8:30 PM)";
+"sched_missed" = "Registrazione programmata persa (applicazione chiusa?): %1$@ — %2$@";
+"quit_scheduled" = "%ld registrazione/i programmata/e: HomeRun Player deve restare aperto all'ora prevista, altrimenti saranno perse.";
+"set_hud" = "Sovrimpressione (secondi, 0 = nessuna)";
 "ts_paused" = "In pausa  ·  differita −%@";
 "ts_delay" = "Differita −%@   ·   Diretta ▶";
 "ts_live" = "Torna alla diretta";

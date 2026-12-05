@@ -304,6 +304,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             guard let self = self else { return }
             NSMenu.popUpContextMenu(self.videoMenu(), with: e, for: self.main.view)
         }
+        main.view.onWheel = { [weak self] d in self?.changeVolume(5 * d) }
         timeshift.cleanOld()
         Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(tsTick), userInfo: nil, repeats: true)
         main.onRetry = { [weak self] n in self?.showOSD(L("retrying", n)) }
@@ -667,15 +668,32 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         play(ch)
     }
 
-    private func showChannelOSD(_ ch: Channel) {
+    private func showChannelOSD(_ ch: Channel, force: Bool = false) {
         var s = ch.label
         if let p = guide.at(ch) {
             s += "\n\(p.title)  \(hm(p.start)) – \(hm(p.end))"
             if let n = guide.next(ch) { s += "\n" + L("next_prog", hm(n.start), n.title) }
-        } else {
+        } else if !force {
             s = L("opening", ch.label)
         }
-        showOSD(s)
+        if force {   // touche I : heure, résolution, volume
+            var st = hm(nowEpoch())
+            if !main.resolution.isEmpty { st += "  ·  " + main.resolution }
+            st += "  ·  " + (muted ? L("muted") : L("volume_pct", volume))
+            s += "\n" + st
+            showOSD(s, seconds: TimeInterval(max(4, Prefs.hudSeconds)))
+        } else {
+            showHUD(s)
+        }
+    }
+
+    /** Incrustation d'information (zapping, volume) : durée réglable, 0 = aucune. */
+    private func showHUD(_ s: String) {
+        if Prefs.hudSeconds > 0 { showOSD(s, seconds: TimeInterval(Prefs.hudSeconds)) }
+    }
+
+    @objc func showInfo() {
+        if let ch = current { showChannelOSD(ch, force: true) }
     }
 
     /** Format de l'heure changé : heures de la liste et du titre. */
@@ -784,6 +802,31 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let lang = NSMenuItem(title: L("lang_title"), action: nil, keyEquivalent: "")
         lang.submenu = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
         m.addItem(lang)
+        // Format d'image et désentrelacement (aussi dans ⚙ Paramètres)
+        let asp = NSMenuItem(title: L("set_aspect"), action: nil, keyEquivalent: "")
+        let am = NSMenu()
+        for (k, a) in ["", "16:9", "4:3", "16:10", "21:9", "235:100"].enumerated() {
+            let t = k == 0 ? L("aspect_default_0") : (a == "235:100" ? "2.35:1" : a)
+            am.addItem(ClosureMenuItem(t, checked: Prefs.aspect == a) { [weak self] in
+                Prefs.aspect = a
+                self?.main.applyAspect()
+                self?.pip?.applyAspect()
+            })
+        }
+        asp.submenu = am
+        m.addItem(asp)
+        let dei = NSMenuItem(title: L("set_deint"), action: nil, keyEquivalent: "")
+        let dm = NSMenu()
+        for (k, v) in ["off", "yadif", "yadif2x", "bob", "linear", "blend"].enumerated() {
+            dm.addItem(ClosureMenuItem(L("deint_labels_\(k)"), checked: Prefs.deinterlace == v) { [weak self] in
+                Prefs.deinterlace = v
+                self?.main.rebuildIfNeeded()
+                self?.pip?.rebuildIfNeeded()
+            })
+        }
+        dei.submenu = dm
+        m.addItem(dei)
+        m.addItem(.separator())
         m.addItem(ClosureMenuItem(L("btn_pip")) { [weak self] in self?.pipClicked() })
         m.addItem(ClosureMenuItem(L("btn_full")) { [weak self] in self?.toggleFullScreen() })
         return m
@@ -818,7 +861,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         Prefs.muted = false
         updateMuteButton()
         applyVolumes()
-        showOSD(L("volume_pct", volume))
+        showHUD(L("volume_pct", volume))
     }
 
     @objc func toggleMute() {
@@ -826,7 +869,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         Prefs.muted = muted
         updateMuteButton()
         applyVolumes()
-        showOSD(muted ? L("muted") : L("unmuted"))
+        showHUD(muted ? L("muted") : L("unmuted"))
     }
 
     // MARK: OSD
@@ -1238,6 +1281,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case "m": toggleMute()
         case " ": togglePause()
         case "d": backToLive()
+        case "i": showInfo()
         case "f": toggleFullScreen()
         case "c": toggleList()
         case "g": openGuide()

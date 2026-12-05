@@ -197,6 +197,9 @@
 "timefmt_system" = "Wie im System (automatisch)";
 "timefmt_24" = "24 Stunden (20:30)";
 "timefmt_12" = "12 Stunden (8:30 PM)";
+"sched_missed" = "Geplante Aufnahme verpasst (Anwendung geschlossen?): %1$@ — %2$@";
+"quit_scheduled" = "%ld geplante Aufnahme(n): HomeRun Player muss zur geplanten Zeit geöffnet bleiben, sonst werden sie verpasst.";
+"set_hud" = "Einblendung (Sekunden, 0 = keine)";
 "ts_paused" = "Pause  ·  zeitversetzt −%@";
 "ts_delay" = "Zeitversetzt −%@   ·   Live ▶";
 "ts_live" = "Zurück zum Live-Bild";

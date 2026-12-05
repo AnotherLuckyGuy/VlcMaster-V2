@@ -197,6 +197,9 @@
 "timefmt_system" = "System setting (automatic)";
 "timefmt_24" = "24-hour (20:30)";
 "timefmt_12" = "12-hour (8:30 PM)";
+"sched_missed" = "Scheduled recording missed (application closed?): %1$@ — %2$@";
+"quit_scheduled" = "%ld scheduled recording(s): HomeRun Player must stay open at the planned time, otherwise they will be missed.";
+"set_hud" = "On-screen info (seconds, 0 = none)";
 "ts_paused" = "Paused  ·  delay −%@";
 "ts_delay" = "Delay −%@   ·   Live ▶";
 "ts_live" = "Back to live";
