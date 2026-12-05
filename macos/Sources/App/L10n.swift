@@ -32,6 +32,8 @@ enum L10n {
             lang = Bundle.main.preferredLocalizations.first ?? "en"
         }
         if lang.count > 2 { lang = String(lang.prefix(2)) }
+        TimeFormat.mode = Prefs.timeFormat
+        NetError.unexpectedFormat = L("net_unexpected")
     }
 }
 
@@ -56,13 +58,45 @@ enum Prefs {
     private static func b(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
     private static func i(_ k: String, _ def: Int) -> Int { d.object(forKey: k) == nil ? def : d.integer(forKey: k) }
 
+    /**
+     * 5 playlists mémorisées (nom, adresse, guide XMLTV, dernière chaîne) et celle en cours.
+     * Première ouverture : l'ancienne adresse unique (« playlist_url ») devient la playlist 1.
+     */
+    static var slots: [PlaylistSlot] {
+        get {
+            if let data = d.data(forKey: "playlists"), let v = try? JSONDecoder().decode([PlaylistSlot].self, from: data) {
+                return PlaylistSlot.padded(v)
+            }
+            var v = PlaylistSlot.padded([])
+            v[0].url = s("playlist_url", "")
+            v[0].last = s("last_channel", "")
+            return v
+        }
+        set { d.set(try? JSONEncoder().encode(PlaylistSlot.padded(newValue)), forKey: "playlists") }
+    }
+    static var plCur: Int {
+        get { max(0, min(PlaylistSlot.count - 1, i("pl_cur", 0))) }
+        set { d.set(newValue, forKey: "pl_cur") }
+    }
+    private static func editSlot(_ f: (inout PlaylistSlot) -> Void) {
+        var v = slots
+        f(&v[plCur])
+        slots = v
+    }
+    /** Adresse saisie pour la playlist en cours (vide = jamais saisie). */
+    static var rawPlaylistURL: String {
+        get { slots[plCur].url }
+        set { editSlot { $0.url = newValue } }
+    }
     static var playlistURL: String {
         get {
-            let v = s("playlist_url", "").trimmingCharacters(in: .whitespaces)
+            let v = rawPlaylistURL.trimmingCharacters(in: .whitespaces)
             return v.isEmpty ? defaultURL : v
         }
-        set { d.set(newValue, forKey: "playlist_url") }
+        set { rawPlaylistURL = newValue }
     }
+    /** Guide XMLTV choisi pour la playlist en cours (vide = annoncé par la playlist, sinon SiliconDust). */
+    static var xmltvURL: String { slots[plCur].xmltv }
     static var tunerBaseURL: String { tunerBase(of: playlistURL) }
 
     static var caching: Int { get { i("caching", 1000) } set { d.set(newValue, forKey: "caching") } }
@@ -72,18 +106,61 @@ enum Prefs {
     static var resume: Bool { get { b("resume", true) } set { d.set(newValue, forKey: "resume") } }
     static var showGuide: Bool { get { b("show_guide", true) } set { d.set(newValue, forKey: "show_guide") } }
     static var recMargin: Int { get { i("rec_margin", 10) } set { d.set(newValue, forKey: "rec_margin") } }
+    /** Lancer la lecture au démarrage (sinon la chaîne est seulement sélectionnée). */
+    static var autoplay: Bool { get { b("autoplay", true) } set { d.set(newValue, forKey: "autoplay") } }
+    /** Synchro audio en ms (positif = son retardé), −10000…10000. */
+    static var audioDelay: Int {
+        get { min(10000, max(-10000, i("audio_delay", 0))) }
+        set { d.set(min(10000, max(-10000, newValue)), forKey: "audio_delay") }
+    }
+    static var topmost: Bool { get { b("topmost", false) } set { d.set(newValue, forKey: "topmost") } }
+    static var thinBorder: Bool { get { b("thin_border", false) } set { d.set(newValue, forKey: "thin_border") } }
+    /** PIP : coin (0 bas droite, 1 bas gauche, 2 haut gauche, 3 haut droite) et taille (% de la largeur). */
+    static var pipCorner: Int { get { min(3, max(0, i("pip_corner", 0))) } set { d.set(newValue, forKey: "pip_corner") } }
+    static var pipSize: Int { get { min(50, max(15, i("pip_size", 30))) } set { d.set(min(50, max(15, newValue)), forKey: "pip_size") } }
+    /** Tailles prédéfinies de l'image (« 1080p, 720p, 1280x720 »), et la dernière choisie. */
+    static var sizes: String { get { s("sizes", SizePresets.defaultText) } set { d.set(newValue, forKey: "sizes") } }
+    static var sizeIndex: Int { get { i("size_index", -1) } set { d.set(newValue, forKey: "size_index") } }
     static var checkUpdates: Bool { get { b("check_updates", true) } set { d.set(newValue, forKey: "check_updates") } }
-    static var lastChannel: String { get { s("last_channel", "") } set { d.set(newValue, forKey: "last_channel") } }
+    static var lastChannel: String {
+        get { slots[plCur].last }
+        set { if newValue != slots[plCur].last { editSlot { $0.last = newValue } } }
+    }
     static var volume: Int { get { i("volume", 100) } set { d.set(newValue, forKey: "volume") } }
     static var muted: Bool { get { b("muted", false) } set { d.set(newValue, forKey: "muted") } }
     static var showList: Bool { get { b("show_list", true) } set { d.set(newValue, forKey: "show_list") } }
+    /** Chaînes renommées, masquées, réordonnées (toutes playlists : clés = hash de l'adresse du flux). */
+    static var channelPrefs: ChannelPrefs {
+        get { d.data(forKey: "channel_prefs").flatMap { try? JSONDecoder().decode(ChannelPrefs.self, from: $0) } ?? ChannelPrefs() }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: "channel_prefs") }
+    }
+    /** Liens YouTube / Dailymotion / Twitch affichés dans la liste (masqués par défaut). */
+    static var showWeb: Bool { get { b("show_web", false) } set { d.set(newValue, forKey: "show_web") } }
+    /** Groupe choisi, par playlist (adresse → clé de groupe ; « * » = toutes les chaînes). */
+    static func group(for playlist: String) -> String {
+        (d.dictionary(forKey: "groups") as? [String: String])?[playlist] ?? ""
+    }
+    static func setGroup(_ g: String, for playlist: String) {
+        var m = (d.dictionary(forKey: "groups") as? [String: String]) ?? [:]
+        m[playlist] = g
+        d.set(m, forKey: "groups")
+    }
     /** Langue audio / sous-titres choisie (clé TrackNames.key ; « off » = sous-titres désactivés). */
     static var audioPref: String { get { s("audio_pref", "") } set { d.set(newValue, forKey: "audio_pref") } }
     static var spuPref: String { get { s("spu_pref", "") } set { d.set(newValue, forKey: "spu_pref") } }
     static var skippedVersion: String { get { s("skipped_version", "") } set { d.set(newValue, forKey: "skipped_version") } }
     static var uiLang: String { get { s("ui_lang", "") } set { d.set(newValue, forKey: "ui_lang") } }
+    /** Format de l'heure : 0 = celui du système, 1 = 24 h, 2 = 12 h (voir TimeFormat). */
+    static var timeFormat: Int {
+        get { min(2, max(0, i("time_format", 0))) }
+        set { d.set(newValue, forKey: "time_format"); TimeFormat.mode = newValue }
+    }
     /** Son ATSC 3.0 : chaînes AC-4 relues par ffmpeg (voir Ac4Support.swift). */
     static var ac4: Bool { get { b("ac4", false) } set { d.set(newValue, forKey: "ac4") } }
+    /** Durée de l'incrustation au zapping et au volume (0 = aucune ; la touche I l'affiche quand même). */
+    static var hudSeconds: Int { get { i("hud_seconds", 4) } set { d.set(newValue, forKey: "hud_seconds") } }
+    /** Pause en différé (désactivée par défaut). */
+    static var timeshift: Bool { get { b("timeshift", false) } set { d.set(newValue, forKey: "timeshift") } }
     /** Chaînes repérées comme AC-4 (adresses du flux). */
     static var ac4Channels: Set<String> {
         get { Set(d.stringArray(forKey: "ac4_channels") ?? []) }

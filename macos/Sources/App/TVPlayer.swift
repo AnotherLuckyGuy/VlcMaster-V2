@@ -6,6 +6,9 @@ final class VideoView: NSView {
     var onClick: ((NSEvent) -> Void)?
     var onDoubleClick: (() -> Void)?
     var onRightClick: ((NSEvent) -> Void)?
+    /** Molette : +1 vers le haut, -1 vers le bas (crans regroupés pour les pavés tactiles). */
+    var onWheel: ((Int) -> Void)?
+    private var wheelAcc: CGFloat = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -21,6 +24,15 @@ final class VideoView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         if let r = onRightClick { r(event) } else { super.rightMouseDown(with: event) }
+    }
+
+    override func scrollWheel(with e: NSEvent) {
+        guard let w = onWheel else { super.scrollWheel(with: e); return }
+        wheelAcc += e.hasPreciseScrollingDeltas ? e.scrollingDeltaY / 20 : e.scrollingDeltaY
+        while abs(wheelAcc) >= 1 {
+            w(wheelAcc > 0 ? 1 : -1)
+            wheelAcc -= wheelAcc > 0 ? 1 : -1
+        }
     }
 
     override var acceptsFirstResponder: Bool { false }
@@ -41,6 +53,8 @@ final class TVPlayer: NSObject {
 
     var onRetry: ((Int) -> Void)?
     var onFailed: (() -> Void)?
+    /** Chaîne IPTV qui n'a jamais rien montré : pas de nouvel essai (flux arrêté, réservé à un autre pays…). */
+    var onDead: (() -> Void)?
     /** Pistes audio / sous-titres apparues (pour réappliquer les choix mémorisés). */
     var onTracksChanged: (() -> Void)?
     var onPlaying: (() -> Void)?
@@ -48,6 +62,8 @@ final class TVPlayer: NSObject {
     private var timer: Timer?
     private var retries = 0
     private var playingSince: Date?
+    /** Le flux a montré une image (ou joue depuis 5 s) depuis play(). */
+    private var everShown = false
     private var startedAt = Date()
     private var lastTrackCount = -1
     private var volume = 100
@@ -86,6 +102,7 @@ final class TVPlayer: NSObject {
     func play(_ u: String, startAt ms: Int = 0) {
         url = u
         retries = 0
+        everShown = false
         start(startAt: ms)
     }
 
@@ -102,6 +119,7 @@ final class TVPlayer: NSObject {
         if ms > 0 { m.addOption(":start-time=\(Double(ms) / 1000)") }
         mp.media = m
         mp.play()
+        applyAudioDelay()
         startedAt = Date()
         playingSince = nil
         lastTrackCount = -1
@@ -121,6 +139,12 @@ final class TVPlayer: NSObject {
 
     var isPlaying: Bool { mp.isPlaying }
 
+    /** Résolution de l'image (« 1920×1080 »), vide si inconnue. */
+    var resolution: String {
+        let s = mp.videoSize
+        return s.width > 0 ? "\(Int(s.width))×\(Int(s.height))" : ""
+    }
+
     func togglePause() {
         if mp.isPlaying { mp.pause() } else { mp.play() }
     }
@@ -130,6 +154,11 @@ final class TVPlayer: NSObject {
         volume = v
         let a: VLCAudio? = mp.audio
         a?.volume = Int32(max(0, min(200, v)))
+    }
+
+    /** Synchro audio (⚙ Paramètres › Lecture), en ms → µs pour VLC. */
+    func applyAudioDelay() {
+        mp.currentAudioPlaybackDelay = Prefs.audioDelay * 1000
     }
 
     func applyAspect() {
@@ -201,15 +230,21 @@ final class TVPlayer: NSObject {
 
     // MARK: surveillance
 
+    static func isDeadCandidate(_ u: String) -> Bool {
+        !u.hasPrefix("/") && !u.hasPrefix("file:") && !u.contains(":5004/auto/") && !u.hasPrefix("http://127.0.0.1")
+    }
+
     @objc private func tick() {
         guard url != nil else { return }
         let st = mp.state
         if st == .playing {
             if playingSince == nil {
                 playingSince = Date()
+                applyAudioDelay()
                 onPlaying?()
             }
             if let p = playingSince, Date().timeIntervalSince(p) > 15 { retries = 0 }
+            if mp.hasVideoOut || (playingSince.map { Date().timeIntervalSince($0) > 5 } ?? false) { everShown = true }
         }
         // Pistes : réappliquer les préférences pendant les premières secondes (elles arrivent peu à peu)
         if Date().timeIntervalSince(startedAt) < 20 {
@@ -222,6 +257,12 @@ final class TVPlayer: NSObject {
         guard live else { return }
         let failed = st == .error || st == .ended || (st == .stopped && Date().timeIntervalSince(startedAt) > 3)
         if failed && Date().timeIntervalSince(startedAt) > 2 {
+            // IPTV (pas un tuner HDHomeRun, pas un fichier) jamais affichée : inutile d'insister   (↔ DeadIptv)
+            if let u = url, TVPlayer.isDeadCandidate(u), !everShown {
+                stop()   // efface l'image de la chaîne précédente
+                onDead?()
+                return
+            }
             retries += 1
             if retries > 5 {
                 stop()   // la chaîne se relance en zappant

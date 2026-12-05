@@ -5,6 +5,13 @@ final class GuideGridView: NSView {
     var channels: [Channel] = []
     var guide = GuideData()
     var onPick: ((Channel, Prog) -> Void)?
+    /** Clic sur le numéro ou le nom d'une chaîne (colonne de gauche) : la regarder. */
+    var onPlay: ((Channel) -> Void)?
+    /** Début : revenir à maintenant. */
+    var onNow: (() -> Void)?
+    /** Case choisie au clavier : chaîne (ligne) et heure (début de l'émission). */
+    private(set) var selRow = -1
+    private(set) var selTime = 0
 
     let colW: CGFloat = 170
     let headerH: CGFloat = 28
@@ -47,7 +54,7 @@ final class GuideGridView: NSView {
             for i in first...last {
                 let ch = channels[i]
                 let y = headerH + CGFloat(i) * rowH
-                for p in guide.channels[ch.num]?.progs ?? [] where p.end > t0 && p.start < t1 {
+                for p in guide.progs(ch) where p.end > t0 && p.start < t1 {
                     let x0 = max(x(of: p.start), colW), x1 = x(of: p.end)
                     if x1 < dirtyRect.minX || x0 > dirtyRect.maxX { continue }
                     let r = NSRect(x: x0, y: y + 1, width: max(1, x1 - x0 - 1), height: rowH - 2)
@@ -66,6 +73,20 @@ final class GuideGridView: NSView {
                 }
             }
         }
+        // Case choisie au clavier
+        if selRow >= 0 && selRow < channels.count {
+            let y = headerH + CGFloat(selRow) * rowH
+            let r: NSRect
+            if let p = progAtSel() {
+                r = NSRect(x: max(x(of: p.start), colW), y: y + 1, width: max(4, x(of: p.end) - max(x(of: p.start), colW) - 1), height: rowH - 2)
+            } else {
+                r = NSRect(x: x(of: selTime), y: y + 1, width: 60, height: rowH - 2)
+            }
+            NSColor.controlAccentColor.setStroke()
+            let b = NSBezierPath(rect: r.insetBy(dx: 1, dy: 1))
+            b.lineWidth = 2
+            b.stroke()
+        }
         // Heure actuelle
         let nx = x(of: now)
         NSColor.systemRed.setFill()
@@ -79,7 +100,7 @@ final class GuideGridView: NSView {
         while t < t1 {
             let xx = x(of: t)
             if xx > vis.minX + colW - 60 && xx < vis.maxX {
-                draw(hm(t), in: NSRect(x: xx + 3, y: vis.minY + 7, width: 60, height: 16), font: small, color: .labelColor)
+                draw(hm(t), in: NSRect(x: xx + 3, y: vis.minY + 7, width: 80, height: 16), font: small, color: .labelColor)
                 NSColor.separatorColor.setFill()
                 NSRect(x: xx, y: vis.minY, width: 1, height: headerH).fill()
             }
@@ -100,17 +121,84 @@ final class GuideGridView: NSView {
         }
         NSColor.underPageBackgroundColor.setFill()
         NSRect(x: vis.minX, y: vis.minY, width: colW, height: headerH).fill()
+        // Jour affiché (coin) : « lundi 02/12 », jour/mois dans l'ordre du système
+        let day = Date(timeIntervalSince1970: TimeInterval(t0 + Int(vis.minX / pxPerMin * 60)))   // heure au bord gauche
+        let wd = DateFormatter()
+        wd.locale = Locale(identifier: L10n.lang)
+        wd.dateFormat = "EEEE"
+        draw(wd.string(from: day).capitalized + " " + TimeFormat.dayMonth(day),
+             in: NSRect(x: vis.minX + 8, y: vis.minY + 7, width: colW - 12, height: 16), font: bold, color: .labelColor)
+    }
+
+    // MARK: clavier : flèches, Entrée = regarder, Espace = détails, Début = maintenant, Échap = fermer
+
+    override var acceptsFirstResponder: Bool { true }
+
+    private func progAtSel() -> Prog? {
+        guard selRow >= 0, selRow < channels.count else { return nil }
+        return guide.progs(channels[selRow]).first { selTime >= $0.start && selTime < $0.end }
+    }
+
+    /** Case sur la ligne `row` à l'heure `t` (début de l'émission trouvée, sinon l'heure elle-même). */
+    func select(row: Int, at t: Int) {
+        guard !channels.isEmpty else { return }
+        selRow = min(max(0, row), channels.count - 1)
+        selTime = guide.progs(channels[selRow]).first { t >= $0.start && t < $0.end }?.start ?? t
+        needsDisplay = true
+        let y = headerH + CGFloat(selRow) * rowH
+        let x0 = x(of: selTime)
+        let w = progAtSel().map { x(of: $0.end) - x0 } ?? 60
+        scrollToVisible(NSRect(x: x0 - colW, y: y - headerH, width: min(w, 400) + colW, height: rowH + headerH))
+    }
+
+    override func keyDown(with e: NSEvent) {
+        if e.keyCode == 53 { window?.performClose(nil); return }
+        guard !channels.isEmpty else { super.keyDown(with: e); return }
+        if selRow < 0 { select(row: 0, at: nowEpoch()) }
+        switch e.keyCode {
+        case 125: select(row: selRow + 1, at: selTime)            // ↓
+        case 126: select(row: selRow - 1, at: selTime)            // ↑
+        case 124:                                                         // → émission suivante
+            if let p = progAtSel() { select(row: selRow, at: p.end) } else { select(row: selRow, at: selTime + 1800) }
+        case 123:                                                         // ← émission précédente
+            let ps = guide.progs(channels[selRow])
+            if let p = ps.last(where: { $0.end <= selTime }) { select(row: selRow, at: p.start) }
+            else { select(row: selRow, at: selTime - 1800) }
+        case 121: select(row: selRow + 8, at: selTime)                    // Page suiv.
+        case 116: select(row: selRow - 8, at: selTime)                    // Page préc.
+        case 115:                                                         // Début : maintenant
+            onNow?()
+            select(row: selRow, at: nowEpoch())
+        case 36, 76:                                                      // Entrée : regarder
+            if selRow < channels.count { onPlay?(channels[selRow]) }
+        case 49:                                                          // Espace : détails
+            if let p = progAtSel() { onPick?(channels[selRow], p) }
+        case 53: window?.performClose(nil)                                // Échap
+        default: super.keyDown(with: e)
+        }
+    }
+
+    override func resetCursorRects() {
+        // main sur la colonne des chaînes (un clic lance la chaîne)
+        let vis = visibleRect
+        let h = min(vis.maxY, headerH + CGFloat(channels.count) * rowH) - (vis.minY + headerH)
+        if h > 0 { addCursorRect(NSRect(x: vis.minX, y: vis.minY + headerH, width: colW, height: h), cursor: .pointingHand) }
     }
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         let vis = visibleRect
-        guard p.x > vis.minX + colW, p.y > vis.minY + headerH else { return }
+        guard p.y > vis.minY + headerH else { return }
         let row = Int((p.y - headerH) / rowH)
         guard row >= 0, row < channels.count else { return }
+        if p.x < vis.minX + colW {            // colonne des chaînes : regarder
+            onPlay?(channels[row])
+            return
+        }
         let t = t0 + Int((p.x - colW) / pxPerMin * 60)
         let ch = channels[row]
-        if let prog = guide.channels[ch.num]?.progs.first(where: { t >= $0.start && t < $0.end }) {
+        select(row: row, at: t)
+        if let prog = guide.progs(ch).first(where: { t >= $0.start && t < $0.end }) {
             onPick?(ch, prog)
         }
     }
@@ -157,6 +245,8 @@ final class GuideWindowController: NSWindowController {
             scroll.bottomAnchor.constraint(equalTo: cv.bottomAnchor),
         ])
         grid.onPick = { [weak self] ch, p in self?.pick(ch, p) }
+        grid.onPlay = { ch in AppDelegate.shared.mainWC.play(ch) }
+        grid.onNow = { [weak self] in self?.scrollToNow() }
         w.center()
     }
 
@@ -164,12 +254,27 @@ final class GuideWindowController: NSWindowController {
 
     private var mw: MainWindowController { AppDelegate.shared.mainWC }
 
-    @objc private func scrolled() { grid.needsDisplay = true }
+    @objc private func scrolled() {
+        grid.needsDisplay = true
+        window?.invalidateCursorRects(for: grid)
+    }
+
+    /** Chaînes renommées, masquées ou déplacées : grille refaite si la fenêtre est ouverte. */
+    func channelsChanged() {
+        if window?.isVisible == true { fill() }
+    }
+
+    /** Format de l'heure changé. */
+    func refreshTimes() { grid.needsDisplay = true }
 
     func showAndLoad() {
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         fill()
+        window?.makeFirstResponder(grid)
+        if grid.selRow < 0, let i = mw.channels.firstIndex(where: { $0.url == mw.current?.url }) {
+            grid.select(row: i, at: nowEpoch())   // chaîne regardée, émission en cours
+        }
         if mw.guideData.channels.isEmpty || mw.guideData.stale { load(force: true) }
     }
 
@@ -180,7 +285,7 @@ final class GuideWindowController: NSWindowController {
         if mw.guideData.channels.isEmpty {
             status.stringValue = mw.guideError ?? ""
         } else {
-            status.stringValue = ""
+            status.stringValue = mw.guideInfo   // XMLTV : nombre de chaînes reliées
         }
     }
 
@@ -205,7 +310,11 @@ final class GuideWindowController: NSWindowController {
     /** Détails d'un programme : Regarder, Enregistrer (en cours) ou programmer (à venir). */
     private func pick(_ ch: Channel, _ p: Prog) {
         let now = nowEpoch()
-        var info = "\(ch.label)\n\(hm(p.start)) – \(hm(p.end))"
+        let wd = DateFormatter()
+        wd.locale = Locale(identifier: L10n.lang)
+        wd.dateFormat = "EEE"
+        let d0 = Date(timeIntervalSince1970: TimeInterval(p.start))
+        var info = "\(ch.label)\n\(wd.string(from: d0)) \(TimeFormat.dayMonth(d0))   \(hm(p.start)) – \(hm(p.end))   (\((p.end - p.start) / 60) min)"
         if let e = p.episode { info += "\n\(e)" }
         if let s = p.synopsis { info += "\n\n\(s)" }
         let future = p.start > now

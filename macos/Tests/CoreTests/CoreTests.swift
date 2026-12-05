@@ -16,7 +16,7 @@ final class CoreTests: XCTestCase {
         """
         let l = Playlist.parse(m3u)
         XCTAssertEqual(l.count, 3)
-        XCTAssertEqual(l[0], Channel(num: "1", name: "TF1", url: "http://192.168.1.90:5004/auto/v1"))
+        XCTAssertEqual(l[0], Channel(num: "1", name: "TF1", url: "http://192.168.1.90:5004/auto/v1", tvgName: "TF1"))
         XCTAssertEqual(l[1].num, "5.1")
         XCTAssertEqual(l[1].name, "France 5")
         XCTAssertEqual(l[2].num, "7")

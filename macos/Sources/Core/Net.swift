@@ -17,13 +17,29 @@ public enum NetError: Error, LocalizedError {
     case badURL(String)
     case http(Int)
     case badJSON
+    case badResponse
+    /** Réponse qui n'est pas celle attendue : sa taille et son début, lisibles à l'écran. */
+    case unexpected(Int, String)
+
+    /** « réponse inattendue (%d octets) : %@ » — traduit par l'appli. */
+    public static var unexpectedFormat = "unexpected response (%ld bytes): %@"
 
     public var errorDescription: String? {
         switch self {
         case .badURL(let u): return "URL ? \(u)"
         case .http(let c): return "HTTP \(c)"
         case .badJSON: return "JSON ?"
+        case .badResponse: return "HTTP ?"
+        case .unexpected(let n, let s): return String(format: NetError.unexpectedFormat, n, s)
         }
+    }
+
+    /** Début d'une réponse (espaces et retours à la ligne aplatis, 120 caractères au plus). */
+    public static func unexpectedReply(_ d: Data) -> NetError {
+        var t = String(decoding: d.prefix(4096), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        t = t.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        if t.count > 120 { t = String(t.prefix(120)) + "..." }
+        return .unexpected(d.count, t)
     }
 }
 

@@ -33,6 +33,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWC.loadPlaylist()
         mainWC.checkFirmware()
         if Prefs.checkUpdates { mainWC.checkUpdates() }
+        // Émissions programmées manquées (appli fermée à l'heure prévue)
+        let missed = Recorder.shared.missedAtLaunch
+        if !missed.isEmpty {
+            let msg = missed.map { L("sched_missed", $0.chName, $0.title) }.joined(separator: "\n")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.mainWC.showOSD(msg, seconds: 20) }   // après la playlist
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -41,6 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                              buttons: [L("quit_anyway"), L("cancel")], style: .warning)
             if r != 0 { return .terminateCancel }
             Recorder.shared.stopAll()
+        } else if !Recorder.shared.schedules.isEmpty {
+            let r = UI.alert(L("quit_scheduled", Recorder.shared.schedules.count), "",
+                             buttons: [L("quit_anyway"), L("cancel")], style: .warning)
+            if r != 0 { return .terminateCancel }
         }
         return .terminateNow
     }
@@ -49,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for p in recPlayers { p.window?.close() }
         mainWC?.main.close()
         mainWC?.closePip()
+        mainWC?.timeshift.shutdown()             // segments temporaires effacés
         Ac4Manager.shared.shutdown()
     }
 
@@ -64,6 +75,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guideWC?.showAndLoad()
     }
 
+    /** Format de l'heure changé : liste, guide, enregistrements redessinés. */
+    func timeFormatChanged() {
+        mainWC.refreshTimes()
+        guideWC?.refreshTimes()
+        recsWC?.reload()
+    }
+
     func showRecordings() {
         if recsWC == nil { recsWC = RecordingsWindowController() }
         recsWC?.showAndReload()
@@ -72,6 +90,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showTuner() {
         if tunerWC == nil { tunerWC = TunerWindowController() }
         tunerWC?.showAndLoad()
+    }
+
+    private var channelsWC: ChannelsWindowController?
+
+    /** Chaînes à son goût (renommer, masquer, réordonner), éventuellement sur une chaîne. */
+    func showChannels(select url: String? = nil, rename: Bool = false) {
+        if channelsWC == nil { channelsWC = ChannelsWindowController() }
+        channelsWC?.show(select: url, rename: rename)
+    }
+
+    /** Liste des chaînes changée (playlist rechargée, chaîne renommée / masquée / déplacée). */
+    func channelsChanged() {
+        channelsWC?.reload()
+        guideWC?.channelsChanged()
     }
 
     func showSettings() {
@@ -111,6 +143,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuPip() { mainWC.pipClicked() }
     @objc private func menuFloat() { mainWC.toggleFloating() }
     @objc private func menuFull() { mainWC.toggleFullScreen() }
+    @objc private func menuTopmost() { mainWC.toggleTopmost() }
+    @objc private func menuThin() { mainWC.toggleThin() }
+    @objc private func menuSize() { mainWC.nextSize() }
     @objc private func menuReload() { mainWC.loadPlaylist() }
 
     @objc private func menuAbout() {
@@ -126,6 +161,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         i.keyEquivalentModifierMask = mods
         i.target = target ?? self
         return i
+    }
+
+    private let playlistMenu = NSMenu()
+
+    /** Titres des playlists du menu ; les emplacements vides sont cachés (et leur raccourci inactif). */
+    func refreshPlaylistMenu() {
+        let v = Prefs.slots
+        let used = PlaylistSlot.used(v)
+        for it in playlistMenu.items {
+            it.title = PlaylistSlot.title(v[it.tag], fallback: L("pl_n", it.tag + 1))
+            it.isHidden = !used.contains(it.tag)
+            it.state = it.tag == Prefs.plCur ? .on : .off
+        }
+    }
+
+    @objc private func menuLive() { mainWC.backToLive() }
+
+    @objc private func menuPlaylist(_ sender: NSMenuItem) {
+        mainWC.switchPlaylist(sender.tag)
+        refreshPlaylistMenu()
     }
 
     private func buildMenu() {
@@ -162,6 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tv.addItem(item(L("menu_vol_up"), #selector(menuVolUp), String(UnicodeScalar(NSRightArrowFunctionKey)!)))
         tv.addItem(item(L("menu_vol_down"), #selector(menuVolDown), String(UnicodeScalar(NSLeftArrowFunctionKey)!)))
         tv.addItem(item(L("menu_mute"), #selector(menuMute), "m", [.command, .shift]))
+        tv.addItem(item(L("ts_live"), #selector(menuLive), "d", [.command, .shift]))
         tv.addItem(.separator())
         tv.addItem(item(L("lang_title") + "…", #selector(menuLang), "l"))
         tv.addItem(item(L("menu_audio_next"), #selector(menuAudio), "l", [.command, .shift]))
@@ -174,9 +230,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tv.addItem(item(L("pip_title") + "…", #selector(menuPip), "p", [.command, .shift]))
         tv.addItem(item(L("pip_float"), #selector(menuFloat), "p", [.command, .option]))
         tv.addItem(item(L("btn_full").replacingOccurrences(of: "⛶ ", with: ""), #selector(menuFull), "f", [.command, .control]))
+        tv.addItem(item(L("top_on"), #selector(menuTopmost)))
+        tv.addItem(item(L("thin_border"), #selector(menuThin)))
+        tv.addItem(item(L("size_menu"), #selector(menuSize)))
         tv.addItem(.separator())
         tv.addItem(item(L("tuner_title") + "…", #selector(menuTuner), "t", [.command, .shift]))
         tv.addItem(item(L("menu_reload"), #selector(menuReload), "r", [.command, .shift]))
+        // Playlists mémorisées : ⌘1 … ⌘5
+        let pl = NSMenuItem(title: L("menu_playlists"), action: nil, keyEquivalent: "")
+        pl.submenu = playlistMenu
+        tv.addItem(pl)
+        for i in 0..<PlaylistSlot.count {
+            let it = item("", #selector(menuPlaylist(_:)), "\(i + 1)")
+            it.tag = i
+            playlistMenu.addItem(it)
+        }
+        refreshPlaylistMenu()
         add(tv, L("menu_tv"), to: bar)
 
         let win = NSMenu(title: L("menu_window"))
@@ -194,5 +263,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.title = title
         i.submenu = m
         bar.addItem(i)
+    }
+}
+
+/** Coches du menu TV : premier plan, bordure fine. */
+extension AppDelegate: NSMenuItemValidation {
+    func validateMenuItem(_ m: NSMenuItem) -> Bool {
+        if m.action == #selector(menuTopmost) { m.state = Prefs.topmost ? .on : .off }
+        if m.action == #selector(menuThin) { m.state = Prefs.thinBorder ? .on : .off }
+        return true
     }
 }

@@ -139,6 +139,8 @@ final class Recorder: NSObject {
 
     private(set) var active: [Rec] = []
     private(set) var schedules: [Sched] = []
+    /** Programmations manquées pendant que l'appli était fermée (signalées au démarrage). */
+    private(set) var missedAtLaunch: [Sched] = []
     private var nextId = 1
     private var timer: Timer?
     private var activity: NSObjectProtocol?
@@ -150,8 +152,11 @@ final class Recorder: NSObject {
 
     override init() {
         super.init()
+        defer { updateActivity() }
         if let d = Prefs.d.data(forKey: "schedules"), let l = try? JSONDecoder().decode([Sched].self, from: d) {
             schedules = l.filter { $0.end > nowEpoch() }
+            missedAtLaunch = l.filter { $0.end <= nowEpoch() }
+            if !missedAtLaunch.isEmpty { saveSchedules() }
         }
         timer = Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
     }
@@ -204,12 +209,14 @@ final class Recorder: NSObject {
         schedules.append(s)
         schedules.sort { $0.start < $1.start }
         saveSchedules()
+        updateActivity()
         changed()
     }
 
     func cancel(_ s: Sched) {
         schedules.removeAll { $0.id == s.id }
         saveSchedules()
+        updateActivity()
         changed()
     }
 
@@ -227,13 +234,16 @@ final class Recorder: NSObject {
         let now = nowEpoch()
         // Programmations arrivées à l'heure (30 s d'avance)
         var due: [Sched] = []
+        var missed: [Sched] = []
         schedules.removeAll { s in
-            if now >= s.end { return true }
-            if now >= s.start - 30 { due.append(s); return true }
+            if now >= s.end { missed.append(s); return true }        // ordinateur en veille à l'heure prévue
+            if now >= s.start - 60 { due.append(s); return true }    // 1 min avant (↔ sched.h)
             return false
         }
-        if !due.isEmpty {
+        for s in missed { onEvent?(L("sched_missed", s.chName, s.title)) }
+        if !due.isEmpty || !missed.isEmpty {
             saveSchedules()
+            updateActivity()
             for s in due {
                 start(channel: Channel(num: "", name: s.chName, url: s.chURL), title: s.title,
                       endAt: s.end + Prefs.recMargin * 60)
@@ -284,7 +294,8 @@ final class Recorder: NSObject {
     }
 
     private func updateActivity() {
-        if active.isEmpty {
+        // Pas de mise en veille automatique pendant un enregistrement, ni tant qu'une programmation attend
+        if active.isEmpty && schedules.isEmpty {
             if let a = activity { ProcessInfo.processInfo.endActivity(a) }
             activity = nil
         } else if activity == nil {
