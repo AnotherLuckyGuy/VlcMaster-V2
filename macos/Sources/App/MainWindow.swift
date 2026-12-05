@@ -356,7 +356,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     // MARK: groupes (playlists IPTV)
 
     /** Nouvelle playlist : groupes, groupe mémorisé (ou celui du pays au premier chargement), liste visible. */
-    private func setPlaylist(_ all: [Channel], url: String) {
+    private func setPlaylist(_ list: [Channel], url: String) {
+        let all = Prefs.channelPrefs.apply(list)      // noms, masquage et ordre choisis
         allChannels = all
         groupKeys = ChannelGroups.groups(all, showWeb: Prefs.showWeb)
         curGroup = ChannelGroups.resolve(saved: Prefs.group(for: url), groups: groupKeys, channels: all,
@@ -377,6 +378,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         fillGroupPopup()
         table.reloadData()
         selectCurrentRow()
+        AppDelegate.shared?.channelsChanged()
+    }
+
+    /**
+     * Chaînes renommées, masquées ou déplacées (fenêtre Chaînes, clic droit) : enregistré (les réglages
+     * des chaînes des autres playlists sont gardés), groupes, liste, titre et guide refaits.
+     */
+    func channelsEdited(_ v: [Channel]) {
+        var p = Prefs.channelPrefs
+        p.save(v)
+        Prefs.channelPrefs = p
+        allChannels = v
+        if let c = current, let n = v.first(where: { $0.url == c.url }) { current = n }
+        groupKeys = ChannelGroups.groups(v, showWeb: Prefs.showWeb)
+        curGroup = ChannelGroups.resolve(saved: curGroup, groups: groupKeys, channels: v, showWeb: Prefs.showWeb)
+        rebuildVisible()
+        updateTitle()
     }
 
     /** « Toutes les chaînes (2190) », « France (33) »…, caché s'il n'y a pas de groupes.  (↔ FillGroupCombo) */
@@ -660,7 +678,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     private func zapToNumber(_ n: String) {
         let find = { (l: [Channel]) in l.first(where: { $0.num == n }) ?? l.first(where: { $0.num.hasPrefix(n + ".") }) }
-        if let ch = find(channels) ?? find(allChannels) {
+        if let ch = find(channels) ?? find(allChannels.filter { !$0.hidden }) {
             play(ch)
         } else {
             showOSD(L("no_channel_num", n))
@@ -764,6 +782,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             menu.addItem(ClosureMenuItem(L("ctx_rec")) { [weak self] in
                 guard let self = self else { return }
                 self.recordMenu(for: ch).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            })
+            menu.addItem(.separator())
+            menu.addItem(ClosureMenuItem(L("ch_menu_rename")) { AppDelegate.shared.showChannels(select: ch.url, rename: true) })
+            menu.addItem(ClosureMenuItem(L("ch_menu_hide")) { [weak self] in
+                guard let self = self else { return }
+                var v = self.allChannels
+                if let i = v.firstIndex(where: { $0.url == ch.url }) { v[i].hidden = true }
+                self.channelsEdited(v)
             })
         }
         // Liens YouTube / Dailymotion / Twitch : option proposée seulement si la playlist en a

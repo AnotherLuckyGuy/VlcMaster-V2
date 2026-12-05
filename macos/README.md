@@ -58,6 +58,11 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 - **5 playlists mémorisées** (⚙ Paramètres : menu *Playlist*, champ *Nom*) : le tuner, une ou plusieurs listes IPTV…
   Chacune garde son nom, son adresse, son guide TV et sa dernière chaîne. On passe de l'une à l'autre par le menu
   au-dessus de la liste des chaînes (affiché dès qu'il y en a deux), par **⌘1 … ⌘5** ou par Télévision › Playlists.
+- **Chaînes à son goût** (⚙ › *Chaînes…*, comme l'onglet « Chaînes » de Windows) : toutes les chaînes avec une case
+  (décochée = masquée de la liste, du zapping et des groupes), ▲ Monter / ▼ Descendre (⌥↑ / ⌥↓), Renommer (F2),
+  Nom d'origine, Tout afficher ; double-clic = regarder. Aussi au clic droit sur la liste : *Renommer…*, *Masquer
+  de la liste*. Clé = hash FNV-1a de l'adresse du flux (comme Windows et Linux), donc valable pour les 5 playlists :
+  modifier une playlist garde les réglages des autres. Le guide reste relié par le nom d'origine.
 - **Guide TV XMLTV** (un par playlist) : adresse http(s) ou fichier `.xml`, `.xml.gz` ou `.zip` (bouton *Choisir…*),
   décompressé par le système (framework Compression). Sans adresse : le guide annoncé par la playlist
   (`#EXTM3U url-tvg` / `x-tvg-url`, celui du pays si elle en annonce plusieurs), sinon le guide SiliconDust du tuner.
@@ -78,6 +83,7 @@ Raccourcis avec ⌘ dans le menu « Télévision » (⌘1 … ⌘5 playlists, �
 | `Sources/Core/*.swift` | cœur sans interface : HTTP, playlist, guide, tuner/scan, mises à jour, noms de fichiers, pistes | `guide_data.h`, `tuner.h`, `update.h`, `record.h`, `tracks.h` |
 | `Sources/App/MainWindow.swift` | lecture, liste, zapping, volume, PIP, bandeau, clavier | `vlcmaster.c`, `pip.h` |
 | `Sources/App/GuideWindow.swift` | grille du guide | `guide_ui.h` |
+| `Sources/App/ChannelsWindow.swift` | renommer, masquer, réordonner les chaînes (`ChannelPrefs` dans `Playlist.swift`) | onglet Chaînes de `vlcmaster.c` |
 | `Sources/Core/Xmltv.swift`, `Sources/Core/PlaylistSlots.swift` | guide XMLTV (gzip/zip, analyse, liaison des chaînes), 5 playlists mémorisées | `xmltv.h`, `guide_data.h` |
 | `Sources/App/Recorder.swift` | enregistrements et programmation | `record.h`, `sched.h` |
 | `Sources/App/RecordingsWindow.swift` | liste et lecteur des enregistrements | `record.h` |

@@ -3,8 +3,12 @@ import Foundation
 /** Une chaîne de la playlist. */
 public struct Channel: Equatable {
     public let num: String
-    public let name: String
+    /** Nom affiché (peut être renommé par l'utilisateur) ; orig = nom donné par la playlist. */
+    public var name: String
     public let url: String
+    public let orig: String
+    /** Masquée de la liste (Chaînes…, clic droit › Masquer de la liste). */
+    public var hidden = false
     /** Attributs des playlists IPTV (#EXTINF) : group-title, tvg-id, tvg-name, tvg-country. */
     public var group = ""
     public var tvgId = ""
@@ -15,6 +19,7 @@ public struct Channel: Equatable {
                 tvgName: String = "", country: String = "") {
         self.num = num
         self.name = name
+        self.orig = name
         self.url = url
         self.group = group
         self.tvgId = tvgId
@@ -161,7 +166,7 @@ public enum ChannelGroups {
 
     public static func key(_ c: Channel) -> String { c.group.isEmpty ? none : c.group }
 
-    public static func listed(_ c: Channel, showWeb: Bool) -> Bool { showWeb || !c.isWebLink }
+    public static func listed(_ c: Channel, showWeb: Bool) -> Bool { !c.hidden && (showWeb || !c.isWebLink) }
 
     /** Groupes dans l'ordre d'apparition ; vide = pas de filtre. */
     public static func groups(_ chs: [Channel], showWeb: Bool) -> [String] {
@@ -209,5 +214,60 @@ public enum ChannelGroups {
     public static func visible(_ chs: [Channel], group: String, groups gs: [String], showWeb: Bool) -> [Channel] {
         let filter = !gs.isEmpty && !group.isEmpty && group != all
         return chs.filter { listed($0, showWeb: showWeb) && (!filter || key($0) == group) }
+    }
+}
+
+/**
+ * Chaînes renommées, masquées et réordonnées par l'utilisateur.  (↔ [Noms] [Masquees] [Ordre] de Windows,
+ * channels.ini de Linux)  Clé = hash FNV-1a de l'adresse du flux (même base que Fnv() de Windows), donc
+ * valable quelle que soit la playlist : enregistrer la liste en cours ne touche pas aux entrées des autres
+ * playlists mémorisées (défaut corrigé sous Windows par a1ac9d4).
+ */
+public struct ChannelPrefs: Codable, Equatable {
+    public var names: [String: String] = [:]
+    public var hidden: Set<String> = []
+    public var order: [String: Int] = [:]
+
+    public init() {}
+
+    /** Même base que Fnv() de Windows (1469598103934665603, un chiffre de moins que la base FNV standard). */
+    public static func key(_ url: String) -> String {
+        var h: UInt64 = 1_469_598_103_934_665_603
+        for b in url.utf8 {
+            h ^= UInt64(b)
+            h = h &* 1_099_511_628_211
+        }
+        return String(format: "%016llx", h)
+    }
+
+    /** Nouveau nom (espaces retirés) ; vide = nom d'origine. */
+    public static func rename(_ c: inout Channel, _ name: String) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.name = n.isEmpty ? c.orig : n
+    }
+
+    /** Noms, masquage et ordre appliqués à une playlist chargée ; tri stable (ordre choisi, sinon celui de la playlist). */
+    public func apply(_ chs: [Channel]) -> [Channel] {
+        var out: [(k: Int, c: Channel)] = []
+        for (i, c0) in chs.enumerated() {
+            var c = c0
+            let k = ChannelPrefs.key(c.url)
+            if let n = names[k] { ChannelPrefs.rename(&c, n) }
+            c.hidden = hidden.contains(k)
+            out.append((order[k] ?? 1_000_000 + i, c))
+        }
+        return out.enumerated().sorted { a, b in
+            a.element.k != b.element.k ? a.element.k < b.element.k : a.offset < b.offset
+        }.map { $0.element.c }
+    }
+
+    /** Enregistre la playlist en cours, dans l'ordre affiché ; les entrées des autres playlists sont gardées. */
+    public mutating func save(_ chs: [Channel]) {
+        for (i, c) in chs.enumerated() {
+            let k = ChannelPrefs.key(c.url)
+            if c.name != c.orig { names[k] = c.name } else { names.removeValue(forKey: k) }
+            if c.hidden { hidden.insert(k) } else { hidden.remove(k) }
+            order[k] = i
+        }
     }
 }

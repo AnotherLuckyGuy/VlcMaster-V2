@@ -197,6 +197,16 @@
 "timefmt_system" = "System setting (automatic)";
 "timefmt_24" = "24-hour (20:30)";
 "timefmt_12" = "12-hour (8:30 PM)";
+"ch_title" = "Channels";
+"ch_count" = "Channels  (%1$ld, %2$ld visible)";
+"ch_up" = "▲ Move up";
+"ch_down" = "▼ Move down";
+"ch_rename_mac" = "Rename…";
+"ch_orig" = "Original name";
+"ch_showall" = "Show all";
+"ch_menu_rename" = "Rename…";
+"ch_menu_hide" = "Hide from the list";
+"ch_help_mac" = "Untick a channel to hide it from the list.  Double-click: watch;  F2: rename;  ⌥↑ / ⌥↓: move.";
 "net_unexpected" = "unexpected response (%1$ld bytes): %2$@";
 "pl_empty" = "(empty)";
 "pl_n" = "Playlist %ld";

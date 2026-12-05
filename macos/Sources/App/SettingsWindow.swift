@@ -111,6 +111,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             help(L("set_playlist_help")),
             discRow(),
             row(L("set_xmltv"), xmlRow),
+            NSStackView(views: [UI.button(L("ch_title") + "…", self, #selector(openChannels)), help(L("ch_help_mac"))]),
             help(L("set_xmltv_help")),
             resume,
             row(L("set_cache"), cache),
@@ -290,6 +291,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         discInfo.stringValue = L("disc_found", t.displayName, t.ip)
         AppDelegate.shared.mainWC.adoptTuner(t)
     }
+
+    @objc private func openChannels() { AppDelegate.shared.showChannels() }
 
     @objc private func openTuner() { AppDelegate.shared.showTuner() }
 

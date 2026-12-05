@@ -197,6 +197,16 @@
 "timefmt_system" = "O do sistema (automático)";
 "timefmt_24" = "24 horas (20:30)";
 "timefmt_12" = "12 horas (8:30 PM)";
+"ch_title" = "Canais";
+"ch_count" = "Canais  (%1$ld, %2$ld visíveis)";
+"ch_up" = "▲ Subir";
+"ch_down" = "▼ Descer";
+"ch_rename_mac" = "Mudar o nome…";
+"ch_orig" = "Nome original";
+"ch_showall" = "Mostrar tudo";
+"ch_menu_rename" = "Mudar o nome…";
+"ch_menu_hide" = "Ocultar da lista";
+"ch_help_mac" = "Desmarque um canal para o ocultar da lista.  Duplo clique: ver;  F2: mudar o nome;  ⌥↑ / ⌥↓: mover.";
 "net_unexpected" = "resposta inesperada (%1$ld bytes): %2$@";
 "pl_empty" = "(vazia)";
 "pl_n" = "Lista %ld";

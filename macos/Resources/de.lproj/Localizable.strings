@@ -197,6 +197,16 @@
 "timefmt_system" = "Wie im System (automatisch)";
 "timefmt_24" = "24 Stunden (20:30)";
 "timefmt_12" = "12 Stunden (8:30 PM)";
+"ch_title" = "Sender";
+"ch_count" = "Sender  (%1$ld, davon %2$ld sichtbar)";
+"ch_up" = "▲ Nach oben";
+"ch_down" = "▼ Nach unten";
+"ch_rename_mac" = "Umbenennen…";
+"ch_orig" = "Originalname";
+"ch_showall" = "Alle anzeigen";
+"ch_menu_rename" = "Umbenennen…";
+"ch_menu_hide" = "Aus der Liste ausblenden";
+"ch_help_mac" = "Sender abwählen, um ihn aus der Liste auszublenden.  Doppelklick: ansehen;  F2: umbenennen;  ⌥↑ / ⌥↓: verschieben.";
 "net_unexpected" = "unerwartete Antwort (%1$ld Bytes): %2$@";
 "pl_empty" = "(leer)";
 "pl_n" = "Playlist %ld";

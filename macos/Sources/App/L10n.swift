@@ -114,6 +114,11 @@ enum Prefs {
     static var volume: Int { get { i("volume", 100) } set { d.set(newValue, forKey: "volume") } }
     static var muted: Bool { get { b("muted", false) } set { d.set(newValue, forKey: "muted") } }
     static var showList: Bool { get { b("show_list", true) } set { d.set(newValue, forKey: "show_list") } }
+    /** Chaînes renommées, masquées, réordonnées (toutes playlists : clés = hash de l'adresse du flux). */
+    static var channelPrefs: ChannelPrefs {
+        get { d.data(forKey: "channel_prefs").flatMap { try? JSONDecoder().decode(ChannelPrefs.self, from: $0) } ?? ChannelPrefs() }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: "channel_prefs") }
+    }
     /** Liens YouTube / Dailymotion / Twitch affichés dans la liste (masqués par défaut). */
     static var showWeb: Bool { get { b("show_web", false) } set { d.set(newValue, forKey: "show_web") } }
     /** Groupe choisi, par playlist (adresse → clé de groupe ; « * » = toutes les chaînes). */

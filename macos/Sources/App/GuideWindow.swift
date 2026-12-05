@@ -190,6 +190,11 @@ final class GuideWindowController: NSWindowController {
         window?.invalidateCursorRects(for: grid)
     }
 
+    /** Chaînes renommées, masquées ou déplacées : grille refaite si la fenêtre est ouverte. */
+    func channelsChanged() {
+        if window?.isVisible == true { fill() }
+    }
+
     /** Format de l'heure changé. */
     func refreshTimes() { grid.needsDisplay = true }
 

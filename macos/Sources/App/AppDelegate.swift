@@ -81,6 +81,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tunerWC?.showAndLoad()
     }
 
+    private var channelsWC: ChannelsWindowController?
+
+    /** Chaînes à son goût (renommer, masquer, réordonner), éventuellement sur une chaîne. */
+    func showChannels(select url: String? = nil, rename: Bool = false) {
+        if channelsWC == nil { channelsWC = ChannelsWindowController() }
+        channelsWC?.show(select: url, rename: rename)
+    }
+
+    /** Liste des chaînes changée (playlist rechargée, chaîne renommée / masquée / déplacée). */
+    func channelsChanged() {
+        channelsWC?.reload()
+        guideWC?.channelsChanged()
+    }
+
     func showSettings() {
         if settingsWC == nil { settingsWC = SettingsWindowController() }
         settingsWC?.showAndLoad()

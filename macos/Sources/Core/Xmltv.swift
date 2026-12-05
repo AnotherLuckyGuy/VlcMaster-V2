@@ -390,7 +390,8 @@ public enum Xmltv {
             if !c.tvgId.isEmpty, let id = byId[c.tvgId.lowercased()] { out[c.url] = id; continue }
             var nk: [String] = []
             if !c.tvgName.isEmpty { nk.append(normKey(c.tvgName)) }
-            nk.append(normKey(c.name))
+            nk.append(normKey(c.orig))
+            if c.name != c.orig { nk.append(normKey(c.name)) }
             nk = nk.filter { !$0.isEmpty }
             if let id = g.order.first(where: { id in g.channels[id]!.keys.contains { nk.contains($0) } }) {
                 out[c.url] = id

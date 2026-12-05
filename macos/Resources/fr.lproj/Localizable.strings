@@ -197,6 +197,16 @@
 "timefmt_system" = "Celui du système (automatique)";
 "timefmt_24" = "24 heures (20:30)";
 "timefmt_12" = "12 heures (8:30 PM)";
+"ch_title" = "Chaînes";
+"ch_count" = "Chaînes  (%1$ld, dont %2$ld visibles)";
+"ch_up" = "▲ Monter";
+"ch_down" = "▼ Descendre";
+"ch_rename_mac" = "Renommer…";
+"ch_orig" = "Nom d'origine";
+"ch_showall" = "Tout afficher";
+"ch_menu_rename" = "Renommer…";
+"ch_menu_hide" = "Masquer de la liste";
+"ch_help_mac" = "Décochez une chaîne pour la masquer de la liste.  Double-clic : regarder ;  F2 : renommer ;  ⌥↑ / ⌥↓ : déplacer.";
 "net_unexpected" = "réponse inattendue (%1$ld octets) : %2$@";
 "pl_empty" = "(vide)";
 "pl_n" = "Playlist %ld";
