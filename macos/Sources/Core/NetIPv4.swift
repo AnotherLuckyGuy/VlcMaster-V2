@@ -60,7 +60,7 @@ public enum NetIPv4 {
     }
 
     /** Une seule reprise de la continuation (fin, erreur ou délai dépassé). */
-    private final class Box {
+    private final class Box: @unchecked Sendable {   // verrou interne
         private var c: CheckedContinuation<Data, Error>?
         private let lock = NSLock()
         init(_ c: CheckedContinuation<Data, Error>) { self.c = c }

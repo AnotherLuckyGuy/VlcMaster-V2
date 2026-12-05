@@ -328,8 +328,10 @@ public enum Xmltv {
             g.channels[id] = c
             if let l = kept.last { g.maxEnd = max(g.maxEnd, l.end) }
         }
-        g.order.removeAll { g.channels[$0]!.progs.isEmpty }
-        g.channels = g.channels.filter { !$0.value.progs.isEmpty }
+        // (copie : g.order.removeAll { g.channels… } lirait g pendant sa modification → conflit d'accès)
+        let kept = g.channels.filter { !$0.value.progs.isEmpty }
+        g.order = g.order.filter { kept[$0] != nil }
+        g.channels = kept
         return g
     }
 
