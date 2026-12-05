@@ -5,6 +5,10 @@ final class KeyWindow: NSWindow {
     var keyHandler: ((NSEvent) -> Bool)?
     var mouseMovedHandler: (() -> Void)?
 
+    // Bordure fine : une fenêtre sans barre de titre doit pouvoir rester active
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, !(firstResponder is NSText), let h = keyHandler, h(event) { return }
         if event.type == .mouseMoved { mouseMovedHandler?() }
@@ -30,26 +34,54 @@ final class VideoContainer: NSView {
     }
 }
 
-/** Case de la liste : nom de la chaîne + programme en cours. */
+/** Fine barre d'avancement de l'émission en cours (sous chaque chaîne de la liste). */
+final class ProgressLine: NSView {
+    var fraction: Double = 0 { didSet { needsDisplay = true } }
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.separatorColor.setFill()
+        bounds.fill()
+        NSColor.controlAccentColor.setFill()
+        NSRect(x: 0, y: 0, width: bounds.width * CGFloat(fraction), height: bounds.height).fill()
+    }
+}
+
+/** Case de la liste : nom de la chaîne + programme en cours, avancement, badge TV / PIP (♪ = a le son). */
 final class ChannelCell: NSTableCellView {
     let title = UI.label("", size: 13, bold: true)
     let sub = UI.label("", size: 11)
+    let badge = UI.label("", size: 10, bold: true)
+    let progress = ProgressLine(frame: .zero)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         sub.textColor = .secondaryLabelColor
         title.lineBreakMode = .byTruncatingTail
         sub.lineBreakMode = .byTruncatingTail
+        badge.textColor = .white
+        badge.alignment = .center
+        badge.wantsLayer = true
+        badge.layer?.cornerRadius = 4
+        badge.drawsBackground = false
+        progress.translatesAutoresizingMaskIntoConstraints = false
         addSubview(title)
         addSubview(sub)
+        addSubview(badge)
+        addSubview(progress)
         NSLayoutConstraint.activate([
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: badge.leadingAnchor, constant: -4),
             title.topAnchor.constraint(equalTo: topAnchor, constant: 3),
+            badge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            badge.centerYAnchor.constraint(equalTo: title.centerYAnchor),
             sub.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             sub.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
             sub.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 1),
+            progress.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            progress.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            progress.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            progress.heightAnchor.constraint(equalToConstant: 2),
         ])
+        badge.setContentCompressionResistancePriority(.required, for: .horizontal)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         sub.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
@@ -79,7 +111,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private(set) var current: Channel?
     private(set) var pipChannel: Channel?
     private var soundOnPip = false
-    private var pipCorner = 0
+    private var pipCorner = Prefs.pipCorner
     private var volume = Prefs.volume
     private var muted = Prefs.muted
     private var digits = ""
@@ -116,6 +148,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var recBtn: NSButton!
     private var pipBtn: NSButton!
     private var langBtn: NSButton!
+    private var sizeBtn: NSButton!
+    private var topBtn: NSButton!
+    private var bannerPage = ""
 
     init() {
         let w = KeyWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 700),
@@ -134,8 +169,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         Recorder.shared.onChange.append { [weak self] in self?.updateRecBadge() }
         Recorder.shared.onEvent = { [weak self] msg in self?.showOSD(msg, seconds: 8) }
         Timer.scheduledTimer(timeInterval: 60, target: self, selector: #selector(minuteTick), userInfo: nil, repeats: true)
+        // Nouvelle version : vérifiée au démarrage (AppDelegate) puis toutes les 12 h   (↔ TMR_UPDCHECK)
+        Timer.scheduledTimer(withTimeInterval: 12 * 3600, repeats: true) { [weak self] _ in
+            if Prefs.checkUpdates { self?.checkUpdates() }
+        }
         if !w.setFrameUsingName("MainWindow") { w.center() }
         w.setFrameAutosaveName("MainWindow")
+        applyTopmost()
+        applyThin()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -167,6 +208,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         banner.addArrangedSubview(bannerText)
         banner.addArrangedSubview(NSView())
         banner.addArrangedSubview(UI.button(L("update_download"), self, #selector(bannerDownload)))
+        banner.addArrangedSubview(UI.button(L("update_notes"), self, #selector(bannerNotes)))
         banner.addArrangedSubview(UI.button(L("update_ignore"), self, #selector(bannerIgnore)))
         banner.isHidden = true
 
@@ -268,6 +310,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pipBtn = add(L("btn_pip"), #selector(pipClicked), "P")
         _ = add(L("btn_recs"), #selector(openRecordings), "E")
         _ = add(L("btn_full"), #selector(toggleFullScreen), "F")
+        sizeBtn = add(L("btn_size"), #selector(sizeClicked), L("size_menu") + " (Z · ⌥ = " + L("size_list") + ")")
+        topBtn = add(L("btn_top_off"), #selector(toggleTopmost), "A")
+        updateSizeButton()
         _ = add(L("btn_settings"), #selector(openSettings), "S")
 
         for v in [banner, middle, bar] as [NSView] {
@@ -298,7 +343,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     private func setupPlayers() {
-        main.view.onClick = { [weak self] _ in self?.setSound(pip: false) }
+        main.view.onClick = { [weak self] e in
+            self?.setSound(pip: false)
+            // Bordure fine : glisser l'image déplace la fenêtre
+            if let w = self?.window, !w.styleMask.contains(.titled), !(self?.fullScreen ?? true) { w.performDrag(with: e) }
+        }
         main.view.onDoubleClick = { [weak self] in self?.toggleFullScreen() }
         main.view.onRightClick = { [weak self] e in
             guard let self = self else { return }
@@ -324,7 +373,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let b = video.bounds
         if main.view.superview === video { main.view.frame = b }
         guard let p = pip else { return }
-        let w = max(160, b.width * 0.3), h = w * 9 / 16, m: CGFloat = 16
+        let w = max(120, b.width * CGFloat(Prefs.pipSize) / 100), h = w * 9 / 16, m: CGFloat = 16
         var r = NSRect(x: b.maxX - w - m, y: m, width: w, height: h)          // bas droite
         switch pipCorner {
         case 1: r.origin.x = m                                                 // bas gauche
@@ -358,7 +407,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                     let last = Prefs.lastChannel
                     let found = Prefs.resume ? l.first(where: { $0.url == last || $0.label == last }) : nil
                     let ch = found ?? l[0]
-                    self.play(ch)
+                    if Prefs.autoplay {
+                        self.play(ch)
+                    } else if let i = l.firstIndex(where: { $0.url == ch.url }) {   // sélectionnée, pas lancée
+                        self.table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
+                        self.table.scrollRowToVisible(i)
+                    }
                 } else {
                     self.selectCurrentRow()
                 }
@@ -623,6 +677,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         selectCurrentRow()
         updateTitle()
         updateRecBadge()
+        if pip != nil { pipListChanged() }
         showChannelOSD(ch)
     }
 
@@ -829,6 +884,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         m.addItem(.separator())
         m.addItem(ClosureMenuItem(L("btn_pip")) { [weak self] in self?.pipClicked() })
         m.addItem(ClosureMenuItem(L("btn_full")) { [weak self] in self?.toggleFullScreen() })
+        let szi = NSMenuItem(title: L("size_menu"), action: nil, keyEquivalent: "")
+        szi.submenu = sizeMenu()
+        m.addItem(szi)
+        m.addItem(ClosureMenuItem(L("thin_border") + "  (B)", checked: Prefs.thinBorder) { [weak self] in self?.toggleThin() })
+        m.addItem(ClosureMenuItem(L("top_on") + "  (A)", checked: Prefs.topmost) { [weak self] in self?.toggleTopmost() })
         return m
     }
 
@@ -838,6 +898,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let v = muted ? 0 : volume
         main.setVolume(soundOnPip ? 0 : v)
         pip?.setVolume(soundOnPip ? v : 0)
+        pip?.view.layer?.borderColor = (soundOnPip ? NSColor.systemOrange : NSColor.white.withAlphaComponent(0.7)).cgColor
+        pip?.view.layer?.borderWidth = soundOnPip ? 3 : 1
+    }
+
+    /** Badges TV / PIP de la liste à refaire (PIP ouvert, fermé, son déplacé, chaîne changée). */
+    private func pipListChanged() {
+        table.reloadData()
+        selectCurrentRow()
     }
 
     private func updateMuteButton() {
@@ -907,9 +975,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         c.title.stringValue = rec + ch.label
         if Prefs.showGuide, let p = guide.at(ch) {
             c.sub.stringValue = "\(hm(p.start))  \(p.title)"
+            c.progress.fraction = progFraction(start: p.start, end: p.end, now: nowEpoch())
+            c.progress.isHidden = false
         } else {
             c.sub.stringValue = ""
+            c.progress.isHidden = true
         }
+        // PIP actif : « TV » (image principale) et « PIP » ; ♪ = celle qui a le son   (↔ badges de src/vlcmaster.c)
+        var b = "", col = NSColor.clear
+        if pip != nil, let pc = pipChannel, ch.url == pc.url {
+            b = "PIP"; col = .systemOrange
+        } else if pip != nil, ch.url == current?.url {
+            b = L("badge_tv"); col = .systemBlue
+        }
+        if !b.isEmpty && (ch.url == pipChannel?.url) == soundOnPip { b = "♪ " + b }
+        c.badge.stringValue = b.isEmpty ? "" : " \(b) "
+        c.badge.layer?.backgroundColor = col.cgColor
+        c.badge.isHidden = b.isEmpty
         return c
     }
 
@@ -1037,6 +1119,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pip?.play(ch.url)
         applyVolumes()
         layoutVideo()
+        pipListChanged()
     }
 
     func closePip() {
@@ -1046,12 +1129,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pipChannel = nil
         soundOnPip = false
         applyVolumes()
+        pipListChanged()
     }
 
     func setSound(pip toPip: Bool) {
         guard toPip != soundOnPip, toPip == false || pip != nil else { return }
         soundOnPip = toPip
         applyVolumes()
+        pipListChanged()
         showOSD(toPip ? L("pip_sound_pip") : L("pip_sound_main"))
     }
 
@@ -1065,7 +1150,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         Prefs.lastChannel = pc.url
         soundOnPip = false
         applyVolumes()
-        selectCurrentRow()
+        pipListChanged()
         updateTitle()
         updateRecBadge()
     }
@@ -1101,8 +1186,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             m.addItem(ClosureMenuItem(L("pip_move")) { [weak self] in
                 guard let self = self else { return }
                 self.pipCorner = (self.pipCorner + 1) % 4
+                Prefs.pipCorner = self.pipCorner
                 self.layoutVideo()
             })
+            let sz = NSMenuItem(title: L("pip_size_menu"), action: nil, keyEquivalent: "")
+            let sm = NSMenu()
+            for v in stride(from: 15, through: 50, by: 5) {
+                sm.addItem(ClosureMenuItem("\(v) %", checked: Prefs.pipSize == v) { [weak self] in
+                    Prefs.pipSize = v
+                    self?.layoutVideo()
+                })
+            }
+            sz.submenu = sm
+            m.addItem(sz)
             m.addItem(ClosureMenuItem(L("pip_close")) { [weak self] in self?.closePip() })
         }
         m.addItem(.separator())
@@ -1168,6 +1264,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     // MARK: plein écran
 
     @objc func toggleFullScreen() {
+        if !fullScreen, let w = window, !w.styleMask.contains(.titled) { setTitled(true) }   // bordure fine suspendue
         window?.toggleFullScreen(nil)
     }
 
@@ -1181,6 +1278,109 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         fullScreen = false
         listBox.isHidden = !Prefs.showList
         bar.isHidden = false
+        applyThin()
+    }
+
+    // MARK: premier plan, bordure fine, tailles prédéfinies   (↔ SetTopmost, SetThin, ApplySizePreset)
+
+    private func applyTopmost() {
+        window?.level = Prefs.topmost ? .floating : .normal
+        topBtn?.title = Prefs.topmost ? L("btn_top_on") : L("btn_top_off")
+        topBtn?.state = Prefs.topmost ? .on : .off
+    }
+
+    @objc func toggleTopmost() {
+        Prefs.topmost.toggle()
+        applyTopmost()
+        showOSD(Prefs.topmost ? L("top_on") : L("top_off"), seconds: 3)
+    }
+
+    /** Fenêtre sans barre de titre (liseré de 2 px) ou normale ; l'image garde sa taille. */
+    private func setTitled(_ on: Bool) {
+        guard let w = window, w.styleMask.contains(.titled) != on else { return }
+        let cr = w.contentRect(forFrameRect: w.frame)
+        w.styleMask = on ? [.titled, .closable, .miniaturizable, .resizable] : [.borderless, .miniaturizable, .resizable]
+        w.setFrame(w.frameRect(forContentRect: cr), display: true)
+        w.contentView?.wantsLayer = true
+        w.contentView?.layer?.borderWidth = on ? 0 : 2
+        w.contentView?.layer?.borderColor = NSColor.gray.cgColor
+        w.hasShadow = true
+        if w.isVisible { w.makeKeyAndOrderFront(nil) }
+    }
+
+    private func applyThin() {
+        if !fullScreen { setTitled(!Prefs.thinBorder) }
+    }
+
+    @objc func toggleThin() {
+        Prefs.thinBorder.toggle()
+        if fullScreen { return }   // appliquée en sortant du plein écran
+        applyThin()
+        if Prefs.thinBorder { showOSD(L("thin_on"), seconds: 4) }
+    }
+
+    private func updateSizeButton() {
+        let ps = SizePresets.parse(Prefs.sizes)
+        let i = Prefs.sizeIndex
+        sizeBtn?.title = i >= 0 && i < ps.count ? "▣ " + ps[i].label : L("btn_size")
+    }
+
+    /** Taille suivante (clic, touche Z) ; ⌥-clic : la liste. */
+    @objc func sizeClicked() {
+        if let e = NSApp.currentEvent, e.modifierFlags.contains(.option) || e.type == .rightMouseUp {
+            sizeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sizeBtn.bounds.height + 4), in: sizeBtn)
+        } else {
+            nextSize()
+        }
+    }
+
+    @objc func nextSize() {
+        let n = SizePresets.parse(Prefs.sizes).count
+        applySize(n == 0 ? 0 : (Prefs.sizeIndex + 1) % n)
+    }
+
+    func sizeMenu() -> NSMenu {
+        let m = NSMenu()
+        let ps = SizePresets.parse(Prefs.sizes)
+        for (i, p) in ps.enumerated() {
+            m.addItem(ClosureMenuItem("\(p.label)   \(p.width)×\(p.height)", checked: Prefs.sizeIndex == i) { [weak self] in
+                self?.applySize(i)
+            })
+        }
+        if ps.isEmpty { m.addItem(ClosureMenuItem(L("size_none")) { [weak self] in self?.openSettings() }) }
+        return m
+    }
+
+    /** L'image (zone vidéo) prend exactement la taille choisie, en pixels de l'écran, dans la limite de l'écran. */
+    func applySize(_ idx: Int) {
+        let ps = SizePresets.parse(Prefs.sizes)
+        guard !ps.isEmpty, let w = window else { showOSD(L("size_none"), seconds: 4); return }
+        let i = idx >= 0 && idx < ps.count ? idx : 0
+        if fullScreen {
+            toggleFullScreen()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.applySize(i) }
+            return
+        }
+        if w.isZoomed { w.zoom(nil) }
+        let p = ps[i]
+        let scale = w.backingScaleFactor
+        let want = NSSize(width: CGFloat(p.width) / scale, height: CGFloat(p.height) / scale)
+        let cr = w.contentRect(forFrameRect: w.frame)
+        let vs = video.bounds.size
+        var f = w.frameRect(forContentRect: NSRect(x: 0, y: 0, width: cr.width + want.width - vs.width,
+                                                    height: cr.height + want.height - vs.height))
+        var clipped = false
+        if let sc = (w.screen ?? NSScreen.main)?.visibleFrame {
+            if f.width > sc.width { f.size.width = sc.width; clipped = true }
+            if f.height > sc.height { f.size.height = sc.height; clipped = true }
+            f.origin = NSPoint(x: w.frame.midX - f.width / 2, y: w.frame.midY - f.height / 2)
+            f.origin.x = min(max(f.minX, sc.minX), sc.maxX - f.width)
+            f.origin.y = min(max(f.minY, sc.minY), sc.maxY - f.height)
+        }
+        w.setFrame(f, display: true, animate: false)
+        Prefs.sizeIndex = i
+        updateSizeButton()
+        showOSD(clipped ? L("size_clipped", p.width, p.height) : L("size_osd", p.width, p.height), seconds: 3)
     }
 
     private func mouseMoved() {
@@ -1203,6 +1403,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 if i.newer, let dmg = i.dmgURL, manual || i.version != Prefs.skippedVersion {
                     self.bannerURL = dmg
                     self.bannerVersion = i.version
+                    self.bannerPage = i.page
                     self.bannerText.stringValue = L("update_banner_mac", i.version)
                     self.banner.isHidden = false
                 } else if manual {
@@ -1217,6 +1418,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     @objc private func bannerDownload() {
         if let u = URL(string: bannerURL) { NSWorkspace.shared.open(u) }
         banner.isHidden = true
+    }
+
+    @objc private func bannerNotes() {
+        if let u = URL(string: bannerPage.isEmpty ? Updater.page : bannerPage) { NSWorkspace.shared.open(u) }
     }
 
     @objc private func bannerIgnore() {
@@ -1237,6 +1442,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pip?.rebuildIfNeeded()
         main.applyAspect()
         pip?.applyAspect()
+        main.applyAudioDelay()
+        pip?.applyAudioDelay()
+        applyTopmost()
+        updateSizeButton()
+        pipCorner = Prefs.pipCorner
+        layoutVideo()
         table.reloadData()
         selectCurrentRow()
         fillPlaylistPopup()
@@ -1283,6 +1494,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case "d": backToLive()
         case "i": showInfo()
         case "f": toggleFullScreen()
+        case "a": toggleTopmost()
+        case "b": toggleThin()
+        case "z": nextSize()
         case "c": toggleList()
         case "g": openGuide()
         case "l": showLangMenu()

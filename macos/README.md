@@ -16,14 +16,23 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 - **Lecture** : playlist `http://<ip>/lineup.m3u` (⚙ Paramètres, par défaut `http://192.168.1.90/lineup.m3u`),
   liste des chaînes avec le programme en cours, zapping (◀ ▶, ↑ ↓, Page préc./suiv., numéro au clavier),
   volume (barre, ← →, + −, M = muet), plein écran (F, double-clic, Échap pour sortir ; la barre réapparaît
-  quand la souris bouge), reprise de la dernière chaîne, nouvelle tentative automatique si le flux coupe
-  (5 essais, puis message « tous les tuners sont peut-être occupés »).
+  quand la souris bouge), reprise de la dernière chaîne, lecture automatique au démarrage (option ⚙ › Interface :
+  sinon la chaîne est seulement sélectionnée), synchro audio (⚙ › Lecture, en ms, −10000 à 10000), nouvelle
+  tentative automatique si le flux coupe (5 essais, puis message « tous les tuners sont peut-être occupés »).
+  Sous chaque chaîne de la liste, une fine barre montre l'avancement de l'émission en cours.
+- **Fenêtre** : ▲ Premier plan / ▽ Arrière-plan (bouton, touche A, menu TV ou ⚙ › Interface) ; **bordure fine**
+  (B, menu TV, clic droit sur l'image ou ⚙) : fenêtre sans barre de titre, liseré de 2 points, on la déplace en
+  glissant l'image ; **▣ Taille** (bouton ou Z = taille suivante, ⌥-clic ou clic droit sur l'image = liste) :
+  l'image prend exactement une taille prédéfinie, en pixels de l'écran (`1080p, 720p, 480p, 240p` par défaut, ou
+  `1280x720`…, ⚙ › Interface), dans la limite de l'écran (message « limitée par l'écran »).
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages enchaînées
   avec `&Start=` jusqu'à ~24 h, en **IPv4** (framework Network : en IPv6, que macOS préfère, le service ne reconnaît
   pas le tuner ; si l'IPv4 est injoignable, requête ordinaire) ; une réponse qui n'est pas un guide est affichée
   (« réponse inattendue (N octets) : début… ») ; grille horaire (colonne des chaînes et heures fixes) ; un clic sur une chaîne (colonne de gauche) la lance ;
   une case → détails,
-  Regarder, Enregistrer (émission en cours) ou Programmer l'enregistrement (émission à venir).
+  Regarder, Enregistrer (émission en cours) ou Programmer l'enregistrement (émission à venir). Clavier dans la
+  grille : flèches (chaîne, émission précédente / suivante), Page préc./suiv., Entrée = regarder, Espace = détails,
+  Début = maintenant, Échap = fermer ; à l'ouverture, la case de la chaîne regardée est choisie.
 - **Image** : molette = volume ; Espace = pause / lecture ; I = incrustation (chaîne, programme, heure,
   résolution, volume) ; durée de l'incrustation au zapping et au volume réglable (⚙ › Interface, 0 = aucune) ;
   clic droit = retour au direct, langues, format d'image, désentrelacement, PIP, plein écran.
@@ -37,13 +46,16 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   tant qu'une programmation attend, la mise en veille automatique est bloquée ; une émission manquée (appli fermée,
   ordinateur en veille) est signalée, au démarrage suivant le cas échéant ; quitter demande confirmation.
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; cliquer une image lui donne le son ; inverser
-  (double-clic sur l'encart), déplacer, fermer. « Fenêtre flottante » : l'image principale passe dans une
+  (double-clic sur l'encart), déplacer (4 coins), taille de l'encart 15 à 50 % de la largeur de l'image (clic droit
+  sur l'encart ou ⚙ › Interface), coin et taille repris au démarrage ; liseré orange quand l'encart a le son ;
+  dans la liste, badges « TV » (image principale) et « PIP », « ♪ » = celle qui a le son. « Fenêtre flottante » : l'image principale passe dans une
   petite fenêtre toujours au-dessus, sur tous les espaces (voir limites).
 - **Tuner** (T, ou ⚙ › Tuner HDHomeRun) : nom, modèle, firmware, mise à jour disponible (à installer depuis la
   page du tuner), scan des chaînes (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt) ; la liste des
   chaînes est rechargée à la fin du scan.
 - **Mises à jour** : bandeau si la dernière release GitHub (`Popov2026/VlcMaster-V2`) est plus récente **et**
-  contient un `.dmg` ; « Télécharger » ouvre le navigateur, « Ignorer » masque cette version.
+  contient un `.dmg` ; vérifié au démarrage puis toutes les 12 h ; « Télécharger » ouvre le navigateur,
+  « Nouveautés » la page de la release, « Ignorer » masque cette version.
 - **Pause en différé** (option, ⚙ › Lecture, désactivée par défaut) : Espace met en pause et garde le direct en
   mémoire ; à la reprise, l'émission continue là où elle s'était arrêtée. Compteur en haut à droite de l'image :
   « En pause · différé −05:12 », puis « Différé −05:12 · Direct ▶ ». Retour au direct : touche D, clic sur le

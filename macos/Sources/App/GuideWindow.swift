@@ -7,6 +7,11 @@ final class GuideGridView: NSView {
     var onPick: ((Channel, Prog) -> Void)?
     /** Clic sur le numéro ou le nom d'une chaîne (colonne de gauche) : la regarder. */
     var onPlay: ((Channel) -> Void)?
+    /** Début : revenir à maintenant. */
+    var onNow: (() -> Void)?
+    /** Case choisie au clavier : chaîne (ligne) et heure (début de l'émission). */
+    private(set) var selRow = -1
+    private(set) var selTime = 0
 
     let colW: CGFloat = 170
     let headerH: CGFloat = 28
@@ -68,6 +73,20 @@ final class GuideGridView: NSView {
                 }
             }
         }
+        // Case choisie au clavier
+        if selRow >= 0 && selRow < channels.count {
+            let y = headerH + CGFloat(selRow) * rowH
+            let r: NSRect
+            if let p = progAtSel() {
+                r = NSRect(x: max(x(of: p.start), colW), y: y + 1, width: max(4, x(of: p.end) - max(x(of: p.start), colW) - 1), height: rowH - 2)
+            } else {
+                r = NSRect(x: x(of: selTime), y: y + 1, width: 60, height: rowH - 2)
+            }
+            NSColor.controlAccentColor.setStroke()
+            let b = NSBezierPath(rect: r.insetBy(dx: 1, dy: 1))
+            b.lineWidth = 2
+            b.stroke()
+        }
         // Heure actuelle
         let nx = x(of: now)
         NSColor.systemRed.setFill()
@@ -111,6 +130,54 @@ final class GuideGridView: NSView {
              in: NSRect(x: vis.minX + 8, y: vis.minY + 7, width: colW - 12, height: 16), font: bold, color: .labelColor)
     }
 
+    // MARK: clavier : flèches, Entrée = regarder, Espace = détails, Début = maintenant, Échap = fermer
+
+    override var acceptsFirstResponder: Bool { true }
+
+    private func progAtSel() -> Prog? {
+        guard selRow >= 0, selRow < channels.count else { return nil }
+        return guide.progs(channels[selRow]).first { selTime >= $0.start && selTime < $0.end }
+    }
+
+    /** Case sur la ligne `row` à l'heure `t` (début de l'émission trouvée, sinon l'heure elle-même). */
+    func select(row: Int, at t: Int) {
+        guard !channels.isEmpty else { return }
+        selRow = min(max(0, row), channels.count - 1)
+        selTime = guide.progs(channels[selRow]).first { t >= $0.start && t < $0.end }?.start ?? t
+        needsDisplay = true
+        let y = headerH + CGFloat(selRow) * rowH
+        let x0 = x(of: selTime)
+        let w = progAtSel().map { x(of: $0.end) - x0 } ?? 60
+        scrollToVisible(NSRect(x: x0 - colW, y: y - headerH, width: min(w, 400) + colW, height: rowH + headerH))
+    }
+
+    override func keyDown(with e: NSEvent) {
+        if e.keyCode == 53 { window?.performClose(nil); return }
+        guard !channels.isEmpty else { super.keyDown(with: e); return }
+        if selRow < 0 { select(row: 0, at: nowEpoch()) }
+        switch e.keyCode {
+        case 125: select(row: selRow + 1, at: selTime)            // ↓
+        case 126: select(row: selRow - 1, at: selTime)            // ↑
+        case 124:                                                         // → émission suivante
+            if let p = progAtSel() { select(row: selRow, at: p.end) } else { select(row: selRow, at: selTime + 1800) }
+        case 123:                                                         // ← émission précédente
+            let ps = guide.progs(channels[selRow])
+            if let p = ps.last(where: { $0.end <= selTime }) { select(row: selRow, at: p.start) }
+            else { select(row: selRow, at: selTime - 1800) }
+        case 121: select(row: selRow + 8, at: selTime)                    // Page suiv.
+        case 116: select(row: selRow - 8, at: selTime)                    // Page préc.
+        case 115:                                                         // Début : maintenant
+            onNow?()
+            select(row: selRow, at: nowEpoch())
+        case 36, 76:                                                      // Entrée : regarder
+            if selRow < channels.count { onPlay?(channels[selRow]) }
+        case 49:                                                          // Espace : détails
+            if let p = progAtSel() { onPick?(channels[selRow], p) }
+        case 53: window?.performClose(nil)                                // Échap
+        default: super.keyDown(with: e)
+        }
+    }
+
     override func resetCursorRects() {
         // main sur la colonne des chaînes (un clic lance la chaîne)
         let vis = visibleRect
@@ -130,6 +197,7 @@ final class GuideGridView: NSView {
         }
         let t = t0 + Int((p.x - colW) / pxPerMin * 60)
         let ch = channels[row]
+        select(row: row, at: t)
         if let prog = guide.progs(ch).first(where: { t >= $0.start && t < $0.end }) {
             onPick?(ch, prog)
         }
@@ -178,6 +246,7 @@ final class GuideWindowController: NSWindowController {
         ])
         grid.onPick = { [weak self] ch, p in self?.pick(ch, p) }
         grid.onPlay = { ch in AppDelegate.shared.mainWC.play(ch) }
+        grid.onNow = { [weak self] in self?.scrollToNow() }
         w.center()
     }
 
@@ -202,6 +271,10 @@ final class GuideWindowController: NSWindowController {
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         fill()
+        window?.makeFirstResponder(grid)
+        if grid.selRow < 0, let i = mw.channels.firstIndex(where: { $0.url == mw.current?.url }) {
+            grid.select(row: i, at: nowEpoch())   // chaîne regardée, émission en cours
+        }
         if mw.guideData.channels.isEmpty || mw.guideData.stale { load(force: true) }
     }
 

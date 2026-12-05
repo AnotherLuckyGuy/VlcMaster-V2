@@ -106,6 +106,21 @@ enum Prefs {
     static var resume: Bool { get { b("resume", true) } set { d.set(newValue, forKey: "resume") } }
     static var showGuide: Bool { get { b("show_guide", true) } set { d.set(newValue, forKey: "show_guide") } }
     static var recMargin: Int { get { i("rec_margin", 10) } set { d.set(newValue, forKey: "rec_margin") } }
+    /** Lancer la lecture au démarrage (sinon la chaîne est seulement sélectionnée). */
+    static var autoplay: Bool { get { b("autoplay", true) } set { d.set(newValue, forKey: "autoplay") } }
+    /** Synchro audio en ms (positif = son retardé), −10000…10000. */
+    static var audioDelay: Int {
+        get { min(10000, max(-10000, i("audio_delay", 0))) }
+        set { d.set(min(10000, max(-10000, newValue)), forKey: "audio_delay") }
+    }
+    static var topmost: Bool { get { b("topmost", false) } set { d.set(newValue, forKey: "topmost") } }
+    static var thinBorder: Bool { get { b("thin_border", false) } set { d.set(newValue, forKey: "thin_border") } }
+    /** PIP : coin (0 bas droite, 1 bas gauche, 2 haut gauche, 3 haut droite) et taille (% de la largeur). */
+    static var pipCorner: Int { get { min(3, max(0, i("pip_corner", 0))) } set { d.set(newValue, forKey: "pip_corner") } }
+    static var pipSize: Int { get { min(50, max(15, i("pip_size", 30))) } set { d.set(min(50, max(15, newValue)), forKey: "pip_size") } }
+    /** Tailles prédéfinies de l'image (« 1080p, 720p, 1280x720 »), et la dernière choisie. */
+    static var sizes: String { get { s("sizes", SizePresets.defaultText) } set { d.set(newValue, forKey: "sizes") } }
+    static var sizeIndex: Int { get { i("size_index", -1) } set { d.set(newValue, forKey: "size_index") } }
     static var checkUpdates: Bool { get { b("check_updates", true) } set { d.set(newValue, forKey: "check_updates") } }
     static var lastChannel: String {
         get { slots[plCur].last }

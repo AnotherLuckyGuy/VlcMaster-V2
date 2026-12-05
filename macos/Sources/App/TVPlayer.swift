@@ -119,6 +119,7 @@ final class TVPlayer: NSObject {
         if ms > 0 { m.addOption(":start-time=\(Double(ms) / 1000)") }
         mp.media = m
         mp.play()
+        applyAudioDelay()
         startedAt = Date()
         playingSince = nil
         lastTrackCount = -1
@@ -153,6 +154,11 @@ final class TVPlayer: NSObject {
         volume = v
         let a: VLCAudio? = mp.audio
         a?.volume = Int32(max(0, min(200, v)))
+    }
+
+    /** Synchro audio (⚙ Paramètres › Lecture), en ms → µs pour VLC. */
+    func applyAudioDelay() {
+        mp.currentAudioPlaybackDelay = Prefs.audioDelay * 1000
     }
 
     func applyAspect() {
@@ -234,6 +240,7 @@ final class TVPlayer: NSObject {
         if st == .playing {
             if playingSince == nil {
                 playingSince = Date()
+                applyAudioDelay()
                 onPlaying?()
             }
             if let p = playingSince, Date().timeIntervalSince(p) > 15 { retries = 0 }

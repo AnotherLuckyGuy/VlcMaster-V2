@@ -144,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuPip() { mainWC.pipClicked() }
     @objc private func menuFloat() { mainWC.toggleFloating() }
     @objc private func menuFull() { mainWC.toggleFullScreen() }
+    @objc private func menuTopmost() { mainWC.toggleTopmost() }
+    @objc private func menuThin() { mainWC.toggleThin() }
+    @objc private func menuSize() { mainWC.nextSize() }
     @objc private func menuReload() { mainWC.loadPlaylist() }
 
     @objc private func menuAbout() {
@@ -228,6 +231,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tv.addItem(item(L("pip_title") + "…", #selector(menuPip), "p", [.command, .shift]))
         tv.addItem(item(L("pip_float"), #selector(menuFloat), "p", [.command, .option]))
         tv.addItem(item(L("btn_full").replacingOccurrences(of: "⛶ ", with: ""), #selector(menuFull), "f", [.command, .control]))
+        tv.addItem(item(L("top_on"), #selector(menuTopmost)))
+        tv.addItem(item(L("thin_border"), #selector(menuThin)))
+        tv.addItem(item(L("size_menu"), #selector(menuSize)))
         tv.addItem(.separator())
         tv.addItem(item(L("tuner_title") + "…", #selector(menuTuner), "t", [.command, .shift]))
         tv.addItem(item(L("menu_reload"), #selector(menuReload), "r", [.command, .shift]))
@@ -258,5 +264,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.title = title
         i.submenu = m
         bar.addItem(i)
+    }
+}
+
+/** Coches du menu TV : premier plan, bordure fine. */
+extension AppDelegate: NSMenuItemValidation {
+    func validateMenuItem(_ m: NSMenuItem) -> Bool {
+        if m.action == #selector(menuTopmost) { m.state = Prefs.topmost ? .on : .off }
+        if m.action == #selector(menuThin) { m.state = Prefs.thinBorder ? .on : .off }
+        return true
     }
 }

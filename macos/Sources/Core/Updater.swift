@@ -15,6 +15,8 @@ public enum Updater {
         public let version: String
         public let dmgURL: String?
         public let newer: Bool
+        /** Page de la release (« Nouveautés »). */
+        public let page: String
     }
 
     /** Comparaison numérique « 3.10 » > « 3.9 ». */
@@ -41,7 +43,9 @@ public enum Updater {
             break
         }
         let ver = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
-        return Info(tag: tag, version: ver, dmgURL: dmg, newer: compare(ver, current) > 0)
+        let html = j.str("html_url")
+        return Info(tag: tag, version: ver, dmgURL: dmg, newer: compare(ver, current) > 0,
+                    page: html.hasPrefix("https://") ? html : page)
     }
 
     public static func check(current: String) async throws -> Info {

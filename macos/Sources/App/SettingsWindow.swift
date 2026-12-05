@@ -1,5 +1,10 @@
 import AppKit
 
+/** Contenu de la fenêtre défilante, du haut vers le bas. */
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
+}
+
 /** Paramètres (lecture, guide et enregistrement, interface, HDHomeRun et mises à jour). */
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let url = NSTextField(string: "")
@@ -25,6 +30,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var discBtn: NSButton!
     private let hud = NSPopUpButton()
     private let hudValues = [0, 2, 4, 6, 10]
+    private let delay = NSTextField(string: "0")
+    private let topChk = NSButton(checkboxWithTitle: L("top_on"), target: nil, action: nil)
+    private let autoplayChk = NSButton(checkboxWithTitle: L("set_autoplay"), target: nil, action: nil)
+    private let thinChk = NSButton(checkboxWithTitle: L("thin_border") + " (B)", target: nil, action: nil)
+    private let pipPos = NSPopUpButton()
+    private let pipSize = NSPopUpButton()
+    private let pipSizeValues = Array(stride(from: 15, through: 50, by: 5))
+    private let sizes = NSTextField(string: "")
     private let tsChk = NSButton(checkboxWithTitle: L("set_ts"), target: nil, action: nil)
     private let ac4Chk = NSButton(checkboxWithTitle: L("set_ac4"), target: nil, action: nil)
     private let ac4Info = UI.label("", size: 11)
@@ -38,8 +51,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var chosenDir: URL?
 
     init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 830),
-                         styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 760),
+                         styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        w.minSize = NSSize(width: 640, height: 400)
         w.title = L("settings")
         w.isReleasedWhenClosed = false
         super.init(window: w)
@@ -97,6 +111,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         lang.addItems(withTitles: [L("lang_system_0"), "Français", "English", "Español", "Deutsch", "Italiano", "Português"])
         timeFmt.addItems(withTitles: [L("timefmt_system"), L("timefmt_24"), L("timefmt_12")])
         hud.addItems(withTitles: hudValues.map { "\($0) s" })
+        let num = NumberFormatter()
+        num.minimum = -10000
+        num.maximum = 10000
+        num.allowsFloats = false
+        delay.formatter = num
+        delay.translatesAutoresizingMaskIntoConstraints = false
+        delay.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        pipPos.addItems(withTitles: (0..<4).map { L("pip_corner_\($0)") })
+        pipSize.addItems(withTitles: pipSizeValues.map { "\($0) %" })
+        sizes.placeholderString = SizePresets.defaultText
+        sizes.translatesAutoresizingMaskIntoConstraints = false
+        sizes.widthAnchor.constraint(equalToConstant: 260).isActive = true
         recDir.lineBreakMode = .byTruncatingMiddle
         recDir.widthAnchor.constraint(equalToConstant: 230).isActive = true
         let dirRow = NSStackView(views: [recDir, UI.button(L("set_choose"), self, #selector(chooseDir))])
@@ -123,6 +149,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             help(L("set_hw_help")),
             row(L("set_deint"), deint),
             row(L("set_aspect"), aspect),
+            row(L("set_delay"), NSStackView(views: [delay, help(L("set_delay_help"))])),
             tsChk,
             help(L("set_ts_help")),
             section(L("set_cat_guide")),
@@ -135,6 +162,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             help(L("set_lang_restart")),
             row(L("set_timefmt"), timeFmt),
             row(L("set_hud"), hud),
+            NSStackView(views: [autoplayChk, topChk]),
+            row(L("set_pip_pos"), NSStackView(views: [pipPos, UI.label(L("set_pip_size")), pipSize])),
+            row(L("set_sizes"), NSStackView(views: [sizes, thinChk])),
             section(L("set_cat_ac4")),
             ac4Chk,
             ac4Info,
@@ -142,8 +172,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             section(L("set_cat_tuner")),
             NSStackView(views: [UI.button(L("set_tuner_btn"), self, #selector(openTuner)), help(L("set_tuner_help"))]),
             NSStackView(views: [updChk, UI.button(L("set_updnow"), self, #selector(checkNow))]),
-            NSStackView(views: [NSView(), UI.button(L("cancel"), self, #selector(cancel)),
-                                UI.button(L("set_apply"), self, #selector(apply))]),
         ]
         let st = NSStackView(views: views)
         st.orientation = .vertical
@@ -151,17 +179,37 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         st.spacing = 8
         st.edgeInsets = NSEdgeInsets(top: 16, left: 20, bottom: 16, right: 20)
         st.translatesAutoresizingMaskIntoConstraints = false
-        cv.addSubview(st)
+        // Réglages dans une vue défilante (petits écrans) ; Annuler / Appliquer toujours visibles
+        let doc = FlippedView()
+        doc.translatesAutoresizingMaskIntoConstraints = false
+        doc.addSubview(st)
+        let sv = NSScrollView()
+        sv.translatesAutoresizingMaskIntoConstraints = false
+        sv.hasVerticalScroller = true
+        sv.drawsBackground = false
+        sv.documentView = doc
+        let buttons = NSStackView(views: [NSView(), UI.button(L("cancel"), self, #selector(cancel)),
+                                          UI.button(L("set_apply"), self, #selector(apply))])
+        buttons.edgeInsets = NSEdgeInsets(top: 8, left: 20, bottom: 12, right: 20)
+        buttons.translatesAutoresizingMaskIntoConstraints = false
+        cv.addSubview(sv)
+        cv.addSubview(buttons)
         NSLayoutConstraint.activate([
-            st.leadingAnchor.constraint(equalTo: cv.leadingAnchor),
-            st.trailingAnchor.constraint(equalTo: cv.trailingAnchor),
-            st.topAnchor.constraint(equalTo: cv.topAnchor),
-            st.bottomAnchor.constraint(equalTo: cv.bottomAnchor),
+            sv.leadingAnchor.constraint(equalTo: cv.leadingAnchor),
+            sv.trailingAnchor.constraint(equalTo: cv.trailingAnchor),
+            sv.topAnchor.constraint(equalTo: cv.topAnchor),
+            sv.bottomAnchor.constraint(equalTo: buttons.topAnchor),
+            buttons.leadingAnchor.constraint(equalTo: cv.leadingAnchor),
+            buttons.trailingAnchor.constraint(equalTo: cv.trailingAnchor),
+            buttons.bottomAnchor.constraint(equalTo: cv.bottomAnchor),
+            doc.leadingAnchor.constraint(equalTo: sv.contentView.leadingAnchor),
+            doc.topAnchor.constraint(equalTo: sv.contentView.topAnchor),
+            doc.widthAnchor.constraint(equalTo: sv.contentView.widthAnchor),
+            st.leadingAnchor.constraint(equalTo: doc.leadingAnchor),
+            st.trailingAnchor.constraint(equalTo: doc.trailingAnchor),
+            st.topAnchor.constraint(equalTo: doc.topAnchor),
+            st.bottomAnchor.constraint(equalTo: doc.bottomAnchor),
         ])
-        if let last = views.last {
-            last.translatesAutoresizingMaskIntoConstraints = false
-            last.trailingAnchor.constraint(equalTo: st.trailingAnchor, constant: -20).isActive = true
-        }
     }
 
     func showAndLoad() {
@@ -184,6 +232,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         updChk.state = Prefs.checkUpdates ? .on : .off
         tsChk.state = Prefs.timeshift ? .on : .off
         hud.selectItem(at: hudValues.firstIndex(of: Prefs.hudSeconds) ?? 2)
+        delay.integerValue = Prefs.audioDelay
+        topChk.state = Prefs.topmost ? .on : .off
+        autoplayChk.state = Prefs.autoplay ? .on : .off
+        thinChk.state = Prefs.thinBorder ? .on : .off
+        pipPos.selectItem(at: Prefs.pipCorner)
+        pipSize.selectItem(at: pipSizeValues.firstIndex(of: Prefs.pipSize) ?? 3)
+        sizes.stringValue = Prefs.sizes
         ac4Refresh()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
@@ -333,10 +388,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         Prefs.checkUpdates = updChk.state == .on
         Prefs.timeshift = tsChk.state == .on
         Prefs.hudSeconds = hudValues[max(0, hud.indexOfSelectedItem)]
+        Prefs.audioDelay = delay.integerValue
+        Prefs.topmost = topChk.state == .on
+        Prefs.autoplay = autoplayChk.state == .on
+        Prefs.pipCorner = max(0, pipPos.indexOfSelectedItem)
+        Prefs.pipSize = pipSizeValues[max(0, pipSize.indexOfSelectedItem)]
+        let sz = sizes.stringValue.trimmingCharacters(in: .whitespaces)
+        if sz != Prefs.sizes {
+            Prefs.sizes = sz.isEmpty ? SizePresets.defaultText : sz
+            Prefs.sizeIndex = -1
+        }
+        let thinWanted = thinChk.state == .on
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         let mw = AppDelegate.shared.mainWC!
         let plChanged = oldURL != Prefs.playlistURL || oldCur != Prefs.plCur
         mw.settingsChanged(playlistChanged: plChanged)
+        if thinWanted != Prefs.thinBorder { mw.toggleThin() }
         if !plChanged { mw.timeshiftSettingChanged() }
         if !plChanged && oldXml != Prefs.xmltvURL && Prefs.showGuide { mw.loadGuide(force: true) }
         AppDelegate.shared.refreshPlaylistMenu()
