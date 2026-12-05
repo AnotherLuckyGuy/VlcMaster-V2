@@ -18,6 +18,11 @@ Depuis la 3.8, chaque release contient aussi des versions natives pour **Linux**
 (Kotlin + libVLC, `.apk`, dossier `android/`). Elles sont compilées et jointes à la release automatiquement par GitHub Actions ;
 la page du projet propose un bouton de téléchargement par système.
 
+**Depuis la 3.13, les quatre versions ont les mêmes fonctions** (pause en différé, groupes IPTV, détection du HDHomeRun,
+5 playlists et guide XMLTV, format de l'heure, enregistrements programmés, gestion des chaînes, son ATSC 3.0…). Seuls le
+moteur MPC et le bouton « Télécharger VLC » sont propres à Windows ; sous Linux, GTK 4 ne permet pas de garder la fenêtre
+au premier plan. Le détail par système est dans `linux/README.md`, `macos/README.md` et `android/README.md`.
+
 ## ✨ Caractéristiques
 
 - **Vidéo intégrée** : libVLC dessine l'image dans la fenêtre (Direct3D 11, décodage matériel).
@@ -29,7 +34,7 @@ la page du projet propose un bouton de téléchargement par système.
   plusieurs. Une chaîne IPTV qui ne répond pas (flux arrêté ou réservé à un autre pays) est signalée par un message clair. Les liens YouTube,
   Dailymotion et Twitch (des pages web, que VLC ne sait souvent pas lire) sont masqués ; clic droit sur la liste pour les
   afficher. Avec la lineup d'un HDHomeRun, rien ne change.
-- **5 playlists mémorisées** (Windows) : le tuner, une ou plusieurs listes IPTV… Chacune a un nom, son guide TV et sa dernière
+- **5 playlists mémorisées** : le tuner, une ou plusieurs listes IPTV… Chacune a un nom, son guide TV et sa dernière
   chaîne. On passe de l'une à l'autre par le **menu au-dessus de la liste** des chaînes (affiché dès qu'il y en a deux), par
   **Ctrl+1 … Ctrl+5**, ou dans ⚙ Paramètres › Source (menu *Playlist* et champ *Nom*).
 - **Zapping instantané** : ← → , molette, saisie du numéro au clavier ; les appuis rapides sont regroupés.

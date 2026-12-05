@@ -82,7 +82,7 @@
 #define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
 #endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.12.1"
+#define APP_VER  L"3.13"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 

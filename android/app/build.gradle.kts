@@ -5,7 +5,7 @@ plugins {
 
 // Version de l'appli : comparée aux releases GitHub (tag « vX.Y »).
 // Version : celle de la release GitHub (-PappVersion=3.7 dans le workflow), sinon celle-ci.
-val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "3.12.1"
+val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "3.13"
 // 3.6 → 30600, 3.6.2 → 30602 (toujours croissant).
 val appVersionCode = appVersion.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
     .let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }

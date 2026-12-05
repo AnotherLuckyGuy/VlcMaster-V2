@@ -134,10 +134,10 @@
   <li><strong>IPTV playlists</strong> (http or https): when a playlist sorts its channels into groups (<code>group-title</code>, such as
     countries), a menu above the channel list shows one group at a time (your own country's group on first load), and links to YouTube, Dailymotion or Twitch pages, which VLC
     usually cannot play, are hidden.</li>
-  <li><strong>Five saved playlists</strong> (Windows): your tuner, one or more IPTV lists… each with a name, its own TV guide and its last
+  <li><strong>Five saved playlists</strong>: your tuner, one or more IPTV lists… each with a name, its own TV guide and its last
     channel. Switch with the menu above the channel list, with <kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>5</kbd>, or in
     <strong>⚙ Settings › Source</strong>.</li>
-  <li><strong>Any XMLTV guide</strong> (Windows): give each playlist its own guide, as an address or a <code>.xml</code>,
+  <li><strong>Any XMLTV guide</strong>: give each playlist its own guide, as an address or a <code>.xml</code>,
     <code>.xml.gz</code> or <code>.zip</code> file, instead of the HDHomeRun guide. It also works with IPTV playlists, and a playlist
     that announces its guide (<code>url-tvg</code>) uses it on its own.</li>
   <li><strong>TV guide</strong> (automatic with an HDHomeRun, about a day ahead): a time grid window, the programme now on air under
@@ -171,8 +171,10 @@
   <li><strong>Choice of playback engine</strong>: VLC (built in through libVLC, fastest zapping), or MPC-HC / MPC-BE, embedded in the
     window with their own video settings.</li>
   <li><strong>Six languages</strong>: English, French, Spanish, German, Italian and Portuguese.</li>
-  <li><strong>12- or 24-hour clock</strong> (Windows): follows your Windows setting (8:30 PM in the US), or force either one in
-    ⚙ Settings › Interface.</li>
+  <li><strong>12- or 24-hour clock</strong>: follows your system setting (8:30 PM in the US), or force either one in
+    ⚙ Settings.</li>
+  <li><strong>Same features on Windows, Linux, macOS and Android</strong> since 3.13 (only the MPC engine and the “Download VLC” button
+    are Windows-specific).</li>
   <li><strong>Settings</strong> in a compact tabbed window, applied immediately: playlist, cache, hardware decoding, deinterlacing, aspect
     ratio, audio delay; rename, hide and reorder channels.</li>
   <li>Automatic reconnection if the stream drops, per-monitor high DPI, a single portable program with its settings in an
@@ -316,7 +318,7 @@
   watched yet — at most 1 to 4 GB for 30 minutes depending on the channel — deleted as you watch and when you quit. It uses the same single
   tuner as normal viewing. VLC engine only.</p>
 
-<h3>Several playlists and XMLTV guides (Windows)</h3>
+<h3>Several playlists and XMLTV guides</h3>
 <p>In <strong>⚙ Settings › Source</strong>, the <strong>Playlist</strong> menu holds up to five playlists. Pick an empty one, type its
   address (or use <strong>…</strong> for a file), give it a <strong>Name</strong> and click <strong>Reload</strong>. As soon as two
   playlists are saved, a menu above the channel list switches between them; <kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>5</kbd>
@@ -438,11 +440,11 @@
 </ul>
 <p>Sur chaque système, indiquez l'adresse <code>http://&lt;IP du tuner&gt;/lineup.m3u</code> dans ⚙ Paramètres au premier lancement.
   Option <em>pause en différé</em> (⚙ Paramètres › Lecture) : la pause garde le direct en mémoire, jusqu'à 30 min ; un compteur indique le retard, D = retour au direct.
-  Sous Windows, ⚙ Paramètres › Source mémorise <em>5 playlists</em> (menu au-dessus de la liste, Ctrl+1 … Ctrl+5), chacune avec son
+  Depuis la 3.13, les quatre versions ont les mêmes fonctions. ⚙ Paramètres mémorise <em>5 playlists</em> (menu au-dessus de la liste, Ctrl+1 … Ctrl+5 au clavier), chacune avec son
   <em>guide XMLTV</em> au choix (adresse ou fichier .xml, .xml.gz, .zip, par exemple <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code>).
   Chaînes <em>ATSC 3.0</em> des États-Unis (son AC-4, muet avec VLC) : ⚙ Paramètres › <em>Télécharger ffmpeg AC-4 et activer</em>
   (onglet Moteur sous Windows, Lecture sous Linux ; sous Android, ffmpeg est inclus, il suffit d'activer l'option) ; ffmpeg convertit alors le son en AC-3.
-  Raccourcis (Windows) : ← → zapper, R enregistrer, E enregistrements, G guide, F plein écran, B bordure fine, T taille, X image dans l'image (clic sur une image pour l'entendre), V langue audio (VO…), U sous-titres, P paramètres.</p>
+  Format de l'heure 12 h / 24 h (celui du système par défaut). Raccourcis : ← → zapper, R enregistrer, E enregistrements, G guide, F plein écran, B bordure fine, T taille, X image dans l'image (clic sur une image pour l'entendre), V langue audio (VO…), U sous-titres, P paramètres.</p>
 <p><strong>Remerciements</strong> à <strong>SiliconDust</strong>, le fabricant des tuners <a href="https://www.silicondust.com/">HDHomeRun</a>,
   ouverts à tous les programmes du réseau (flux, liste des chaînes, guide TV), et à <strong>VideoLAN</strong> et aux bénévoles de
   <a href="https://www.videolan.org/">VLC</a> pour la bibliothèque libVLC, qui affiche chaque image de HomeRun Player sur les quatre
