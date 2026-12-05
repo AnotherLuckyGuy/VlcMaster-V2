@@ -140,6 +140,18 @@ gboolean ts_max_reached(void);                   /* 30 min de pause : TRUE une f
 void ts_reset(void);                             /* lecture arrêtée */
 char *ts_fmt(gint64 ms);                         /* « 05:12 » (g_free) */
 void ts_shutdown(void);
+/* ---- sched.c : enregistrements programmés depuis le guide ---- */
+typedef struct { char *url; gint64 st, en; char *ch, *title; } Sched;
+void sched_init(void);
+void sched_shutdown(void);
+int sched_count(void);
+const Sched *sched_get(int i);
+int sched_find(const char *url, gint64 st);       /* programmation de la chaîne url pour l'émission à st, ou -1 */
+void sched_toggle(int idx, const Prog *p);         /* programme / déprogramme (en cours : enregistre tout de suite) */
+void sched_cancel(int i);
+void sched_power(void);                            /* veille bloquée tant qu'il y a des programmations / enregistrements */
+char *sched_when(gint64 t);                        /* « jeu. 03/12  20:30 » (g_free) */
+void sched_menu(GtkWidget *anchor, double x, double y, int idx, const Prog *p);   /* clic droit dans le guide */
 void app_pl_switch(int i);                       /* passe à la playlist mémorisée i */
 void app_playlists_changed(void);                /* noms / adresses changés : menu des playlists refait */
 const GuideCh *app_guide_ch(int idx);            /* chaîne du guide reliée à la chaîne idx, ou NULL */                 /* « FR » (locale), "" si inconnu */
@@ -175,11 +187,13 @@ void tracks_menu(GtkWidget *anchor, libvlc_media_player_t *mp);
 
 /* ---- guide_ui.c -------------------------------------------------------- */
 void guide_window_show(void);
+GtkWindow *guide_window_get(void);              /* fenêtre du guide si ouverte, sinon NULL */
 void guide_window_refresh(void);
 void guide_window_set_status(const char *msg);
 
 /* ---- rec.c ------------------------------------------------------------- */
 void rec_menu(GtkWidget *anchor, int idx);
+gboolean rec_extend(const char *url, gint64 end_at);   /* enregistrement en cours de url prolongé ; FALSE si aucun */
 void rec_start(int idx, const char *title, gint64 end_at);
 gboolean rec_is_recording(const char *url);
 int rec_active_count(void);

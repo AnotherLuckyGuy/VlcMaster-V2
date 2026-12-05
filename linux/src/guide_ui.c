@@ -97,6 +97,13 @@ static void draw(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer ud)
             set_rgb(cr, sel ? 0x1565c0 : live ? 0x37474f : 0x2b2b31);
             cairo_rectangle(cr, x0 + 1, y + 1, x1 - x0 - 2, ROW_H - 2);
             cairo_fill(cr);
+            /* programmé (ou en cours d'enregistrement) : cadre rouge */
+            if (sched_find(app.ch.v[r].url, p->start) >= 0 || (live && rec_is_recording(app.ch.v[r].url))) {
+                set_rgb(cr, 0xeb3c3c);
+                cairo_set_line_width(cr, 2);
+                cairo_rectangle(cr, x0 + 2, y + 2, x1 - x0 - 4, ROW_H - 4);
+                cairo_stroke(cr);
+            }
             /* texte toujours lisible même si la case commence avant le bord gauche visible */
             double tx0 = MAX(x0, left) + 6, tw = x1 - tx0 - 6;
             pango_layout_set_font_description(l, fb);
@@ -236,6 +243,27 @@ static void on_click(GtkGestureClick *g, int n, double x, double y, gpointer ud)
     if (i >= 0) details();
 }
 
+/* Clic droit sur une émission : regarder, enregistrer / programmer / annuler. */
+static void on_rclick(GtkGestureClick *g, int n, double x, double y, gpointer ud)
+{
+    (void)g; (void)n; (void)ud;
+    GtkAdjustment *ha = gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(G.sw));
+    GtkAdjustment *va = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(G.sw));
+    if (y < gtk_adjustment_get_value(va) + HDR_H || x < gtk_adjustment_get_value(ha) + NAME_W) return;
+    int row = (int)((y - HDR_H) / ROW_H);
+    if (row < 0 || row >= app.ch.n) return;
+    gint64 t = G.t0 + (gint64)((x - NAME_W) / PX_MIN * 60);
+    const GuideCh *gc = row_ch(row);
+    for (int k = 0; gc && k < gc->n; k++)
+        if (t >= gc->p[k].start && t < gc->p[k].end) {
+            G.sel_row = row;
+            G.sel_prog = k;
+            gtk_widget_queue_draw(G.area);
+            sched_menu(G.area, x, y, row, &gc->p[k]);
+            return;
+        }
+}
+
 static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType st, gpointer ud)
 {
     (void)c; (void)code; (void)st; (void)ud;
@@ -257,6 +285,9 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         else if (G.sel_row >= 0) app_play(G.sel_row);
         return TRUE;
     case GDK_KEY_F5: app_refresh_guide(TRUE); return TRUE;
+    case GDK_KEY_r: case GDK_KEY_R:              /* programmer / déprogrammer l'émission choisie */
+        if (gc && G.sel_prog >= 0 && G.sel_prog < gc->n) { sched_toggle(G.sel_row, &gc->p[G.sel_prog]); gtk_widget_queue_draw(G.area); }
+        return TRUE;
     default: return FALSE;
     }
 }
@@ -287,6 +318,14 @@ static void on_record(GtkButton *b, gpointer ud)
     (void)b;
     Det *d = ud;
     rec_start(d->row, d->p.title, d->p.end + (gint64)cfg.rec_margin * 60);
+    gtk_window_destroy(GTK_WINDOW(d->win));
+}
+
+static void on_sched(GtkButton *b, gpointer ud)
+{
+    (void)b;
+    Det *d = ud;
+    sched_toggle(d->row, &d->p);
     gtk_window_destroy(GTK_WINDOW(d->win));
 }
 
@@ -357,6 +396,11 @@ static void details(void)
     if (now >= p->start && now < p->end) {   /* enregistrement de l'émission en cours */
         GtkWidget *r = gtk_button_new_with_label(T(S_guide_record));
         g_signal_connect(r, "clicked", G_CALLBACK(on_record), d);
+        gtk_box_append(GTK_BOX(btns), r);
+    } else if (now < p->start) {             /* émission à venir : programmer / annuler */
+        gboolean on = sched_find(app.ch.v[d->row].url, p->start) >= 0;
+        GtkWidget *r = gtk_button_new_with_label(on ? T(S_sched_menu_cancel) : T(S_sched_btn));
+        g_signal_connect(r, "clicked", G_CALLBACK(on_sched), d);
         gtk_box_append(GTK_BOX(btns), r);
     }
     GtkWidget *w = gtk_button_new_with_label(T(S_guide_watch));
@@ -439,6 +483,10 @@ void guide_window_show(void)
     g_signal_connect(mo, "motion", G_CALLBACK(on_motion), NULL);
     gtk_widget_add_controller(G.area, mo);
     gtk_widget_add_controller(G.area, GTK_EVENT_CONTROLLER(g));
+    GtkGesture *rg = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(rg), GDK_BUTTON_SECONDARY);
+    g_signal_connect(rg, "pressed", G_CALLBACK(on_rclick), NULL);
+    gtk_widget_add_controller(G.area, GTK_EVENT_CONTROLLER(rg));
     GtkEventController *k = gtk_event_controller_key_new();
     g_signal_connect(k, "key-pressed", G_CALLBACK(on_key), NULL);
     gtk_widget_add_controller(G.win, k);
@@ -453,6 +501,8 @@ void guide_window_show(void)
     g_timeout_add(150, scroll_to_now, NULL);
     app_refresh_guide(FALSE);
 }
+
+GtkWindow *guide_window_get(void) { return G.win ? GTK_WINDOW(G.win) : NULL; }
 
 void guide_window_refresh(void)
 {

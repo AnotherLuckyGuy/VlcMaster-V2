@@ -394,7 +394,7 @@ static void update_rec_ui(void)
     else gtk_widget_remove_css_class(ui.btn_rec, "recording");
 }
 
-void app_rec_changed(void) { update_rec_ui(); }
+void app_rec_changed(void) { update_rec_ui(); sched_power(); }
 
 static void play_ex(int idx, gboolean from_retry)
 {
@@ -1779,6 +1779,12 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
         ui_confirm(w, T(S_quit), T(S_quit_rec), T(S_quit), really_quit, NULL, NULL);
         return TRUE;
     }
+    if (sched_count() > 0) {                     /* programmations en attente : rien ne se fera appli fermée */
+        char *q = TF(S_sched_quit, sched_count());
+        ui_confirm(w, T(S_quit), q, T(S_quit), really_quit, NULL, NULL);
+        g_free(q);
+        return TRUE;
+    }
     g_application_quit(G_APPLICATION(app.gapp));
     return TRUE;
 }
@@ -1824,6 +1830,7 @@ static void on_activate(GtkApplication *ga, gpointer ud)
     gtk_window_present(app.win);
     gtk_widget_grab_focus(ui.overlay);
     if (app.vlc) app_reload_playlist();
+    sched_init();
     update_init(ui.banner);
     if (cfg.check_updates) update_check(NULL, NULL);
     g_timeout_add_seconds(60, minute_tick, NULL);
@@ -1837,6 +1844,7 @@ static void on_shutdown(GApplication *ga, gpointer ud)
     if (app.mp) { libvlc_media_player_stop(app.mp); libvlc_media_player_release(app.mp); app.mp = NULL; }
     if (app.pip) { libvlc_media_player_stop(app.pip); libvlc_media_player_release(app.pip); app.pip = NULL; }
     ts_shutdown();
+    sched_shutdown();
     if (app.vlc) { libvlc_release(app.vlc); app.vlc = NULL; }
     cfg_save();
 }
