@@ -265,6 +265,228 @@ static void test_tar(void)
     CHECK(tar_find(t, 100, "ffmpeg", &n) == NULL);
 }
 
+static size_t unhex(const char *h, unsigned char *o)
+{
+    size_t n = 0;
+    for (; h[0] && h[1]; h += 2) { unsigned v; sscanf(h, "%2x", &v); o[n++] = (unsigned char)v; }
+    return n;
+}
+
+/* Détection HDHomeRun : valeurs de référence calculées avec zlib.crc32 (Python). */
+static void test_discover(void)
+{
+    CHECK(disc_crc32((const unsigned char *)"123456789", 9) == 0xCBF43926ul);
+    unsigned char pk[32], ref[32];
+    size_t n = disc_packet(pk);
+    CHECK(n == 20 && unhex("0002000c0104ffffffff0204ffffffff73cc7d8f", ref) == 20 && !memcmp(pk, ref, 20));
+    CHECK(!disc_reply_parse(pk, n, NULL));                                     /* une requête n'est pas une réponse */
+    unsigned char r[64];
+    size_t rn = unhex("000300220104000000010204102030402a14687474703a2f2f31302e302e302e373a3830393066032111", r);
+    int port = 0;
+    CHECK(disc_reply_parse(r, rn, &port) && port == 8090);
+    CHECK(disc_reply_parse(r, rn, NULL));
+    r[rn - 1] ^= 1;                                                            /* CRC faux */
+    CHECK(!disc_reply_parse(r, rn, &port));
+    r[rn - 1] ^= 1;
+    CHECK(!disc_reply_parse(r, rn - 5, &port));                               /* tronquée */
+    /* sans balise d'adresse HTTP : port 80 */
+    unsigned char m[16] = { 0x00, 0x03, 0x00, 0x06, 0x01, 0x04, 0x00, 0x00, 0x00, 0x01 };
+    unsigned long c = disc_crc32(m, 10);
+    m[10] = (unsigned char)c; m[11] = (unsigned char)(c >> 8); m[12] = (unsigned char)(c >> 16); m[13] = (unsigned char)(c >> 24);
+    CHECK(disc_reply_parse(m, 14, &port) && port == 80);
+}
+
+static void test_timefmt(void)
+{
+    CHECK(timefmt_is_12h("%r"));                 /* en_US : %r = %I:%M:%S %p */
+    CHECK(timefmt_is_12h("%I:%M:%S %p"));
+    CHECK(timefmt_is_12h("%l:%M %p"));
+    CHECK(!timefmt_is_12h("%T"));                /* fr_FR, de_DE */
+    CHECK(!timefmt_is_12h("%H:%M:%S"));
+    CHECK(!timefmt_is_12h(""));
+    CHECK(!timefmt_is_12h(NULL));
+    CHECK(datefmt_month_first("%m/%d/%Y"));      /* en_US */
+    CHECK(datefmt_month_first("%D"));
+    CHECK(!datefmt_month_first("%d/%m/%Y"));     /* fr_FR */
+    CHECK(!datefmt_month_first("%d.%m.%Y"));     /* de_DE */
+    CHECK(datefmt_month_first("%Y-%m-%d"));      /* ISO : mois avant jour */
+    CHECK(!datefmt_month_first("%e %b %Y"));
+    char o[16];
+    fmt_hm(20, 30, 0, o, sizeof o); CHECKS(o, "20:30");
+    fmt_hm(20, 30, 1, o, sizeof o); CHECKS(o, "8:30 PM");
+    fmt_hm(0, 5, 1, o, sizeof o);   CHECKS(o, "12:05 AM");
+    fmt_hm(12, 0, 1, o, sizeof o);  CHECKS(o, "12:00 PM");
+    fmt_hm(7, 9, 0, o, sizeof o);   CHECKS(o, "07:09");
+}
+
+static void test_iptv(void)
+{
+    const char *m3u =
+        "#EXTM3U x-tvg-url=\"https://g.example/epg_DE1.xml.gz,https://g.example/epg_FR1.xml.gz\"\n"
+        "#EXTINF:-1 tvg-id=\"TF1.fr\" tvg-country=\"FR\" group-title=\"France\",TF1\n"
+        "http://a.example/tf1.m3u8\n"
+        "#EXTINF:-1 tvg-name=\"ZDF\" tvg-country=\"DE;AT\" group-title=\"Germany, Austria\",ZDF, HD\n"
+        "http://a.example/zdf.m3u8\n"
+        "#EXTINF:-1 group-title=\"France\",Chaîne YouTube\n"
+        "https://www.youtube.com/watch?v=xyz\n"
+        "#EXTINF:-1,Sans groupe\n"
+        "http://a.example/x.ts\n";
+    ChannelList l;
+    CHECK(playlist_parse(m3u, &l) == 4);
+    CHECKS(l.v[0].group, "France");
+    CHECKS(l.v[0].tvg_id, "TF1.fr");
+    CHECKS(l.v[1].name, "ZDF, HD");                       /* virgule du nom gardée, celle du groupe ignorée */
+    CHECKS(l.v[1].group, "Germany, Austria");
+    CHECKS(l.v[1].country, "DE;AT");
+    CHECK(!l.v[0].web && l.v[2].web && !l.v[3].web);
+    CHECKS(l.v[3].group, "");
+    char t[256];
+    pick_tvg(l.tvg_list, "FR", t, sizeof t); CHECKS(t, "https://g.example/epg_FR1.xml.gz");
+    pick_tvg(l.tvg_list, "IT", t, sizeof t); CHECKS(t, "");
+    pick_tvg(" https://one.example/g.xml ", "IT", t, sizeof t); CHECKS(t, "https://one.example/g.xml");
+    const char **k; int *cnt;
+    int n = playlist_groups(&l, 0, &k, &cnt);              /* YouTube masqué */
+    CHECK(n == 3 && !strcmp(k[0], "France") && cnt[0] == 1 && !strcmp(k[2], GRP_NONE) && cnt[2] == 1);
+    free(k); free(cnt);
+    n = playlist_groups(&l, 1, &k, &cnt);                  /* YouTube affiché */
+    CHECK(n == 3 && cnt[0] == 2);
+    free(k); free(cnt);
+    CHECKS(group_for_country(&l, 0, "AT"), "Germany, Austria");
+    CHECKS(group_for_country(&l, 0, "fr"), "France");
+    CHECK(group_for_country(&l, 0, "IT") == NULL);
+    playlist_free(&l);
+    /* lineup HDHomeRun : aucun groupe, donc pas de filtre */
+    CHECK(playlist_parse("#EXTM3U\n#EXTINF:-1 channel-number=\"1\",1 TF1\nhttp://h/auto/v1\n"
+                         "#EXTINF:-1 channel-number=\"2\",2 F2\nhttp://h/auto/v2\n", &l) == 2);
+    CHECK(playlist_groups(&l, 0, &k, NULL) == 0 && k == NULL);
+    CHECKS(l.tvg_list, "");
+    playlist_free(&l);
+    CHECK(is_web_link("https://YOUTU.BE/abc") && is_web_link("http://dai.ly/x") && !is_web_link("http://192.168.1.90:5004/auto/v1"));
+}
+
+#include "xmltv_data.h"
+
+static void check_xml_guide(const char *what, char *x)
+{
+    Guide g;
+    long long now = xmltv_time("20261203203000 +0100");
+    CHECK(now == 1796326200LL);
+    int n = xmltv_parse(x, now, &g);
+    printf("  XMLTV (%s) : %d chaînes\n", what, n);
+    CHECK(n == 3 && g.xml == 1);
+    if (n != 3) { guide_free(&g); return; }
+    CHECKS(g.ch[0].id, "TF1.fr");
+    CHECKS(g.ch[0].key[0], "tf1");
+    CHECKS(g.ch[1].key[0], "canalplus");
+    CHECKS(g.ch[1].key[1], "canalplus");
+    CHECKS(g.ch[2].key[0], "tf1seriesfilms");
+    CHECK(g.ch[0].n == 2);                                  /* chevauchement retiré, programme de 2020 ignoré */
+    CHECKS(g.ch[0].p[0].title, "Journal & météo");
+    CHECKS(g.ch[0].p[0].episode, "Edition (S02E05)");
+    CHECKS(g.ch[0].p[0].synopsis, "Les <infos>");
+    CHECKS(g.ch[0].p[1].title, "Film");
+    CHECK(g.max_end == xmltv_time("20261203223000 +0100"));
+    const Prog *p = guide_at(&g.ch[0], now);
+    CHECK(p && !strcmp(p->title, "Journal & météo"));
+    ChannelList l;
+    CHECK(playlist_parse("#EXTM3U\n"
+                         "#EXTINF:-1 channel-number=\"1\",1 TF1\nhttp://h/auto/v1\n"
+                         "#EXTINF:-1,Canal+ HD\nhttp://h/x\n"
+                         "#EXTINF:-1 tvg-id=\"c+.FR\",Autre nom\nhttp://h/y\n"
+                         "#EXTINF:-1 channel-number=\"16\",16 TF1 Séries Fil\nhttp://h/auto/v16\n"
+                         "#EXTINF:-1,France 2\nhttp://h/z\n", &l) == 5);
+    CHECK(guide_link(&l, &g) == 4);
+    CHECK(l.v[0].gi == 0 && l.v[1].gi == 1 && l.v[2].gi == 1 && l.v[3].gi == 2 && l.v[4].gi == -1);
+    playlist_free(&l);
+    guide_free(&g);
+}
+
+static void test_xmltv(void)
+{
+    char k[48];
+    norm_key("Ça c'est l'Équipe 4K", k, sizeof k); CHECKS(k, "cacestlequipe");
+    norm_key("ARTE  FHD", k, sizeof k); CHECKS(k, "arte");
+    norm_key("HD", k, sizeof k); CHECKS(k, "hd");                 /* nom réduit au suffixe : gardé */
+    norm_key("Straße", k, sizeof k); CHECKS(k, "strasse");
+    CHECK(xmltv_time("20261203200000") == 1796328000LL);
+    CHECK(xmltv_time("202612032000 -0500") == 1796346000LL);       /* secondes absentes, fuseau négatif */
+    CHECK(xmltv_time("2026xx") == 0);
+
+    size_t n;
+    int err;
+    char *x = xml_unpack((const char *)XML_RAW, sizeof XML_RAW - 1, &n, &err);
+    CHECK(x && n == sizeof XML_RAW - 1 && !err);
+    if (x) { check_xml_guide("brut", x); free(x); }
+    x = xml_unpack((const char *)XML_GZ, sizeof XML_GZ, &n, &err);
+    CHECK(x && n == sizeof XML_RAW - 1);
+    if (x) { CHECK(!memcmp(x, XML_RAW, n)); check_xml_guide(".gz", x); free(x); }
+    x = xml_unpack((const char *)XML_ZIP, sizeof XML_ZIP, &n, &err);
+    CHECK(x && n == sizeof XML_RAW - 1);                           /* guide.xml choisi, pas readme.txt */
+    if (x) { CHECK(!memcmp(x, XML_RAW, n)); check_xml_guide(".zip", x); free(x); }
+    /* archive tronquée */
+    x = xml_unpack((const char *)XML_GZ, sizeof XML_GZ / 2, &n, &err);
+    CHECK(!x && (err == XMLTV_ERR_DAMAGED || err == XMLTV_ERR_TOOBIG));
+    free(x);
+    /* SiliconDust : par numéro (ou chiffres en tête du nom) */
+    Guide g = { 0 };
+    g.ch = calloc(2, sizeof *g.ch);
+    g.n = g.cap = 2;
+    g.ch[0].num = strdup("2");
+    g.ch[1].num = strdup("5.1");
+    ChannelList l;
+    CHECK(playlist_parse("#EXTM3U\n#EXTINF:-1,2 France 2\nhttp://h/auto/v2\n"
+                         "#EXTINF:-1 channel-number=\"5.1\",5.1 France 5\nhttp://h/auto/v5.1\n", &l) == 2);
+    CHECK(guide_link(&l, &g) == 2 && l.v[0].gi == 0 && l.v[1].gi == 1);
+    playlist_free(&l);
+    guide_free(&g);
+}
+
+static void test_sizes(void)
+{
+    SizePreset ps[8];
+    int n = parse_sizes("1080p, 720p;1280x720  640\xC3\x97" "480,bad,10x10, 800X600x, 2160P", ps, 8);
+    CHECK(n == 5);
+    CHECK(ps[0].w == 1920 && ps[0].h == 1080);
+    CHECKS(ps[0].label, "1080p");
+    CHECK(ps[1].w == 1280 && ps[1].h == 720);
+    CHECK(ps[2].w == 1280 && ps[2].h == 720);
+    CHECKS(ps[2].label, "1280\xC3\x97" "720");
+    CHECK(ps[3].w == 640 && ps[3].h == 480);
+    CHECK(ps[4].w == 3840 && ps[4].h == 2160);
+    CHECK(parse_sizes("", ps, 8) == 0);
+    CHECK(parse_sizes(NULL, ps, 8) == 0);
+    CHECK(parse_sizes("1080p, 720p, 480p", ps, 2) == 2);
+    CHECK(parse_sizes("480p", ps, 8) == 1 && ps[0].w == 854);
+}
+
+static void test_channel_prefs(void)
+{
+    CHECK(url_key("") == 1469598103934665603ULL);
+    CHECK(url_key("a") == 0x44bd8ad473cd9906ULL);   /* même base que Fnv() de Windows (1469598103934665603, pas la base FNV standard) */
+    const char *m3u = "#EXTM3U\n#EXTINF:-1,2 France 2\nhttp://t/2\n#EXTINF:-1,3 France 3\nhttp://t/3\n"
+                      "#EXTINF:-1,5 France 5\nhttp://t/5\n#EXTINF:-1,6 M6\nhttp://t/6\n";
+    ChannelList l;
+    CHECK(playlist_parse(m3u, &l) == 4);
+    CHECKS(l.v[0].orig, "2 France 2");
+    CHECK(l.v[3].src == 3 && l.v[3].order == -1 && !l.v[3].hidden);
+    ch_set_name(&l.v[1], "  Ma Trois  ");
+    CHECKS(l.v[1].name, "Ma Trois");
+    CHECK(ch_renamed(&l.v[1]) && !ch_renamed(&l.v[0]));
+    ch_set_name(&l.v[1], "   ");
+    CHECKS(l.v[1].name, "3 France 3");
+    CHECK(!ch_renamed(&l.v[1]));
+    l.v[1].hidden = 1;
+    CHECK(!ch_listed(&l.v[1], 1) && ch_listed(&l.v[0], 0));
+    l.v[3].order = 0;                     /* M6 en tête, France 5 en deuxième, les autres dans l'ordre */
+    l.v[2].order = 1;
+    playlist_apply_order(&l);
+    CHECKS(l.v[0].url, "http://t/6");
+    CHECKS(l.v[1].url, "http://t/5");
+    CHECKS(l.v[2].url, "http://t/2");
+    CHECKS(l.v[3].url, "http://t/3");
+    playlist_free(&l);
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -288,6 +510,12 @@ int main(int argc, char **argv)
     test_tracks();
     test_misc();
     test_tar();
+    test_discover();
+    test_timefmt();
+    test_iptv();
+    test_xmltv();
+    test_sizes();
+    test_channel_prefs();
     if (argc > 1) test_real_guide(argv[1]);
     if (argc > 2) test_real_m3u(argv[2]);
     printf("%d vérifications, %d échec(s)\n", checks, fails);

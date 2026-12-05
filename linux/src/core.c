@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 static char *xstrdup(const char *s)
@@ -72,7 +73,8 @@ int playlist_parse(const char *text, ChannelList *out)
     out->n = 0;
     if (!text) return 0;
     int cap = 0;
-    char num[64] = "", name[512] = "";
+    char num[64] = "", name[512] = "", grp[256] = "", tid[128] = "", tname[256] = "", cty[64] = "";
+    out->tvg_list = NULL;
     const char *p = text;
     while (*p) {
         const char *e = p;
@@ -88,10 +90,24 @@ int playlist_parse(const char *text, ChannelList *out)
         if (!strncmp(line, "#EXTINF", 7) || !strncmp(line, "#extinf", 7)) {
             if (!m3u_attr(line, "channel-number", num, sizeof num) && !m3u_attr(line, "tvg-chno", num, sizeof num))
                 num[0] = 0;
-            const char *c = strrchr(line, ',');
+            /* nom : après la première virgule hors guillemets (les attributs peuvent contenir des virgules) */
+            int q = 0;
+            const char *c = line + 7;
+            for (; *c; c++) { if (*c == '"') q = !q; else if (*c == ',' && !q) break; }
             name[0] = 0;
-            if (c) { snprintf(name, sizeof name, "%s", c + 1); trim_inplace(name); }
-            if (!name[0]) m3u_attr(line, "tvg-name", name, sizeof name);
+            if (*c == ',') { snprintf(name, sizeof name, "%s", c + 1); trim_inplace(name); }
+            if (!m3u_attr(line, "tvg-name", tname, sizeof tname)) tname[0] = 0;
+            if (!name[0]) snprintf(name, sizeof name, "%s", tname);
+            if (!m3u_attr(line, "group-title", grp, sizeof grp)) grp[0] = 0;
+            if (!m3u_attr(line, "tvg-id", tid, sizeof tid)) tid[0] = 0;
+            if (!m3u_attr(line, "tvg-country", cty, sizeof cty)) cty[0] = 0;
+        } else if (!strncasecmp(line, "#EXTM3U", 7) && !out->tvg_list) {
+            char *lst = malloc(32768);
+            if (lst) {
+                if (!m3u_attr(line, "url-tvg", lst, 32768) && !m3u_attr(line, "x-tvg-url", lst, 32768)) lst[0] = 0;
+                out->tvg_list = xstrdup(lst);
+                free(lst);
+            }
         } else if (line[0] != '#') {
             if (!num[0]) {
                 /* « …/auto/v5.1 » → 5.1 */
@@ -127,10 +143,22 @@ int playlist_parse(const char *text, ChannelList *out)
             ch->num = xstrdup(num);
             ch->name = xstrdup(name);
             ch->url = xstrdup(line);
+            ch->group = xstrdup(grp);
+            ch->tvg_id = xstrdup(tid);
+            ch->tvg_name = xstrdup(tname);
+            ch->country = xstrdup(cty);
+            ch->web = is_web_link(line);
+            ch->gi = -1;
+            ch->orig = xstrdup(name);
+            ch->hidden = 0;
+            ch->order = -1;
+            ch->src = out->n - 1;
+            grp[0] = tid[0] = tname[0] = cty[0] = 0;
             num[0] = name[0] = 0;
         }
         free(line);
     }
+    if (!out->tvg_list) out->tvg_list = xstrdup("");
     return out->n;
 }
 
@@ -139,9 +167,16 @@ void playlist_free(ChannelList *l)
     for (int i = 0; i < l->n; i++) {
         free(l->v[i].num);
         free(l->v[i].name);
+        free(l->v[i].orig);
         free(l->v[i].url);
+        free(l->v[i].group);
+        free(l->v[i].tvg_id);
+        free(l->v[i].tvg_name);
+        free(l->v[i].country);
     }
     free(l->v);
+    free(l->tvg_list);
+    l->tvg_list = NULL;
     l->v = NULL;
     l->n = 0;
 }
@@ -240,6 +275,7 @@ void guide_free(Guide *g)
         free(c->p);
         free(c->num);
         free(c->name);
+        free(c->id);
     }
     free(g->ch);
     memset(g, 0, sizeof *g);
@@ -491,4 +527,246 @@ const unsigned char *tar_find(const unsigned char *tar, size_t len, const char *
         off += 512 + (size_t)((size + 511) / 512 * 512);
     }
     return NULL;
+}
+
+/* ---- détection des HDHomeRun (protocole SiliconDust, UDP 65001) ----------- */
+unsigned long disc_crc32(const unsigned char *p, size_t n)
+{
+    unsigned long c = 0xFFFFFFFFul;
+    while (n--) {
+        c ^= *p++;
+        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320ul & (0ul - (c & 1)));
+    }
+    return (c ^ 0xFFFFFFFFul) & 0xFFFFFFFFul;
+}
+
+static size_t put_crc(unsigned char *b, size_t n)
+{
+    unsigned long c = disc_crc32(b, n);
+    b[n] = (unsigned char)c; b[n + 1] = (unsigned char)(c >> 8);
+    b[n + 2] = (unsigned char)(c >> 16); b[n + 3] = (unsigned char)(c >> 24);
+    return n + 4;
+}
+
+size_t disc_packet(unsigned char *b)
+{
+    static const unsigned char body[] = { 0x01, 0x04, 0xFF, 0xFF, 0xFF, 0xFF,     /* type d'appareil : tous */
+                                          0x02, 0x04, 0xFF, 0xFF, 0xFF, 0xFF };   /* identifiant : tous */
+    b[0] = 0x00; b[1] = 0x02; b[2] = 0x00; b[3] = (unsigned char)sizeof body;
+    memcpy(b + 4, body, sizeof body);
+    return put_crc(b, 4 + sizeof body);
+}
+
+int disc_reply_parse(const unsigned char *b, size_t n, int *http_port)
+{
+    if (http_port) *http_port = 80;
+    if (n < 8 || b[0] != 0x00 || b[1] != 0x03) return 0;
+    size_t len = ((size_t)b[2] << 8) | b[3];
+    if (4 + len + 4 > n) return 0;
+    unsigned long c = disc_crc32(b, 4 + len);
+    const unsigned char *t = b + 4 + len;
+    if (t[0] != (c & 0xFF) || t[1] != ((c >> 8) & 0xFF) || t[2] != ((c >> 16) & 0xFF) || t[3] != ((c >> 24) & 0xFF))
+        return 0;
+    /* balises : type (1 octet), longueur (1 ou 2 octets), valeur ; 0x2A = adresse HTTP « http://ip:port » */
+    size_t i = 4, end = 4 + len;
+    while (i + 2 <= end) {
+        unsigned tag = b[i++];
+        size_t l = b[i++];
+        if (l & 0x80) {
+            if (i >= end) break;
+            l = (l & 0x7F) | ((size_t)b[i++] << 7);
+        }
+        if (i + l > end) break;
+        if (tag == 0x2A && http_port && l < 128) {
+            char u[128];
+            memcpy(u, b + i, l);
+            u[l] = 0;
+            const char *h = strstr(u, "://");
+            h = h ? h + 3 : u;
+            const char *colon = strchr(h, ':'), *slash = strchr(h, '/');
+            if (colon && (!slash || colon < slash)) {
+                int p = atoi(colon + 1);
+                if (p > 0 && p < 65536) *http_port = p;
+            }
+        }
+        i += l;
+    }
+    return 1;
+}
+
+/* ---- format de l'heure et de la date --------------------------------------- */
+int timefmt_is_12h(const char *t_fmt)
+{
+    for (const char *p = t_fmt ? t_fmt : ""; *p; p++)
+        if (p[0] == '%' && p[1]) {
+            p++;
+            while (*p == '-' || *p == '_' || *p == '0' || *p == '^' || *p == '#' || *p == 'E' || *p == 'O') p++;
+            if (*p == 'I' || *p == 'l' || *p == 'r') return 1;
+        }
+    return 0;
+}
+
+int datefmt_month_first(const char *d_fmt)
+{
+    int m = -1, d = -1, i = 0;
+    for (const char *p = d_fmt ? d_fmt : ""; *p; p++, i++)
+        if (p[0] == '%' && p[1]) {
+            p++;
+            while (*p == '-' || *p == '_' || *p == '0' || *p == '^' || *p == '#' || *p == 'E' || *p == 'O') p++;
+            if (*p == 'D') return 1;                                 /* %m/%d/%y */
+            if ((*p == 'm' || *p == 'b' || *p == 'B' || *p == 'h') && m < 0) m = i;
+            if ((*p == 'd' || *p == 'e') && d < 0) d = i;
+        }
+    return m >= 0 && d >= 0 && m < d;
+}
+
+void fmt_hm(int h, int m, int twelve, char *out, size_t cap)
+{
+    if (twelve) snprintf(out, cap, "%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM");
+    else snprintf(out, cap, "%02d:%02d", h, m);
+}
+
+/* ---- Playlists IPTV : liens web, groupes, pays ----------------------------- */
+int is_web_link(const char *url)
+{
+    static const char *hosts[] = { "youtube.com", "youtu.be", "dailymotion.com", "dai.ly", "twitch.tv" };
+    for (size_t k = 0; k < sizeof hosts / sizeof hosts[0]; k++)
+        if (ci_find(url ? url : "", hosts[k])) return 1;
+    return 0;
+}
+
+void pick_tvg(const char *lst, const char *cc, char *out, size_t cap)
+{
+    out[0] = 0;
+    if (!lst) return;
+    while (*lst == ' ') lst++;
+    if (!strchr(lst, ',')) { snprintf(out, cap, "%s", lst); trim_inplace(out); return; }
+    if (!cc || strlen(cc) < 2) return;
+    const char *p = lst;
+    while (*p) {
+        while (*p == ' ' || *p == ',') p++;
+        const char *e = p;
+        while (*e && *e != ',') e++;
+        const char *q = e;
+        while (q > p && q[-1] == ' ') q--;
+        for (const char *t = p; t + 3 <= q; t++)
+            if ((*t == '_' || *t == '-' || *t == '/') && !strncasecmp(t + 1, cc, 2) && !isalpha((unsigned char)t[3])) {
+                snprintf(out, cap, "%.*s", (int)(q - p), p);
+                return;
+            }
+        p = e;
+    }
+}
+
+int ch_listed(const Channel *c, int show_web) { return !c->hidden && (show_web || !c->web); }
+
+/* Même base que Fnv() de la version Windows (1469598103934665603, à laquelle il manque un chiffre par rapport à la
+   base FNV standard) : channels.ini et l'INI de Windows ont ainsi les mêmes clés. */
+unsigned long long url_key(const char *url)
+{
+    unsigned long long h = 1469598103934665603ULL;
+    for (const unsigned char *p = (const unsigned char *)(url ? url : ""); *p; p++) { h ^= *p; h *= 1099511628211ULL; }
+    return h;
+}
+
+void ch_set_name(Channel *c, const char *name)
+{
+    const char *b = name ? name : "";
+    while (*b == ' ' || *b == '\t') b++;
+    size_t n = strlen(b);
+    while (n && (b[n - 1] == ' ' || b[n - 1] == '\t' || b[n - 1] == '\n' || b[n - 1] == '\r')) n--;
+    char *v = n ? malloc(n + 1) : xstrdup(c->orig ? c->orig : "");
+    if (!v) return;
+    if (n) { memcpy(v, b, n); v[n] = 0; }
+    free(c->name);
+    c->name = v;
+}
+
+int ch_renamed(const Channel *c) { return c->orig && c->name && strcmp(c->orig, c->name) != 0; }
+
+static int ch_sort_key(const Channel *c) { return c->order >= 0 ? c->order : 1000000 + c->src; }
+
+static int cmp_order(const void *a, const void *b)
+{
+    const Channel *x = a, *y = b;
+    int ka = ch_sort_key(x), kb = ch_sort_key(y);
+    if (ka != kb) return ka < kb ? -1 : 1;
+    return x->src < y->src ? -1 : x->src > y->src;      /* égalité : ordre de la playlist (tri stable) */
+}
+
+void playlist_apply_order(ChannelList *l)
+{
+    if (l && l->n > 1) qsort(l->v, (size_t)l->n, sizeof *l->v, cmp_order);
+}
+
+const char *ch_group_key(const Channel *c) { return c->group && c->group[0] ? c->group : GRP_NONE; }
+
+int playlist_groups(const ChannelList *l, int show_web, const char ***keys, int **counts)
+{
+    *keys = NULL;
+    if (counts) *counts = NULL;
+    if (!l->n) return 0;
+    const char **k = malloc(sizeof *k * (size_t)l->n);
+    int *cnt = calloc((size_t)l->n, sizeof *cnt);
+    int n = 0, named = 0;
+    for (int i = 0; k && cnt && i < l->n; i++) {
+        if (!ch_listed(&l->v[i], show_web)) continue;
+        const char *g = ch_group_key(&l->v[i]);
+        if (strcmp(g, GRP_NONE)) named = 1;
+        int j = 0;
+        while (j < n && strcmp(k[j], g)) j++;
+        if (j == n) k[n++] = g;
+        cnt[j]++;
+    }
+    if (!k || !cnt || !named || n < 2) { free(k); free(cnt); return 0; }
+    *keys = k;
+    if (counts) *counts = cnt; else free(cnt);
+    return n;
+}
+
+const char *group_for_country(const ChannelList *l, int show_web, const char *cc)
+{
+    if (!cc || strlen(cc) < 2) return NULL;
+    for (int i = 0; i < l->n; i++) {
+        const Channel *c = &l->v[i];
+        if (!ch_listed(c, show_web) || !c->group || !c->group[0] || !c->country) continue;
+        for (const char *t = c->country; *t; t++)
+            if ((t == c->country || t[-1] == ';' || t[-1] == ',' || t[-1] == ' ') && !strncasecmp(t, cc, 2) &&
+                !isalpha((unsigned char)t[2]))
+                return c->group;
+    }
+    return NULL;
+}
+
+/* ---- Tailles prédéfinies ------------------------------------------------------ */
+int parse_sizes(const char *s, SizePreset *out, int max)
+{
+    int n = 0;
+    if (!s) return 0;
+    while (*s && n < max) {
+        s += strspn(s, ",; \t");
+        size_t len = strcspn(s, ",; \t");
+        if (!len) break;
+        char t[48];
+        size_t k = 0;
+        for (size_t i = 0; i < len && k + 1 < sizeof t; i++) {
+            if ((unsigned char)s[i] == 0xC3 && i + 1 < len && (unsigned char)s[i + 1] == 0x97) { t[k++] = 'x'; i++; }
+            else t[k++] = s[i] == 'X' ? 'x' : s[i];
+        }
+        t[k] = 0;
+        s += len;
+        int w = 0, h = 0, p = k > 1 && (t[k - 1] == 'p' || t[k - 1] == 'P');
+        char end = 0;
+        if (p) {
+            if (sscanf(t, "%d%c", &h, &end) != 2) continue;
+            w = ((h * 16) / 9 + 1) & ~1;
+        } else if (sscanf(t, "%dx%d%c", &w, &h, &end) != 2) continue;
+        if (w < 64 || h < 64 || w > 8192 || h > 8192) continue;
+        if (p) snprintf(out[n].label, sizeof out[n].label, "%dp", h);
+        else snprintf(out[n].label, sizeof out[n].label, "%d\xC3\x97%d", w, h);
+        out[n].w = w;
+        out[n].h = h;
+        n++;
+    }
+    return n;
 }

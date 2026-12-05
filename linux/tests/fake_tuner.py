@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faux HDHomeRun local pour tester HomeRun Player sans toucher au vrai tuner.
 
-    python3 tests/fake_tuner.py [--port 8090] [--ts fichier.ts] [--ts-ac4 fichier.ts] [--real http://192.168.1.90:5004/auto]
+    python3 tests/fake_tuner.py [--port 8090] [--ts fichier.ts] [--ts-ac4 fichier.ts] [--udp] [--real http://192.168.1.90:5004/auto]
 
 Mêmes adresses qu'android/tools/fake_tuner.py : discover.json (avec UpgradeAvailable),
 lineup.m3u, lineup_status.json, POST /lineup.post?scan=start|abort (scan simulé ~20 s).
@@ -11,11 +11,17 @@ Flux des chaînes :
   --real U  chaque chaîne renvoie vers le vrai tuner U/v<n> (lecture seule) ;
   sinon     /stream/<n>.ts répond 503 (« aucun tuner libre »).
 Guide : /guide.json renvoie un faux guide (le vrai vient de api.hdhomerun.com).
+--udp : répond aussi à la détection (UDP 65001, protocole SiliconDust) comme un vrai HDHomeRun,
+        avec l'adresse HTTP http://<ip>:<port> (balise 0x2A).
 """
 import argparse
 import json
 import os
+import socket
+import struct
+import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -61,7 +67,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/discover.json":
             self.send(200, json.dumps({
                 "FriendlyName": "Faux HDHomeRun", "ModelNumber": "HDFX-4DT", "FirmwareName": "hdhomerun_fake",
-                "FirmwareVersion": "20240101", "UpgradeAvailable": "20251201", "DeviceID": "FAKE0001",
+                "FirmwareVersion": "20240101", "UpgradeAvailable": "20251201", "DeviceID": "FA4E0001",
                 "DeviceAuth": "fake", "TunerCount": 4, "BaseURL": f"http://{host}",
                 "LineupURL": f"http://{host}/lineup.json"}))
         elif u.path == "/lineup_status.json":
@@ -115,15 +121,37 @@ class H(BaseHTTPRequestHandler):
         print("[fake_tuner]", fmt % args, flush=True)
 
 
+def udp_responder():
+    """Répond aux paquets « qui est là ? » (type 0x0002) par une réponse type 0x0003 + CRC32 (zlib)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("0.0.0.0", 65001))
+    while True:
+        b, src = s.recvfrom(2048)
+        ok = len(b) >= 8 and b[:2] == b"\x00\x02"
+        n = 4 + ((b[2] << 8) | b[3]) if ok else 0
+        ok = ok and len(b) >= n + 4 and struct.unpack("<I", b[n:n + 4])[0] == zlib.crc32(b[:n])
+        print("[fake_tuner] découverte UDP de", src[0], "valide" if ok else "invalide", flush=True)
+        if not ok:
+            continue
+        url = f"http://{src[0]}:{opts.port}".encode()
+        body = bytes([0x01, 4, 0, 0, 0, 1, 0x02, 4, 0xFA, 0x4E, 0x00, 0x01, 0x2A, len(url)]) + url
+        r = bytes([0, 3, 0, len(body)]) + body
+        s.sendto(r + struct.pack("<I", zlib.crc32(r)), src)
+
+
 def main():
     global opts
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--ts", help="fichier .ts servi pour chaque chaîne")
     ap.add_argument("--ts-ac4", help="fichier .ts servi pour la chaîne 3 (essai du relais AC-4)")
+    ap.add_argument("--udp", action="store_true", help="répondre à la détection UDP (port 65001)")
     ap.add_argument("--real", help="adresse des flux du vrai tuner, ex. http://192.168.1.90:5004/auto")
     opts = ap.parse_args()
     print(f"Faux HDHomeRun : http://127.0.0.1:{opts.port}/lineup.m3u", flush=True)
+    if opts.udp:
+        threading.Thread(target=udp_responder, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", opts.port), H).serve_forever()
 
 

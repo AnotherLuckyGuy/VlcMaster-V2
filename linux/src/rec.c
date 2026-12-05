@@ -208,6 +208,18 @@ void rec_stop_all(void)
     }
 }
 
+gboolean rec_extend(const char *url, gint64 end_at)
+{
+    for (GList *l = g_recs; l; l = l->next) {
+        Rec *r = l->data;
+        if (strcmp(r->url, url)) continue;
+        if (r->end_at > 0 && r->end_at < end_at) r->end_at = end_at;   /* sans limite : inchangé */
+        recs_window_rebuild();
+        return TRUE;
+    }
+    return FALSE;
+}
+
 static Rec *rec_by_id(int id)
 {
     for (GList *l = g_recs; l; l = l->next)
@@ -589,8 +601,13 @@ static void on_play_clicked(GtkButton *b, gpointer ud)
 static void on_delete_confirmed(gpointer p)
 {
     const char *path = p;
-    if (g_unlink(path) != 0) ui_message(GTK_WINDOW(W.win), T(S_rec_delete_title), g_strerror(errno));
-    else pos_set(path, 0);
+    GFile *f = g_file_new_for_path(path);
+    GError *e = NULL;
+    if (!g_file_trash(f, NULL, &e)) {              /* comme Windows : dans la Corbeille, pas effacé */
+        ui_message(GTK_WINDOW(W.win), T(S_rec_delete_title), e->message);
+        g_error_free(e);
+    } else pos_set(path, 0);
+    g_object_unref(f);
     recs_window_rebuild();
 }
 
@@ -603,6 +620,22 @@ static void on_delete_clicked(GtkButton *b, gpointer ud)
     ui_confirm(GTK_WINDOW(W.win), T(S_rec_delete_title), msg, T(S_delete), on_delete_confirmed, g_strdup(path), g_free);
     g_free(msg);
     g_free(name);
+}
+
+static void on_sched_cancel_confirmed(gpointer p)
+{
+    sched_cancel(GPOINTER_TO_INT(p));
+}
+
+static void on_sched_cancel_clicked(GtkButton *b, gpointer ud)
+{
+    (void)b;
+    const Sched *s = sched_get(GPOINTER_TO_INT(ud));
+    if (!s) return;
+    char *w = sched_when(s->st), *q = TF(S_sched_cancel_q, s->ch, s->title, w);
+    ui_confirm(GTK_WINDOW(W.win), T(S_sched_badge), q, T(S_cancel), on_sched_cancel_confirmed, ud, NULL);
+    g_free(q);
+    g_free(w);
 }
 
 static GtkWidget *row_box(const char *l1, const char *l2, GtkWidget **lbl2)
@@ -657,8 +690,27 @@ static void recs_window_rebuild(void)
     g_hash_table_remove_all(W.live);
     char *dir = cfg_rec_dir();
     char *f = TF(S_rec_folder, dir);
-    gtk_label_set_text(GTK_LABEL(W.folder), f);
+    if (sched_count()) {                      /* rappel : l'appli doit rester ouverte */
+        char *n = TF(S_sched_note, sched_count(), f);
+        gtk_label_set_text(GTK_LABEL(W.folder), n);
+        g_free(n);
+    } else gtk_label_set_text(GTK_LABEL(W.folder), f);
     g_free(f);
+
+    /* programmations à venir, en tête */
+    for (int i = 0; i < sched_count(); i++) {
+        const Sched *s = sched_get(i);
+        char *t1 = g_strdup_printf("%s  ·  %s – %s", T(S_sched_badge), s->ch, s->title);
+        char *a = sched_when(s->st), *b = hm(s->en);
+        char *t2 = g_strdup_printf("%s – %s", a, b);
+        GtkWidget *row = row_box(t1, t2, NULL);
+        GtkWidget *bc = gtk_button_new_with_label(T(S_cancel));
+        gtk_widget_set_valign(bc, GTK_ALIGN_CENTER);
+        g_signal_connect(bc, "clicked", G_CALLBACK(on_sched_cancel_clicked), GINT_TO_POINTER(i));
+        gtk_box_append(GTK_BOX(row), bc);
+        gtk_list_box_append(GTK_LIST_BOX(W.list), row);
+        g_free(t1); g_free(t2); g_free(a); g_free(b);
+    }
 
     for (GList *l = g_recs; l; l = l->next) {
         Rec *r = l->data;
@@ -705,7 +757,18 @@ static void recs_window_rebuild(void)
             g_free(pm);
             g_free(ra);
         } else t2 = g_strdup(size);
-        GtkWidget *row = row_box(base, t2, NULL);
+        /* « AAAA-MM-JJ HHhMM - Chaîne - Émission » : date et heure au format choisi, puis le reste */
+        int Y, M, D, hh, mi, nn = 0;
+        char *title = NULL;
+        if (sscanf(base, "%4d-%2d-%2d %2dh%2d - %n", &Y, &M, &D, &hh, &mi, &nn) == 5 && nn > 0) {
+            GDateTime *dt = g_date_time_new_local(Y, M, D, hh, mi, 0);
+            char *when = dt ? date_hm(g_date_time_to_unix(dt)) : g_strdup("");
+            title = g_strdup_printf("%s  ·  %s", when, base + nn);
+            g_free(when);
+            if (dt) g_date_time_unref(dt);
+        }
+        GtkWidget *row = row_box(title ? title : base, t2, NULL);
+        g_free(title);
         GtkWidget *bp = gtk_button_new_with_label(T(S_rec_play));
         gtk_widget_add_css_class(bp, "suggested-action");
         g_object_set_data_full(G_OBJECT(bp), "path", g_strdup(rf->path), g_free);
@@ -730,7 +793,7 @@ static void recs_window_rebuild(void)
         g_free(base);
         g_free(rf->path);
     }
-    if (!g_recs && files->len == 0) {
+    if (!g_recs && files->len == 0 && !sched_count()) {
         GtkWidget *e = gtk_label_new(T(S_rec_empty));
         gtk_widget_add_css_class(e, "dim-label");
         gtk_widget_set_margin_top(e, 30);
@@ -773,6 +836,8 @@ static void on_recs_destroy(GtkWidget *w, gpointer ud)
     g_hash_table_destroy(W.live);
     memset(&W, 0, sizeof W);
 }
+
+void recordings_window_refresh(void) { recs_window_rebuild(); }
 
 void recordings_window_show(void)
 {

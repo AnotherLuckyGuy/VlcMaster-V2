@@ -5,6 +5,10 @@
 # Puis essai du relais AC-4 (ac4.c) : la chaîne 3 n'a que l'image (aucun son lisible par VLC, comme une
 # chaîne ATSC 3.0) → l'appli doit la noter, la relire par ffmpeg (FFMPEG_AC4, défaut : ffmpeg du système)
 # via son serveur local et afficher les images du relais ; capture dans $OUT/ac4.png.
+# Enfin détection du HDHomeRun (discover.c) : sans adresse choisie, l'adresse par défaut ne répond pas →
+# l'appli diffuse la requête UDP 65001, le faux tuner (--udp) répond, sa lineup est adoptée et chargée.
+# Pour finir, pause en différé (timeshift.c) : libVLC lit le serveur local, qui copie le flux du tuner dans
+# des segments temporaires (~/.cache/homerun-player/timeshift) ; les images doivent s'afficher.
 #
 #   tests/smoke.sh <binaire> [dossier de sortie]      (nécessite xvfb-run, ffmpeg, python3)
 set -eu
@@ -21,7 +25,7 @@ ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i 
 ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -t 60 \
   -c:v mpeg2video -b:v 4M -aspect 16:9 -f mpegts "$OUT/ac4.ts"
 
-python3 "$HERE/fake_tuner.py" --port $PORT --ts "$OUT/test.ts" --ts-ac4 "$OUT/ac4.ts" > "$OUT/fake_tuner.log" 2>&1 &
+python3 "$HERE/fake_tuner.py" --port $PORT --ts "$OUT/test.ts" --ts-ac4 "$OUT/ac4.ts" --udp > "$OUT/fake_tuner.log" 2>&1 &
 FAKE=$!
 trap 'kill $FAKE 2>/dev/null || true' EXIT
 sleep 1
@@ -35,6 +39,22 @@ last_channel=http://127.0.0.1:$PORT/stream/2.ts
 check_updates=false
 show_guide=false
 lang=fr
+EOF
+# chaînes renommée (2 → « Ma Deux », mise en tête) et masquée (5), clés = hash de l'URL comme sous Windows
+key() { python3 -c 'import sys
+h = 1469598103934665603
+for b in sys.argv[1].encode(): h = ((h ^ b) * 1099511628211) % 2**64
+print("%016x" % h)' "$1"; }
+K2=$(key "http://127.0.0.1:$PORT/stream/2.ts"); K5=$(key "http://127.0.0.1:$PORT/stream/5.ts")
+cat > "$XDG_CONFIG_HOME/homerun-player/channels.ini" <<EOF
+[names]
+$K2=Ma Deux
+
+[hidden]
+$K5=true
+
+[order]
+$K2=0
 EOF
 
 export HR_DEBUG=1 GSK_RENDERER=cairo GDK_BACKEND=x11 NO_AT_BRIDGE=1
@@ -57,6 +77,8 @@ grep -q "playlist : 6 chaînes" "$OUT/app.log" || { echo "ÉCHEC : playlist non 
 grep -q "images affichées" "$OUT/app.log" || { echo "ÉCHEC : aucune image affichée"; exit 1; }
 grep -q "/stream/2.ts" "$OUT/fake_tuner.log" || { echo "ÉCHEC : dernière chaîne non reprise"; exit 1; }
 grep -q "AC-4 : chaîne" "$OUT/app.log" && { echo "ÉCHEC : chaîne avec son lisible notée comme AC-4"; exit 1; }
+grep -q "chaînes : 1 renommée(s), 1 masquée(s), 1 avec un ordre ; première : Ma Deux" "$OUT/app.log" ||
+  { echo "ÉCHEC : channels.ini (nom, masquage, ordre) non appliqué"; exit 1; }
 echo "Essai de lecture réussi."
 
 # ---- relais AC-4
@@ -82,3 +104,50 @@ awk '/relais AC-4 : connexion de libVLC/{r=1} r && /images affichées/{ok=1} END
   { echo "ÉCHEC AC-4 : aucune image du relais"; exit 1; }
 test -s "$XDG_CONFIG_HOME/homerun-player/ac4.ini" || { echo "ÉCHEC AC-4 : ac4.ini absent"; exit 1; }
 echo "Essai du relais AC-4 réussi."
+
+# ---- détection du HDHomeRun au démarrage (aucune adresse saisie, 192.168.1.90 injoignable ici)
+unset HR_AC4_DIR
+cat > "$XDG_CONFIG_HOME/homerun-player/settings.ini" <<EOF
+[main]
+check_updates=false
+show_guide=false
+lang=fr
+EOF
+: > "$OUT/fake_tuner.log.disc"
+tail -f -n 0 "$OUT/fake_tuner.log" > "$OUT/fake_tuner.log.disc" &
+TAIL=$!
+run "$OUT/disc.log" "$OUT/disc.png" 35
+kill $TAIL 2>/dev/null || true
+cat "$OUT/disc.log"
+cat "$OUT/fake_tuner.log.disc"
+grep -q "découverte UDP de .* valide" "$OUT/fake_tuner.log.disc" || { echo "ÉCHEC détection : aucune requête UDP reçue"; exit 1; }
+grep -q "HDHomeRun trouvé : Faux HDHomeRun" "$OUT/disc.log" || { echo "ÉCHEC détection : tuner non adopté"; exit 1; }
+grep -q "playlist : 6 chaînes (http://.*:$PORT/lineup.m3u)" "$OUT/disc.log" || { echo "ÉCHEC détection : lineup non chargée"; exit 1; }
+grep -q "^playlist_user=true" "$XDG_CONFIG_HOME/homerun-player/settings.ini" || { echo "ÉCHEC détection : adresse non enregistrée"; exit 1; }
+grep "^playlist_url=" "$XDG_CONFIG_HOME/homerun-player/settings.ini"
+echo "Essai de la détection réussi."
+
+# ---- pause en différé : lecture via le serveur local et les segments temporaires
+export XDG_CACHE_HOME="$OUT/cache"
+cat > "$XDG_CONFIG_HOME/homerun-player/settings.ini" <<EOF
+[main]
+playlist_url=http://127.0.0.1:$PORT/lineup.m3u
+last_channel=http://127.0.0.1:$PORT/stream/2.ts
+check_updates=false
+show_guide=false
+lang=fr
+timeshift=true
+EOF
+: > "$OUT/fake_tuner.log.ts"
+tail -f -n 0 "$OUT/fake_tuner.log" > "$OUT/fake_tuner.log.ts" &
+TAIL=$!
+run "$OUT/ts.log" "$OUT/ts.png" 15
+kill $TAIL 2>/dev/null || true
+cat "$OUT/ts.log"
+cat "$OUT/fake_tuner.log.ts"
+ls -la "$XDG_CACHE_HOME/homerun-player/timeshift" || true
+grep -q "différé : connexion de libVLC" "$OUT/ts.log" || { echo "ÉCHEC différé : libVLC n'a pas lu le serveur local"; exit 1; }
+grep -q "différé : premières données du tuner" "$OUT/ts.log" || { echo "ÉCHEC différé : flux du tuner non copié"; exit 1; }
+grep -q "/stream/2.ts pour HomeRunPlayer-Linux" "$OUT/fake_tuner.log.ts" || { echo "ÉCHEC différé : flux non demandé par le serveur local"; exit 1; }
+grep -q "images affichées" "$OUT/ts.log" || { echo "ÉCHEC différé : aucune image affichée"; exit 1; }
+echo "Essai de la pause en différé réussi."
